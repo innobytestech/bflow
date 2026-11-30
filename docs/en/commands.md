@@ -43,7 +43,7 @@
 
 | Command | What it does |
 |---|---|
-| `check [ID] [--quick pkg] [--verify]` | Deterministic gate check. |
+| `check [ID] [--quick pkg] [--tests] [--verify]` | Deterministic gate check. |
 | `env check [--quiet]` | Verifies API, ports, and environment variables in local environment. |
 | `guard` | PreToolUse hook: reads action via stdin and blocks it (exit code 2) if it breaks a rule. |
 | `eval reviewer [--craft ref] [--case c]... [--abort] [--from-fixes]` | Measures known defects caught by reviewer. Runs one case at a time with `bflow-eval-reviewer` agent and writes `.bflow/evals/<date>.json` with caught, uncaught, possible false positives, tokens, and time. Without flags, resumes open run. |

@@ -43,7 +43,7 @@
 
 | Comando | Qué hace |
 |---|---|
-| `check [ID] [--quick pkg] [--verify]` | Compuerta determinista. |
+| `check [ID] [--quick pkg] [--tests] [--verify]` | Compuerta determinista. |
 | `env check [--quiet]` | Verifica API, puertos y variables del entorno local. |
 | `guard` | Hook PreToolUse: lee la acción por stdin y la bloquea (exit 2) si rompe una regla. |
 | `eval reviewer [--craft ref] [--case c]... [--abort] [--from-fixes]` | Mide qué defectos conocidos atrapa el reviewer. Corre un caso a la vez con el agente `bflow-eval-reviewer` y escribe `.bflow/evals/<fecha>.json` con atrapados, no atrapados, posibles falsos positivos, tokens y tiempo. Sin flags, retoma la corrida abierta. |

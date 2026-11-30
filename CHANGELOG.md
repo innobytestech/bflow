@@ -4,6 +4,15 @@ Los cambios de bflow que ve quien lo usa. Las versiones siguen [semver](https://
 
 ## Sin publicar
 
+### Cambiado
+
+- **El check es más rápido sin aflojar la compuerta.** Medido en dos repos reales (65 y 39 tareas), el check completo se corría 5-7 veces por tarea y tardaba 7.5 min de mediana; las pruebas eran el 85%.
+  - `{pkgs_db_affected}` y `{pkgs_nodb_affected}` corren solo los paquetes que toca el diff y los que dependen de ellos; ante `go.mod`, un archivo sin paquete o `check.affected_all`, corren todos. En cuatro PRs reales del backend medido bajaron de 86 a 19-20 los paquetes con BD, salvo el que traía migración, que corrió todo.
+  - `bflow check --tests` corre solo `check.test_step` para el rojo del contrato y de la reproducción del hotfix. Solo guarda si falla; un resultado parcial nunca vale para DONE ni para `--verify`.
+  - Revisión previa: con comentarios narrativos o pruebas congeladas cambiadas, `bflow check <ID>` no corre y sale con `preflight` en segundos.
+  - `check.step_timeout` (30m por defecto) y `timeout` por paso: una prueba colgada dejó el check abierto ~50 h.
+- **La cobertura del reviewer solo bloquea por archivos 🔴.** Antes, APPROVED con cualquier archivo de código o prueba sin abrir salía `review_incomplete` (173 rechazos en los dos repos medidos). Ahora bloquea solo si falta una 🔴 o el formato del review-map; los demás sin abrir siguen listados en la cobertura que la persona ve en el walkthrough. `flow.review_coverage: all` vuelve al modo anterior. Hace falta correr `bflow render` para regenerar los oficios del implementer.
+
 ## v0.1.0 (2026-10-21)
 
 ### Documentación

@@ -58,6 +58,10 @@ Validation aggregates all problems into a single message, indicates line numbers
 - `--quick <package>`: only fast steps on a package, for quick iterations. Does not record results, so it does not count toward reporting DONE.
 - `check.test_step` (defaults to `test`): the step whose failure counts as reproducing a hotfix. Each `bflow check` with a task ID also saves its result per commit in `.bflow/tasks/<ID>/checks/<sha>.json` (not with uncommitted changes).
 - `--verify`: does not run steps; verifies that the last check passed and corresponds to the current code (and that frozen tests have not changed).
+- `--tests`: runs only the `check.test_step` step, to see the contract T1 tests or a hotfix reproduction test fail without paying for the full check. It is saved only if it fails; a partial result never counts for DONE or `--verify`.
+- Before running, `bflow check <ID>` does a seconds-long preflight: if there are comments narrating the task or changed frozen tests (which DONE would reject anyway), it does not run and exits with `preflight`.
+- `check.step_timeout` (default `30m`) cuts a hung step; `timeout` on a step overrides it for that step only, and `"0"` turns it off. A cut step fails with exit 124.
+- `{pkgs_db_affected}` and `{pkgs_nodb_affected}` (Go): like `{pkgs_db}`/`{pkgs_nodb}`, but only the packages touched by the branch diff (plus uncommitted changes) and the ones that depend on them, including through their tests. If the diff touches `go.mod`, `go.sum` or a file outside any package, all of them run and the check says so. `check.affected_ignore` lists paths that do not count (besides `*.md`, `docs/`, `specs/`, `.claude/`, `.opencode/`, `.github/`), and `check.affected_all` lists paths that force running everything (e.g. migrations that DB tests see without importing them). With no affected packages the step is `skip`.
 - A step with `needs` depends on an external tool: if missing and the step is `optional: true`, it is skipped with a warning; if not optional, it fails.
 - A vulnerability check step marks preexisting vulnerabilities untouched by the task as preexisting (see [guide](guide.md#when-something-gets-stuck)).
 
