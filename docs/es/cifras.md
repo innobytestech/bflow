@@ -2,7 +2,7 @@
 
 # Cifras reales de bflow en bflow
 
-Las tareas de este repositorio se hicieron con bflow. Esta página publica lo que midió, tarea por tarea, y cómo reproducirlo.
+Las tareas de este repositorio se hicieron con bflow. Esta página publica lo que midió, tarea por tarea, y cómo reproducirlo. Más abajo, [lo que midió en dos repos de producción](#en-producción-dos-repos-de-un-equipo).
 
 - **Corte:** 2026-10-16
 - **Versión de bflow:** `bflow v0.1.0-rc.9.0.20261016185512-0eec012a91ca`
@@ -97,6 +97,119 @@ Las tareas de este repositorio se hicieron con bflow. Esta página publica lo qu
 - **Mediana:** unas pocas tareas largas (esperas de varios días) dominan el total; la mediana describe la tarea típica. Las medianas y totales se calcularon con los valores sin redondear de `bflow stats --json`; las celdas de la tabla están redondeadas, así que recalcular a mano puede diferir en la última cifra.
 - **No hay comparación con/sin bflow.** Nadie hizo estas mismas tareas sin bflow; estas cifras describen cómo trabaja bflow, no cuánto ahorra frente a otra forma de trabajar.
 - Los datos crudos (el log de cada tarea) no se versionan; esta tabla es la copia publicada del corte.
+
+## En producción: dos repos de un equipo
+
+Un equipo usa bflow en su backend (Go con PostgreSQL) y en su frontend (Angular). Esto es lo que midió, sin nombres de tareas ni de personas.
+
+- **Corte:** 2026-11-30.
+- **Backend:** 28-sep → 27-nov, 70 tareas, 64 llegaron al PR.
+- **Frontend:** 7-oct → 28-nov, 41 tareas, 39 llegaron al PR.
+- **Fuente:** `bflow stats --json`, los eventos de cada tarea y los `check.json` guardados, del `.bflow/` de una sola máquina.
+
+**El hallazgo:** el carril light llega al PR en menos de una hora y media en los dos repos y no se ha movido. El carril full del backend pasó de 0.75 h de agente por tarea en la primera quincena de octubre a 4.2 h en la segunda de noviembre (5.5×), con 39% más tokens nuevos (808k → 1.13M). El tiempo se iba sobre todo en el check y en rechazos mecánicos que obligaban al agente a dar otra vuelta.
+
+### Por carril
+
+Medianas por tarea. "Inicio → PR" es tiempo de reloj, con noches y esperas. Las decisiones humanas son aprobaciones y rechazos en gates. Los rechazos del flujo son las veces que bflow devolvió el reporte de un agente.
+
+| Repo · carril | Tareas | Inicio → PR | Agente | Decisiones humanas | Rechazos del flujo (mediana / total) | Tokens nuevos |
+|---|---|---|---|---|---|---|
+| Backend · full | 37 | 3.3 h | 1.6 h | 7 | 7 / 223 | 945k |
+| Backend · light | 12 | 0.9 h | 0.6 h | 3 | 1 / 14 | 305k |
+| Backend · hotfix | 15 | 2.3 h | 1.2 h | 4 | 5 / 69 | 356k |
+| Frontend · full | 17 | 2.5 h | 1.5 h | 7 | 7 / 159 | 979k |
+| Frontend · light | 14 | 0.8 h | 0.5 h | 3 | 0 / 9 | 370k |
+| Frontend · hotfix | 8 | 0.5 h | 0.5 h | 2.5 | 3 / 24 | 198k |
+
+### Horas de agente por quincena
+
+Mediana por tarea, según la quincena en que empezó. Entre paréntesis, las tareas del carril full.
+
+| Quincena | Backend full | Backend light | Backend hotfix | Frontend full | Frontend light | Frontend hotfix |
+|---|---|---|---|---|---|---|
+| sep 2ª | 1.15 (3) | 0.18 | - | - | - | - |
+| oct 1ª | 0.75 (11) | 0.77 | 0.45 | 3.70 (1) | 0.32 | 1.44 |
+| oct 2ª | 1.57 (9) | 0.45 | 1.50 | 0.74 (3) | 0.56 | 0.23 |
+| nov 1ª | 2.09 (7) | 0.25 | 1.91 | 1.30 (10) | 0.54 | 0.58 |
+| nov 2ª | 4.16 (7) | 0.81 | 2.49 | 2.32 (3) | 0.49 | 0.73 |
+
+- La subida del full del backend se sostiene dos quincenas seguidas, pero con 7 tareas por quincena.
+- La del frontend en noviembre 2ª es de 3 tareas: no es una tendencia.
+
+### Dónde se iba el tiempo
+
+**El check:**
+- **Backend:** 7.5 min por corrida (p90 11.4), 225 corridas (134 en verde). Las pruebas con BD (218 s de mediana) y sin BD (162 s) eran ~85% del check. Una tarea full guardaba 5 corridas de mediana: 39.6 min de check.
+- **Frontend:** 3.5 min por corrida (p90 5.2), 120 corridas (74 en verde). Pruebas 135 s, build 56 s.
+- Parte de los rojos es a propósito: el contrato y la prueba de reproducción del hotfix deben fallar.
+- Se excluyen 3 corridas de pruebas del frontend colgadas por falta de timeout; una dejó el check abierto ~50 h.
+
+**El carril full, minutos por fase** (mediana por tarea):
+
+| Fase | Agente BE | Espera humana BE | Agente FE | Espera humana FE |
+|---|---|---|---|---|
+| discovery | 0.7 | 5.4 | 0.8 | 6.2 |
+| spec | 7.1 | 6.6 | 9.2 | 6.6 |
+| contract | 18.3 | 1.0 | 17.3 | - |
+| implementing | 58.3 | 6.0 | 26.3 | - |
+| quality | 2.4 | - | 5.4 | - |
+| documenting | 2.5 | - | 1.6 | - |
+| walkthrough | - | 7.2 | - | 10.7 |
+| in_review | - | 3.7 | - | 3.3 |
+
+- Discovery, spec, revisión y documentación cuestan pocos minutos; el peso está en implementing y contract.
+- Además hubo tiempo bloqueado: 20 tareas full del backend sumaron 56.5 h, y 10 del frontend 5.5 h.
+
+**Rechazos del flujo:** 506 en total (311 backend, 195 frontend). Los más frecuentes:
+
+| Código | Backend | Frontend |
+|---|---|---|
+| `review_incomplete` (el reviewer no abrió todos los archivos) | 52 | 121 |
+| `narrative_comment` | 61 | 4 |
+| `check_required` | 41 | 11 |
+| `repro_test_missing` | 35 | 10 |
+| `contract_stale` | 27 | 12 |
+| `frozen_changed` | 16 | 4 |
+| `contract_green` | 10 | 6 |
+
+**Otra fricción (backend / frontend):**
+- Permisos para cambiar pruebas congeladas (`freeze --allow`): 156 / 36.
+- Empujones a agentes que terminaron sin reportar: 68 / 50.
+- Bloqueos por terminar tres veces sin reportar: 13 / 10.
+
+### Lo que bflow detuvo
+
+| Qué | Backend | Frontend |
+|---|---|---|
+| Comandos de git destructivos bloqueados | 47 | 17 |
+| Acciones que solo puede hacer una persona (aprobar, desbloquear) | 41 | 8 |
+| Ediciones de pruebas congeladas bloqueadas | 36 | 9 |
+| REJECTED del reviewer independiente | 10 | 8 |
+| Walkthrough rechazado por una persona | 16 | 13 |
+| Hotfix ligado a una feature ya mergeada | 0 | 1 |
+
+Un bloqueo de prueba congelada es a la vez protección y fricción: evitó cambiar pruebas aprobadas, pero cada caso legítimo pidió un permiso humano.
+
+### Qué cambió en bflow por estas cifras
+
+Ya en `main`, pendientes de versión (ver el [CHANGELOG](../../CHANGELOG.md)):
+- `step_timeout` y `timeout` por paso del check.
+- `{pkgs_db_affected}` y `{pkgs_nodb_affected}`: solo los paquetes que toca el diff y sus dependientes. En cuatro PRs reales del backend bajaron de 86 a 19-20 los paquetes con BD, salvo el que traía migración, que corrió todo.
+- Revisión previa: comentarios narrativos o pruebas congeladas cambiadas cortan el check en segundos.
+- `review_incomplete` solo bloquea por archivos 🔴; lo demás queda visible en el walkthrough.
+- `bflow check --tests` para el rojo del contrato y del hotfix.
+- Además, para trabajar en paralelo: worktrees por tarea con `exclusive` para la BD de pruebas compartida.
+
+Sin cambios: el guard de git destructivo y de `.env`, nada a ramas protegidas, check verde para DONE, el reviewer independiente, las preguntas de producto y el walkthrough.
+
+### Límites
+
+- Los datos son de la máquina de una persona: el `.bflow/` es local y el de los demás no está aquí.
+- El tiempo humano es espera en gates, con noches; no es tiempo trabajado.
+- Los checks por commit se guardan desde mediados de octubre; antes no hay dato.
+- No se midió la calidad después del merge y no hay grupo de control sin bflow.
+- Las muestras por quincena son chicas: 7 tareas full por quincena en el backend en noviembre y 3 en la última del frontend.
 
 ## Medir el propio repo
 

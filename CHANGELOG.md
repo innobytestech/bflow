@@ -27,6 +27,10 @@ Los cambios de bflow que ve quien lo usa. Las versiones siguen [semver](https://
 
 - **El instalador de Windows vuelve a funcionar en Windows PowerShell 5.1.** `Expand-Archive` fallaba con «no overload for ExtractToDirectory and the argument count: 3» y la instalación se cortaba después de verificar el SHA-256; ahora el zip se extrae con la API de .NET.
 
+### Documentación
+
+- **Cifras de producción.** `docs/es/cifras.md` y `docs/en/numbers.md` publican lo medido en dos repos de un equipo (111 tareas, corte 2026-11-30): tiempo por carril y por fase, costo del check, rechazos del flujo y lo que bflow detuvo. Son las cifras que motivaron los cambios de esta versión.
+
 ## v0.1.0 (2026-10-21)
 
 ### Documentación
