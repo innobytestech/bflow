@@ -126,7 +126,7 @@ func runHookGit(c *Ctx) output.Envelope {
 		}
 		d = gitCommitMsg(cfg, c.Args[1])
 	case "pre-push":
-		d = gitPrePush(cfg, c.Env.Stdin)
+		d = gitPrePush(cfg, c.Stdin)
 	default:
 		return output.Fail("usage", fmt.Errorf("hook de git desconocido: %s", c.Args[0]))
 	}
@@ -209,8 +209,6 @@ func gitCommitMsg(cfg *config.Config, path string) guard.Decision {
 	}
 	return guard.Decision{Allow: true}
 }
-
-const zeroSHA = "0000000000000000000000000000000000000000"
 
 // gitPrePush lee "<ref local> <sha local> <ref remota> <sha remota>" por línea.
 func gitPrePush(cfg *config.Config, in io.Reader) guard.Decision {
