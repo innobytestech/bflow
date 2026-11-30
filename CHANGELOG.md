@@ -23,6 +23,10 @@ Los cambios de bflow que ve quien lo usa. Las versiones siguen [semver](https://
   - `check.step_timeout` (30m por defecto) y `timeout` por paso: una prueba colgada dejó el check abierto ~50 h.
 - **La cobertura del reviewer solo bloquea por archivos 🔴.** Antes, APPROVED con cualquier archivo de código o prueba sin abrir salía `review_incomplete` (173 rechazos en los dos repos medidos). Ahora bloquea solo si falta una 🔴 o el formato del review-map; los demás sin abrir siguen listados en la cobertura que la persona ve en el walkthrough. `flow.review_coverage: all` vuelve al modo anterior. Hace falta correr `bflow render` para regenerar los oficios del implementer.
 
+### Corregido
+
+- **El instalador de Windows vuelve a funcionar en Windows PowerShell 5.1.** `Expand-Archive` fallaba con «no overload for ExtractToDirectory and the argument count: 3» y la instalación se cortaba después de verificar el SHA-256; ahora el zip se extrae con la API de .NET.
+
 ## v0.1.0 (2026-10-21)
 
 ### Documentación
