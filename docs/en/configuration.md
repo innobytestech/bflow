@@ -239,6 +239,30 @@ Each `start` logs the model of each agent. `bflow stats` (under `models:` and `d
 
 Values containing `/` are used verbatim. An alias without an equivalent in either configuration leaves the agent without `model:` (falling back to your OpenCode default) and `render` and `bflow doctor` issue a warning; `doctor` also warns if your `opencode.json` is out of date (`bflow render`). Source files are located in `adapters/opencode/`.
 
+## Shared state
+
+`.bflow/` is local and never enters the repo. `bflow share push` publishes a clean copy to `refs/bflow/<you>` on the remote (your git name or `BFLOW_USER` in lowercase, never the email), and `bflow share pull` fetches everyone else's into `.bflow/team/`. `bflow stats --team` then compares the team without a separate server.
+
+Only a whitelist goes out:
+
+- `log.jsonl` (flow events) and each task's `state.json`.
+- `walkthrough`, `decisions`, `contract`, `discovery`, `consumer-changelog` and `scout` (.md) and the agents' reports.
+- `frozen-tests.json` (paths and hashes, not the test contents).
+- `check.json` and its history, without the step output (`tail`, `fails`): names, results and times remain.
+- `calls.jsonl` with token counts, model, agent and date only.
+
+Never goes out: `check.md`, the frozen test copies, `reads.jsonl`, `cache/`, `evals/`, the local tracker or `team/`.
+
+Everything that goes out is redacted first: private keys, AWS, GitHub, Slack, Google, Stripe and Mercado Pago keys, `sk-…`, JWTs, `Bearer`/`Basic`, the password in a URL (`postgres://user:[REDACTED]@host`), variables whose name ends in `PASSWORD`, `SECRET`, `TOKEN`, `API_KEY`… and emails. On the `.bflow/` of a real repo with 70 tasks it caught a DSN with a password and a couple of tokens quoted in reports.
+
+```yaml
+share:
+  redact: ["\b[A-Z]{4}\d{6}[A-Z0-9]{3}\b"]   # extra: tax ids, customer ids
+  exclude: ["tasks/*/discovery.md"]          # .bflow/ paths that never go out
+```
+
+Run `bflow share push --dry-run` to see what would go out and how much was redacted before publishing for the first time. Anyone with read access to the remote can read these refs.
+
 ## Panels and notifications
 
 - `bflow watch` is a live terminal dashboard: who is working and since when, pending human gates, next step, time per phase, tokens per agent, friction, and recent events. `bflow watch --open` opens it in another tab or window if not already running. With `ui: { watch: true }`, `bflow start` opens it automatically (never in CI or headless environments).

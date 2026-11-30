@@ -41,7 +41,8 @@ type Config struct {
 	Guard   Guard                `yaml:"guard,omitempty"`
 	Agents  map[string]AgentConf `yaml:"agents,omitempty"` // ajustes por agente para bflow render
 	Doctor  Doctor               `yaml:"doctor,omitempty"`
-	UI      UI                   `yaml:"ui,omitempty"` // preferencias de la persona; también en la config global
+	Share   Share                `yaml:"share,omitempty"` // bflow share: estado del equipo por refs de git
+	UI      UI                   `yaml:"ui,omitempty"`    // preferencias de la persona; también en la config global
 	// Models traduce los alias de modelo de los agentes (sonnet, haiku) al
 	// proveedor/modelo de cada herramienta: models.<herramienta>.<alias>.
 	Models map[string]map[string]string `yaml:"models,omitempty"`
@@ -126,6 +127,17 @@ type UI struct {
 	// Notificación del sistema cuando una tarea espera a la persona. Encendida
 	// salvo notify: false; nunca en CI ni sin escritorio.
 	Notify *bool `yaml:"notify,omitempty"`
+}
+
+// Share ajusta lo que bflow share publica en refs/bflow/<persona>. La lista
+// blanca de archivos y la redacción de secretos y correos son fijas; esto solo
+// agrega.
+type Share struct {
+	// Redact son expresiones regulares extra que se tapan (p. ej. RFC o CURP).
+	Redact []string `yaml:"redact,omitempty"`
+	// Exclude son rutas de .bflow/ que no salen aunque estén en la lista blanca
+	// (path.Match, o una carpeta terminada en /).
+	Exclude []string `yaml:"exclude,omitempty"`
 }
 
 type Doctor struct {
@@ -688,6 +700,11 @@ func (c *Config) Validate() error {
 	var p []string
 	add := func(f string, a ...any) { p = append(p, fmt.Sprintf(f, a...)) }
 
+	for _, r := range c.Share.Redact {
+		if _, err := regexp.Compile(r); err != nil {
+			add("share.redact %q: %v", r, err)
+		}
+	}
 	if !slices.Contains(Known.Trackers, c.Tracker.Adapter) {
 		add("tracker.adapter %q no existe (disponibles: %s)", c.Tracker.Adapter, strings.Join(Known.Trackers, ", "))
 	}

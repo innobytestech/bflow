@@ -62,7 +62,9 @@ Cases live in `.bflow/evals/reviewer/<case>/case.yaml`: `base` and `head` (commi
 
 | Command | What it does |
 |---|---|
-| `stats [ID] [--calls] [--reads]` | Time per phase (agent, human, blocked), iterations, and tokens. Without ID, one line per task. |
+| `stats [ID] [--calls] [--reads] [--team]` | Time per phase (agent, human, blocked), iterations, and tokens. Without ID, one line per task; with `--team`, one per person (yours and those fetched by `share pull`). |
+| `share push [--dry-run]` | Publishes your `.bflow/` to `refs/bflow/<you>` on the remote: whitelist only, with secrets and emails redacted. `--dry-run` lists what would go out without publishing. |
+| `share pull` | Fetches the team's state into `.bflow/team/<person>/` (read-only; rewritten on every pull). |
 | `statusline` | Single line for status bar (reads cache: milliseconds). |
 | `watch [--interval 2s] [--once] [--open] [--web]` | Live task dashboard. |
 | `ui [--port 7719] [--no-open]` | Browser dashboard across all your repositories. |
@@ -71,6 +73,8 @@ Cases live in `.bflow/evals/reviewer/<case>/case.yaml`: `base` and `head` (commi
 
 - `--calls`: table of model calls per run (agent or main session), with new context and re-read cache on each call. Shows where context repeats or if prefix varies across runs.
 - `--reads`: which files were read and how many times, how many distinct agents touched them, and what percentage were re-reads. Without `reads-all.jsonl`, reports "no read log".
+
+`share` uses git refs, not branches: they do not show up in the branch list, do not trigger CI and are not cloned by default. See [what goes out and what does not](configuration.md#shared-state).
 
 ## Configuration
 

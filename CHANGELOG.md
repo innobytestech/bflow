@@ -7,6 +7,7 @@ Los cambios de bflow que ve quien lo usa. Las versiones siguen [semver](https://
 ### Agregado
 
 - **Una tarea por worktree (`vcs.worktrees: true`).** Al aprobar la spec, la rama sale en su propio worktree (`vcs.worktree_dir`, `../{repo}-{id_lower}` por defecto) y varias tareas avanzan a la vez. `.bflow/` es uno solo, en el árbol principal; los comandos con ID trabajan sobre el worktree de la tarea desde cualquier árbol; los agentes reciben `worktree`; el guard protege las pruebas congeladas de todas las tareas; al mergear, el worktree limpio se quita. Ver [configuración](docs/es/configuracion.md#worktrees). Hace falta correr `bflow render` para regenerar los oficios de los agentes.
+- **Estado del equipo sin servidor: `bflow share push`, `share pull` y `stats --team`.** Cada persona publica su `.bflow/` en `refs/bflow/<persona>` del remoto (refs, no ramas: no disparan CI). Sale solo una lista blanca (eventos, estado, reportes, tiempos de check y conteos de tokens; nunca salidas de pruebas, transcripciones ni lecturas) y todo pasa por la redacción de secretos y correos; `share.redact` y `share.exclude` agregan reglas. Ver [estado compartido](docs/es/configuracion.md#estado-compartido).
 - **`exclusive: true` en un paso del check.** Dos checks (de dos worktrees) no corren a la vez un paso que usa algo compartido, como la BD de tests; el segundo espera y el check lo avisa.
 
 ### Cambiado

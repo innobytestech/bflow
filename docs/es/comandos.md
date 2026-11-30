@@ -62,7 +62,9 @@ Los casos viven en `.bflow/evals/reviewer/<caso>/case.yaml`: `base` y `head` (co
 
 | Comando | Qué hace |
 |---|---|
-| `stats [ID] [--calls] [--reads]` | Tiempo por fase (agente, humano, bloqueada), iteraciones y tokens. Sin ID, una línea por tarea. |
+| `stats [ID] [--calls] [--reads] [--team]` | Tiempo por fase (agente, humano, bloqueada), iteraciones y tokens. Sin ID, una línea por tarea; con `--team`, una por persona (la tuya y las que trajo `share pull`). |
+| `share push [--dry-run]` | Publica tu `.bflow/` en `refs/bflow/<tú>` del remoto: solo la lista blanca y con secretos y correos tapados. `--dry-run` lista lo que saldría sin publicar. |
+| `share pull` | Trae el estado del equipo a `.bflow/team/<persona>/` (de solo lectura; se reescribe en cada pull). |
 | `statusline` | Una línea para la barra de estado (lee una caché: milisegundos). |
 | `watch [--interval 2s] [--once] [--open] [--web]` | Panel en vivo de la tarea. |
 | `ui [--port 7719] [--no-open]` | El panel en el navegador, con todos tus repos. |
@@ -71,6 +73,8 @@ Los casos viven en `.bflow/evals/reviewer/<caso>/case.yaml`: `base` y `head` (co
 
 - `--calls`: tabla de llamadas al modelo por corrida (agente o sesión principal), con contexto nuevo y caché reutilizada en cada llamada. Sirve para ver dónde se repite contexto o si el prefijo varía entre corridas.
 - `--reads`: qué archivos se leyeron y cuántas veces, cuántos agentes distintos los tocaron y qué porcentaje fueron relecturas. Sin `reads-all.jsonl`, avisa "sin registro de lecturas".
+
+`share` usa refs de git, no ramas: no aparecen en la lista de ramas, no disparan CI y no se clonan por defecto. Ver [qué sale y qué no](configuracion.md#estado-compartido).
 
 ## Configuración
 
