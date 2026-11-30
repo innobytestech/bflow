@@ -58,7 +58,10 @@ try {
     try { $got = ([BitConverter]::ToString($sha.ComputeHash($fs)) -replace '-', '').ToLower() } finally { $fs.Dispose(); $sha.Dispose() }
     if (-not $want -or $got -ne $want.ToLower()) { throw "bflow: $asset no coincide con checksums.txt; no se instala" }
 
-    Expand-Archive $zip -DestinationPath (Join-Path $tmp 'x') -Force
+    # Expand-Archive falla en Windows PowerShell 5.1 ("no overload for ExtractToDirectory
+    # and the argument count: 3"); la API de .NET de dos argumentos sirve en 5.1 y en 7.
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, (Join-Path $tmp 'x'))
     New-Item -ItemType Directory $dir -Force | Out-Null
     $exe = Join-Path $dir 'bflow.exe'
     if (Test-Path $exe) { Move-Item $exe "$exe.old" -Force }  # si está en uso

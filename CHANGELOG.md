@@ -4,6 +4,10 @@ Los cambios de bflow que ve quien lo usa. Las versiones siguen [semver](https://
 
 ## Sin publicar
 
+### Corregido
+
+- **El instalador de Windows vuelve a funcionar en Windows PowerShell 5.1.** `Expand-Archive` fallaba con «no overload for ExtractToDirectory and the argument count: 3» y la instalación se cortaba después de verificar el SHA-256; ahora el zip se extrae con la API de .NET.
+
 ## v0.1.0 (2026-10-21)
 
 ### Documentación
