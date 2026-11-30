@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -97,19 +98,89 @@ func (g *Git) EnsureBranch(ctx context.Context, name, base string) (string, erro
 		_, err := g.run(ctx, "checkout", "-b", name, g.Remote+"/"+name)
 		return "tracked", err
 	}
-	start := "HEAD"
-	if base != "" {
-		switch {
-		case remote && g.ok(ctx, "show-ref", "--verify", "--quiet", "refs/remotes/"+g.Remote+"/"+base):
-			start = g.Remote + "/" + base
-		case g.ok(ctx, "show-ref", "--verify", "--quiet", "refs/heads/"+base):
-			start = base
-		default:
-			return "", fmt.Errorf("la rama base %q no existe ni local ni en %s", base, g.Remote)
+	start, err := g.startPoint(ctx, base, remote)
+	if err != nil {
+		return "", err
+	}
+	// --no-track: la rama nueva no sigue a la base (origin/dev); si la siguiera,
+	// un "sync" del editor empujaría la feature directo a la base.
+	_, err = g.run(ctx, "checkout", "--no-track", "-b", name, start)
+	return "created", err
+}
+
+// startPoint es desde dónde nace una rama nueva: la base del remoto, la local o HEAD.
+func (g *Git) startPoint(ctx context.Context, base string, remote bool) (string, error) {
+	if base == "" {
+		return "HEAD", nil
+	}
+	switch {
+	case remote && g.ok(ctx, "show-ref", "--verify", "--quiet", "refs/remotes/"+g.Remote+"/"+base):
+		return g.Remote + "/" + base, nil
+	case g.ok(ctx, "show-ref", "--verify", "--quiet", "refs/heads/"+base):
+		return base, nil
+	}
+	return "", fmt.Errorf("la rama base %q no existe ni local ni en %s", base, g.Remote)
+}
+
+// EnsureWorktree deja la rama name en un worktree: si ya está en uno, lo retoma
+// donde esté; si no, lo crea en dir desde la rama local, la del remoto o base.
+func (g *Git) EnsureWorktree(ctx context.Context, dir, name, base string) (string, string, error) {
+	if path := g.worktreeOf(ctx, name); path != "" {
+		return "resumed", path, nil
+	}
+	remote := g.hasRemote(ctx)
+	if remote {
+		if _, err := g.run(ctx, "fetch", g.Remote); err != nil {
+			return "", "", err
 		}
 	}
-	_, err := g.run(ctx, "checkout", "-b", name, start)
-	return "created", err
+	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
+		return "", "", err
+	}
+	switch {
+	case g.ok(ctx, "show-ref", "--verify", "--quiet", "refs/heads/"+name):
+		_, err := g.run(ctx, "worktree", "add", dir, name)
+		return "resumed", dir, err
+	case remote && g.ok(ctx, "show-ref", "--verify", "--quiet", "refs/remotes/"+g.Remote+"/"+name):
+		_, err := g.run(ctx, "worktree", "add", "--track", "-b", name, dir, g.Remote+"/"+name)
+		return "tracked", dir, err
+	}
+	start, err := g.startPoint(ctx, base, remote)
+	if err != nil {
+		return "", "", err
+	}
+	_, err = g.run(ctx, "worktree", "add", "--no-track", "-b", name, dir, start)
+	return "created", dir, err
+}
+
+// worktreeOf es la carpeta del worktree que tiene la rama name ("" si ninguno).
+func (g *Git) worktreeOf(ctx context.Context, name string) string {
+	out, err := g.run(ctx, "worktree", "list", "--porcelain")
+	if err != nil {
+		return ""
+	}
+	var path string
+	for _, l := range strings.Split(out, "\n") {
+		l = strings.TrimSpace(l)
+		if p, ok := strings.CutPrefix(l, "worktree "); ok {
+			path = p
+		}
+		if l == "branch refs/heads/"+name {
+			return filepath.FromSlash(path)
+		}
+	}
+	return ""
+}
+
+// RemoveWorktree quita el worktree sin --force: si tiene cambios, git se niega.
+func (g *Git) RemoveWorktree(ctx context.Context, dir string) error {
+	_, err := g.run(ctx, "worktree", "remove", dir)
+	return err
+}
+
+// Tracked dice si path está versionado.
+func (g *Git) Tracked(ctx context.Context, path string) bool {
+	return g.ok(ctx, "ls-files", "--error-unmatch", "--", path)
 }
 
 func (g *Git) Dirty(ctx context.Context, paths []string) ([]string, error) {

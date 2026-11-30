@@ -52,6 +52,12 @@ type Engine struct {
 	Contract ContractChecker // nil: el contrato pasa por la gate contract
 	Now      func() time.Time
 	User     string
+	// Rebind apunta git y el check a otra carpeta (el worktree de la tarea);
+	// nil si no hay git.
+	Rebind func(dir string)
+	// Here es el árbol desde donde se corrió bflow; UseTask lo llena al
+	// moverse al worktree de la tarea.
+	Here string
 }
 
 // Outcome es el resultado de un comando de flujo.
@@ -457,12 +463,17 @@ func (e *Engine) createBranch(ctx context.Context, rec *store.Record, _ bool) ([
 	if e.Git == nil {
 		return []string{"sin git: la rama " + name + " se registró pero no se creó"}, nil
 	}
+	base := e.Cfg.VCS.BaseBranch
+	// En su propio worktree la tarea no toca el árbol actual: lo que haya sin
+	// commitear aquí no le estorba.
+	if wt, ok := e.Git.(vcs.Worktrees); ok && e.Cfg.VCS.Worktrees {
+		return e.createWorktree(ctx, rec, wt, name, base)
+	}
 	if dirty, err := e.Git.Dirty(ctx, e.Cfg.Check.CodePaths); err != nil {
 		return nil, fmt.Errorf("git: %w", err)
 	} else if len(dirty) > 0 {
 		return nil, &flow.Rejection{Code: "dirty_worktree", Reason: "hay cambios sin commitear en el código; guárdalos antes de crear la rama: " + strings.Join(dirty, ", ")}
 	}
-	base := e.Cfg.VCS.BaseBranch
 	how, err := e.Git.EnsureBranch(ctx, name, base)
 	if err != nil {
 		return nil, fmt.Errorf("git: %w", err)

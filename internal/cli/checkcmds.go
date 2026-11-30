@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 
 	"innobytes.tech/bflow/internal/check"
@@ -23,7 +24,8 @@ func Runner(e *engine.Engine) *check.Runner {
 		base = cfg.VCS.Remote + "/" + base
 	}
 	r := &check.Runner{Root: cfg.Root, Base: base, Cfg: cfg.Check, Git: e.Git, Exec: check.OSExec,
-		LookPath: exec.LookPath, CGO: check.CGOAvailable, TestPatterns: cfg.Guard.TestPatterns}
+		LookPath: exec.LookPath, CGO: check.CGOAvailable, TestPatterns: cfg.Guard.TestPatterns,
+		LockDir: filepath.Join(e.Store.Dir(), "cache", "locks")}
 	if cfg.Stack == "go" || cfg.Check.DBTestPattern != "" {
 		r.Packages = func(ctx context.Context) ([]check.GoPackage, error) {
 			return check.GoPackages(ctx, cfg.Root, cfg.Check.DBTestPattern, cfg.Check.DBTestImports)
@@ -76,6 +78,7 @@ func runCheck(c *Ctx) output.Envelope {
 	} else if a, err := e.Active(ctx); err == nil {
 		id = a
 	}
+	e.UseTask(id)
 	r := Runner(e)
 
 	if str(c.Flags, "verify") == "true" {

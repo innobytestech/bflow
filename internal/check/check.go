@@ -45,6 +45,9 @@ type Runner struct {
 	Deps func(ctx context.Context) (map[string][]string, error)
 	// TestPatterns sirve para {affected_tests}.
 	TestPatterns []string
+	// LockDir guarda los candados de los pasos exclusive (en .bflow/ del árbol
+	// principal, para que los vean todos los worktrees). Vacío: sin candados.
+	LockDir string
 
 	pkgs     []GoPackage
 	pkgsErr  error
@@ -200,6 +203,17 @@ func (r *Runner) step(ctx context.Context, st config.Step, res *Result) StepResu
 	if skip != "" {
 		sr.Status, sr.Tail = "skip", skip
 		return sr
+	}
+	if st.Exclusive {
+		release, waited, err := r.exclusive(ctx, st.Name)
+		if err != nil {
+			sr.Status, sr.Exit, sr.Tail = "fail", 1, err.Error()
+			return sr
+		}
+		defer release()
+		if waited >= time.Second {
+			r.degrade(res, fmt.Sprintf("%s esperó %s a que otro worktree soltara el paso", st.Name, waited.Round(time.Second)))
+		}
 	}
 	t0 := time.Now()
 	sctx, cancel := ctx, context.CancelFunc(func() {})

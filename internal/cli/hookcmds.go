@@ -130,8 +130,17 @@ func runGuard(c *Ctx) output.Envelope {
 		return allowed
 	}
 	// Las acciones se evalúan en orden: la primera rechazada da el registro y el motivo.
+	var trees []guard.Tree
+	treesDone := false
 	for _, a := range acts {
 		gc := guardContext(cfg)
+		if !treesDone && c.Build != nil && (cfg.VCS.Worktrees || cfg.StateDir() != cfg.Root) {
+			treesDone = true
+			if e, err := c.Build(cfg.Root); err == nil {
+				trees = e.Trees()
+			}
+		}
+		gc.Trees = trees
 		if needsTask(a, cfg) && c.Build != nil {
 			if e, err := c.Build(cfg.Root); err == nil {
 				if id, err := e.Active(context.Background()); err == nil {
@@ -167,10 +176,10 @@ func markSession(c *Ctx, cfg *config.Config, acts []guard.Action) {
 		if !store.ValidID(id) {
 			return false
 		}
-		_, err := os.Stat(filepath.Join(cfg.Root, ".bflow", "tasks", id))
+		_, err := os.Stat(filepath.Join(cfg.StateDir(), ".bflow", "tasks", id))
 		return err == nil
 	}
-	path := metrics.MarksPath(filepath.Join(cfg.Root, ".bflow"))
+	path := metrics.MarksPath(filepath.Join(cfg.StateDir(), ".bflow"))
 	for _, a := range acts {
 		if a.Session == "" {
 			continue
@@ -346,7 +355,7 @@ func checkLoop(c *Ctx, cfg *config.Config, acts []guard.Action) (guard.Decision,
 	if a == nil {
 		return guard.Decision{}, false
 	}
-	dir := filepath.Join(cfg.Root, ".bflow", "cache", "loops")
+	dir := filepath.Join(cfg.StateDir(), ".bflow", "cache", "loops")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return guard.Decision{}, false
 	}
@@ -466,7 +475,7 @@ func markAdvice(cfg *config.Config, session string) bool {
 	if session == "" {
 		return true
 	}
-	dir := filepath.Join(cfg.Root, ".bflow", "cache", "advice")
+	dir := filepath.Join(cfg.StateDir(), ".bflow", "cache", "advice")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return false
 	}

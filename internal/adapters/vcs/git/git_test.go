@@ -445,3 +445,75 @@ func TestWorktreeRemoveMissingDir(t *testing.T) {
 		t.Errorf("el worktree sigue listado:\n%s", list)
 	}
 }
+
+// La rama nueva no sigue a la base: con upstream origin/dev, un "sync" del
+// editor empujaría la feature directo a dev sin PR.
+func TestEnsureBranchDoesNotTrackBase(t *testing.T) {
+	work, _ := fixture(t)
+	g := New(work)
+	if _, err := g.EnsureBranch(context.Background(), "feature/X-1-demo", "dev"); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("git", "rev-parse", "--abbrev-ref", "feature/X-1-demo@{upstream}")
+	cmd.Dir = work
+	if out, err := cmd.CombinedOutput(); err == nil {
+		t.Errorf("la rama sigue a %s", strings.TrimSpace(string(out)))
+	}
+}
+
+func TestEnsureWorktreeLifecycle(t *testing.T) {
+	work, remote := fixture(t)
+	g := New(work)
+	ctx := context.Background()
+	dir := filepath.Join(filepath.Dir(work), "work-x1")
+
+	how, path, err := g.EnsureWorktree(ctx, dir, "feature/X-1-demo", "dev")
+	if err != nil || how != "created" || path != dir {
+		t.Fatalf("crear: %s %s %v", how, path, err)
+	}
+	if br := sh(t, dir, "rev-parse", "--abbrev-ref", "HEAD"); br != "feature/X-1-demo" {
+		t.Errorf("rama del worktree %s", br)
+	}
+	if br := sh(t, work, "rev-parse", "--abbrev-ref", "HEAD"); br != "main" {
+		t.Errorf("el árbol principal cambió a %s", br)
+	}
+	if sh(t, dir, "merge-base", "HEAD", "origin/dev") != sh(t, work, "rev-parse", "origin/dev") {
+		t.Error("el worktree sale de dev")
+	}
+
+	// Ya existe: se retoma donde esté, aunque se pida en otra carpeta.
+	how, path, err = g.EnsureWorktree(ctx, filepath.Join(filepath.Dir(work), "otra"), "feature/X-1-demo", "dev")
+	if err != nil || how != "resumed" || !strings.EqualFold(filepath.Clean(path), filepath.Clean(dir)) {
+		t.Errorf("retomar: %s %s %v", how, path, err)
+	}
+
+	// Rama solo en el remoto: el worktree la sigue.
+	other := filepath.Join(filepath.Dir(work), "other")
+	sh(t, filepath.Dir(work), "clone", remote, other)
+	sh(t, other, "checkout", "-b", "feature/X-2-otra", "origin/dev")
+	sh(t, other, "push", "origin", "feature/X-2-otra")
+	dir2 := filepath.Join(filepath.Dir(work), "work-x2")
+	if how, _, err := g.EnsureWorktree(ctx, dir2, "feature/X-2-otra", "dev"); err != nil || how != "tracked" {
+		t.Errorf("trackear: %s %v", how, err)
+	}
+
+	if !g.Tracked(ctx, "README.md") || g.Tracked(ctx, "no-existe.md") {
+		t.Error("Tracked")
+	}
+
+	// Con cambios sin commitear no se quita (sin --force); limpio, sí.
+	write(t, dir, "internal/a.go", "package a // cambio\n")
+	if err := g.RemoveWorktree(ctx, dir); err == nil {
+		t.Fatal("quitó un worktree con cambios")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "internal", "a.go")); err != nil {
+		t.Fatalf("el cambio se perdió: %v", err)
+	}
+	sh(t, dir, "checkout", "--", "internal/a.go")
+	if err := g.RemoveWorktree(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Errorf("el worktree sigue: %v", err)
+	}
+}

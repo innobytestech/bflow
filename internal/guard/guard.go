@@ -71,6 +71,19 @@ type Context struct {
 
 	Phase  flow.Phase // fase de la tarea activa ("" si no hay)
 	Frozen []string   // pruebas congeladas al aprobar el contrato
+
+	// Trees son los otros árboles del repo: el principal (donde vive .bflow/)
+	// cuando se corre en un worktree, y el worktree de cada tarea con su fase y
+	// sus pruebas congeladas. Una acción que toca uno de ellos se evalúa también
+	// como si se corriera ahí, y basta un rechazo para bloquear.
+	Trees []Tree
+}
+
+// Tree es un árbol de trabajo del repo con lo que el guard protege en él.
+type Tree struct {
+	Root   string
+	Phase  flow.Phase
+	Frozen []string
 }
 
 // Decision es el resultado.
@@ -91,6 +104,40 @@ var frozenPhases = []flow.Phase{flow.Implementing, flow.Paused, flow.Quality, fl
 
 // Evaluate aplica las reglas en orden.
 func Evaluate(a Action, c Context) Decision {
+	if d := evaluate(a, c); !d.Allow {
+		return d
+	}
+	for _, t := range c.Trees {
+		if t.Root == "" || sameDir(t.Root, c.Root) || !touches(a, t.Root) {
+			continue
+		}
+		ct := c
+		ct.Root, ct.Phase, ct.Frozen, ct.Trees = t.Root, t.Phase, t.Frozen, nil
+		if d := evaluate(a, ct); !d.Allow {
+			return d
+		}
+	}
+	return allow
+}
+
+// touches dice si la acción nombra una ruta dentro de root.
+func touches(a Action, root string) bool {
+	r := strings.ToLower(strings.TrimSuffix(strings.ReplaceAll(root, ``, "/"), "/"))
+	for _, s := range []string{a.Path, a.Command} {
+		s = strings.ToLower(strings.ReplaceAll(s, ``, "/"))
+		if s != "" && (s == r || strings.Contains(s, r+"/")) {
+			return true
+		}
+	}
+	return false
+}
+
+func sameDir(a, b string) bool {
+	n := func(p string) string { return strings.ToLower(strings.TrimSuffix(strings.ReplaceAll(p, ``, "/"), "/")) }
+	return n(a) == n(b)
+}
+
+func evaluate(a Action, c Context) Decision {
 	switch a.Tool {
 	case Bash:
 		return bash(a, c)

@@ -51,8 +51,11 @@ type Config struct {
 	// ProfileModelsIgnored avisa que el perfil activo definía models y se ignoraron.
 	ProfileModelsIgnored bool `yaml:"-"`
 
-	Root    string  `yaml:"-"` // raíz del repo
-	Sources Sources `yaml:"-"`
+	Root string `yaml:"-"` // raíz del repo
+	// StateRoot es donde vive .bflow/: el árbol principal, aunque bflow corra
+	// en un worktree. Así todos los worktrees del repo comparten un solo estado.
+	StateRoot string  `yaml:"-"`
+	Sources   Sources `yaml:"-"`
 }
 
 // Sources dice de dónde salió la configuración (para doctor y mensajes).
@@ -93,6 +96,12 @@ type VCS struct {
 	BranchPattern     string       `yaml:"branch_pattern,omitempty"` // {prefix}{id}-{slug} por defecto
 	CommitStyle       string       `yaml:"commit_style,omitempty"`   // commits que hace bflow: {type}: {id} {summary} por defecto
 	ProtectedBranches []string     `yaml:"protected_branches,omitempty"`
+	// Worktrees: al crear la rama de una tarea, bflow la saca en su propio worktree
+	// en vez de cambiar la rama del árbol actual; así corren varias tareas a la vez.
+	Worktrees bool `yaml:"worktrees,omitempty"`
+	// WorktreeDir: dónde va el worktree, relativo al árbol principal; acepta {repo},
+	// {id}, {id_lower} y {slug}. Por defecto ../{repo}-{id_lower}.
+	WorktreeDir string `yaml:"worktree_dir,omitempty"`
 }
 
 // AgentConf ajusta un agente del flujo. El contrato con bflow no se configura:
@@ -200,6 +209,9 @@ type Step struct {
 	Baseline string `yaml:"baseline,omitempty"` // "new-only": solo cuentan hallazgos en archivos tocados
 	// Timeout corta el paso si tarda más (p. ej. "20m"); vacío usa check.step_timeout.
 	Timeout string `yaml:"timeout,omitempty"`
+	// Exclusive: el paso usa algo que comparten todos los worktrees (la BD de
+	// tests); dos checks no lo corren a la vez, el segundo espera su turno.
+	Exclusive bool `yaml:"exclusive,omitempty"`
 }
 
 type Check struct {
@@ -329,6 +341,47 @@ func FindRoot(dir string) string {
 	}
 }
 
+// StateDir es la raíz donde vive .bflow/ (StateRoot, o Root si no se calculó).
+func (c *Config) StateDir() string {
+	if c.StateRoot != "" {
+		return c.StateRoot
+	}
+	return c.Root
+}
+
+// MainRoot devuelve la raíz del árbol principal cuando root es un worktree
+// enlazado (ahí .git es un archivo "gitdir: …" que apunta a
+// <principal>/.git/worktrees/<nombre>, y ese directorio trae "commondir").
+// Sin worktree, o si algo no cuadra, devuelve root.
+func MainRoot(root string) string {
+	b, err := os.ReadFile(filepath.Join(root, ".git"))
+	if err != nil {
+		return root // no existe o es una carpeta: árbol principal
+	}
+	line := strings.TrimSpace(string(b))
+	gitdir, ok := strings.CutPrefix(line, "gitdir:")
+	if !ok {
+		return root
+	}
+	gitdir = strings.TrimSpace(gitdir)
+	if !filepath.IsAbs(gitdir) {
+		gitdir = filepath.Join(root, gitdir)
+	}
+	cd, err := os.ReadFile(filepath.Join(gitdir, "commondir"))
+	if err != nil {
+		return root // submódulo u otra cosa que no es un worktree
+	}
+	common := strings.TrimSpace(string(cd))
+	if !filepath.IsAbs(common) {
+		common = filepath.Join(gitdir, common)
+	}
+	common = filepath.Clean(common)
+	if filepath.Base(common) != ".git" {
+		return root // repo bare: no hay árbol principal donde guardar el estado
+	}
+	return filepath.Dir(common)
+}
+
 // Tools son las herramientas de agente del repo. En YAML: texto o lista.
 type Tools []string
 
@@ -370,7 +423,7 @@ func (t Tools) Rendered() []string {
 // Load carga la configuración efectiva para el repo que contiene dir.
 func Load(dir string) (*Config, error) {
 	root := FindRoot(dir)
-	c := &Config{Root: root}
+	c := &Config{Root: root, StateRoot: MainRoot(root)}
 
 	globalMap, globalProfiles, err := readGlobal(GlobalPath())
 	if err != nil {
@@ -433,7 +486,7 @@ func Load(dir string) (*Config, error) {
 	if err := yaml.Unmarshal(raw, c); err != nil {
 		return nil, fmt.Errorf("configuración combinada: %w", err)
 	}
-	c.Root = root
+	c.Root, c.StateRoot = root, MainRoot(root)
 	c.Profile = profile
 	c.applyDefaults()
 	if err := c.Validate(); err != nil {
