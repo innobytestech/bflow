@@ -28,15 +28,17 @@ func Runner(e *engine.Engine) *check.Runner {
 		r.Packages = func(ctx context.Context) ([]check.GoPackage, error) {
 			return check.GoPackages(ctx, cfg.Root, cfg.Check.DBTestPattern, cfg.Check.DBTestImports)
 		}
+		r.Deps = func(ctx context.Context) (map[string][]string, error) { return check.GoTestDeps(ctx, cfg.Root) }
 	}
 	return r
 }
 
 func init() {
-	Register(&Command{Name: "check", Summary: "compuerta determinista: check [ID] [--quick pkg] [--verify]",
+	Register(&Command{Name: "check", Summary: "compuerta determinista: check [ID] [--quick pkg] [--tests] [--verify]",
 		Setup: func(fs *flag.FlagSet) {
 			fs.String("quick", "", "solo los pasos rápidos sobre un paquete (no registra resultado)")
 			fs.Bool("verify", false, "¿el último check pasó y corresponde al código actual?")
+			fs.Bool("tests", false, "solo el paso de pruebas, para ver en rojo el contrato o la prueba de un hotfix (solo se guarda si falla)")
 		},
 		Run: runCheck})
 
@@ -115,9 +117,18 @@ func runCheck(c *Ctx) output.Envelope {
 
 	var res check.Result
 	quick := str(c.Flags, "quick")
-	if quick != "" {
+	testsOnly := str(c.Flags, "tests") == "true"
+	if quick == "" && id != "" {
+		if env, stop := preflight(ctx, e, id); stop {
+			return env
+		}
+	}
+	switch {
+	case quick != "":
 		res, err = r.Quick(ctx, quick)
-	} else {
+	case testsOnly:
+		res, err = r.RunTests(ctx)
+	default:
 		if len(e.Cfg.Check.Steps) == 0 {
 			return output.Fail("no_steps", errors.New("no hay pasos en check.steps (bflow init los propone)"))
 		}
@@ -126,7 +137,16 @@ func runCheck(c *Ctx) output.Envelope {
 	if err != nil {
 		return fail(err)
 	}
-	if quick == "" {
+	switch {
+	case quick != "":
+	case testsOnly:
+		// Solo el rojo sirve de evidencia: un verde parcial nunca debe pasar por check completo.
+		if res.Result != "PASS" {
+			if err := check.Save(e.Store, id, res); err != nil {
+				return fail(err)
+			}
+		}
+	default:
 		if err := check.CompareTimes(e.Store, &res); err != nil {
 			return fail(err)
 		}
@@ -160,6 +180,9 @@ func runCheck(c *Ctx) output.Envelope {
 	for _, w := range res.Warnings {
 		b.WriteString("\n⚠ " + w)
 	}
+	if testsOnly && res.Result == "PASS" {
+		b.WriteString("\n⚠ --tests: el paso de pruebas pasó y no se guardó (una corrida parcial no vale como check). Si esperabas el rojo, la prueba no reproduce el fallo.")
+	}
 	if res.SHA == "DIRTY" && quick == "" {
 		b.WriteString("\n⚠ código sin commitear: commitea y vuelve a correr para que --verify pase")
 	}
@@ -186,4 +209,25 @@ func runCheck(c *Ctx) output.Envelope {
 		env = env.WithExit(output.ExitError)
 	}
 	return env
+}
+
+// preflight corre en segundos lo que después rechazaría el DONE sin importar
+// el resultado del check (comentarios que narran la tarea, pruebas congeladas
+// cambiadas), para no pagar el check completo antes de enterarse.
+func preflight(ctx context.Context, e *engine.Engine, id string) (output.Envelope, bool) {
+	var why []string
+	if found := e.NarrativeComments(ctx, id); len(found) > 0 {
+		why = append(why, "comentarios que narran la tarea (quítalos o reescríbelos):\n"+strings.Join(found[:min(len(found), 20)], "\n"))
+	}
+	if changed := e.FrozenChanged(id); len(changed) > 0 {
+		why = append(why, "pruebas congeladas modificadas (restáuralas o pide bflow freeze --allow a una persona): "+strings.Join(changed, ", "))
+	}
+	if len(why) == 0 {
+		return output.Envelope{}, false
+	}
+	env := output.Fail("preflight", errors.New("el check no corrió: hay algo que el DONE rechazaría de todos modos"))
+	env.Data["id"] = id
+	env.Data["preflight"] = why
+	env.Text = "CHECK NO CORRIÓ (revisión previa):\n" + strings.Join(why, "\n")
+	return env, true
 }
