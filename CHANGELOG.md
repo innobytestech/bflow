@@ -4,6 +4,8 @@ Los cambios de bflow que ve quien lo usa. Las versiones siguen [semver](https://
 
 ## Sin publicar
 
+## v0.2.0 (2026-11-30)
+
 ### Agregado
 
 - **Una tarea por worktree (`vcs.worktrees: true`).** Al aprobar la spec, la rama sale en su propio worktree (`vcs.worktree_dir`, `../{repo}-{id_lower}` por defecto) y varias tareas avanzan a la vez. `.bflow/` es uno solo, en el árbol principal; los comandos con ID trabajan sobre el worktree de la tarea desde cualquier árbol; los agentes reciben `worktree`; el guard protege las pruebas congeladas de todas las tareas; al mergear, el worktree limpio se quita. `vcs.worktree_copy` lleva lo sin versionar (`.env`) y `vcs.worktree_setup` prepara el worktree nuevo (`npm ci`); sin ellos, bflow avisa de lo que falta. Ver [configuración](docs/es/configuracion.md#worktrees). Hace falta correr `bflow render` para regenerar los oficios de los agentes.
