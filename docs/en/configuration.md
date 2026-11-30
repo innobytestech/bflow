@@ -257,7 +257,7 @@ Everything that goes out is redacted first: private keys, AWS, GitHub, Slack, Go
 
 ```yaml
 share:
-  redact: ["\b[A-Z]{4}\d{6}[A-Z0-9]{3}\b"]   # extra: tax ids, customer ids
+  redact: ['\b[A-Z]{4}\d{6}[A-Z0-9]{3}\b']   # extra: tax ids, customer ids
   exclude: ["tasks/*/discovery.md"]          # .bflow/ paths that never go out
 ```
 

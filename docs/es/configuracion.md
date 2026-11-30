@@ -257,7 +257,7 @@ Todo lo que sale pasa antes por la redacción: llaves privadas, claves de AWS, G
 
 ```yaml
 share:
-  redact: ["\b[A-Z]{4}\d{6}[A-Z0-9]{3}\b"]   # extra: RFC, CURP, ids de clientes
+  redact: ['\b[A-Z]{4}\d{6}[A-Z0-9]{3}\b']   # extra: RFC, CURP, ids de clientes
   exclude: ["tasks/*/discovery.md"]          # rutas de .bflow/ que no salen
 ```
 

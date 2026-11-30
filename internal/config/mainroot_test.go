@@ -71,3 +71,36 @@ func TestMainRootOfLinkedWorktree(t *testing.T) {
 		t.Errorf("MainRoot(submódulo) = %q, want %q", got, sub)
 	}
 }
+
+// El ejemplo de share en la documentación carga tal cual.
+func TestShareConfigFromDocs(t *testing.T) {
+	dir := testutil.TempDir(t)
+	t.Setenv("BFLOW_CONFIG_HOME", testutil.TempDir(t))
+	doc, err := os.ReadFile(filepath.Join("..", "..", "docs", "es", "configuracion.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(doc)
+	i := strings.Index(s, "```yaml\nshare:")
+	if i < 0 {
+		t.Fatal("no está el ejemplo de share")
+	}
+	block := s[i+len("```yaml\n"):]
+	block = block[:strings.Index(block, "```")]
+	if err := os.WriteFile(filepath.Join(dir, "bflow.yaml"), []byte("stack: go\n"+block), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Share.Redact) != 1 || c.Share.Redact[0] != `\b[A-Z]{4}\d{6}[A-Z0-9]{3}\b` || len(c.Share.Exclude) != 1 {
+		t.Errorf("share: %+v", c.Share)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "bflow.yaml"), []byte("stack: go\nshare: { redact: ['('] }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(dir); err == nil || !strings.Contains(err.Error(), "share.redact") {
+		t.Errorf("una expresión rota no valida: %v", err)
+	}
+}
