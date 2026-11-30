@@ -62,8 +62,31 @@ La validación junta todos los problemas en un solo mensaje, indica la línea de
 - Antes de correr, `bflow check <ID>` hace una revisión previa de segundos: si hay comentarios que narran la tarea o pruebas congeladas cambiadas (lo que el DONE rechazaría de todos modos), no corre y sale con `preflight`.
 - `check.step_timeout` (por defecto `30m`) corta un paso colgado; `timeout` en un paso lo cambia solo para ese paso, y `"0"` lo apaga. El paso cortado falla con exit 124.
 - `{pkgs_db_affected}` y `{pkgs_nodb_affected}` (Go): como `{pkgs_db}`/`{pkgs_nodb}`, pero solo los paquetes que el diff de la rama (más lo no commiteado) toca y los que dependen de ellos, también por sus pruebas. Si el diff toca `go.mod`, `go.sum` o un archivo que no cae en ningún paquete, corren todos y el check lo avisa. `check.affected_ignore` lista rutas que no cuentan (además de `*.md`, `docs/`, `specs/`, `.claude/`, `.opencode/`, `.github/`), y `check.affected_all` rutas que obligan a correr todo (p. ej. migraciones que las pruebas con BD ven sin importarlas). Un paquete sin pruebas afectadas no corre: el paso sale `skip`.
+- `exclusive: true` en un paso: lo que usa es uno para todos los worktrees (la BD de tests en un puerto fijo). Dos checks no lo corren a la vez; el segundo espera su turno y el check lo avisa.
 - Un paso con `needs` depende de una herramienta: si falta y el paso es `optional: true`, se omite con aviso; si no es opcional, falla.
 - Un paso de vulnerabilidades marca como preexistentes las que la tarea no tocó (ver la [guía](guia.md#cuando-algo-se-atora)).
+
+## Worktrees
+
+Con `vcs.worktrees: true`, al aprobar la spec bflow saca la rama de la tarea en su propio worktree en vez de cambiar la rama del árbol actual. Así corren varias tareas a la vez, cada una en su carpeta.
+
+```yaml
+vcs:
+  worktrees: true
+  worktree_dir: ../{repo}-{id_lower}   # el default; acepta {repo}, {id}, {id_lower} y {slug}
+check:
+  steps:
+    - { name: test, run: "go test {pkgs_db_affected}", exclusive: true }
+```
+
+- `.bflow/` es uno solo: vive en el árbol principal y todos los worktrees lo leen y escriben ahí. Un worktree nunca tiene `.bflow/` propio.
+- La spec nace en el árbol principal; al crear el worktree, bflow la lleva ahí, la commitea en la rama y la quita del principal si no estaba versionada.
+- Los comandos con un ID (o sin ID, si hay una sola tarea en curso) trabajan sobre el worktree de esa tarea desde cualquier árbol: git, el check y las pruebas congeladas van a su carpeta.
+- Los agentes reciben `worktree` en sus argumentos: leen y editan con rutas absolutas bajo esa carpeta y empiezan cada comando con `cd <worktree> &&`.
+- El guard protege las pruebas congeladas de cada tarea en su worktree y el `.bflow/` del árbol principal, aunque la acción venga de otro árbol.
+- Al mergear, bflow quita el worktree si está limpio (sin `--force`); si tiene cambios, lo deja y avisa.
+- Lo sin commitear en el árbol principal no impide crear el worktree.
+- La rama nueva no sigue a la base (`--no-track`), con o sin worktrees: un "sync" del editor ya no la empuja a `dev`.
 
 ## Conectar un tracker
 

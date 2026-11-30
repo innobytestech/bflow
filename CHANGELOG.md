@@ -4,7 +4,14 @@ Los cambios de bflow que ve quien lo usa. Las versiones siguen [semver](https://
 
 ## Sin publicar
 
+### Agregado
+
+- **Una tarea por worktree (`vcs.worktrees: true`).** Al aprobar la spec, la rama sale en su propio worktree (`vcs.worktree_dir`, `../{repo}-{id_lower}` por defecto) y varias tareas avanzan a la vez. `.bflow/` es uno solo, en el árbol principal; los comandos con ID trabajan sobre el worktree de la tarea desde cualquier árbol; los agentes reciben `worktree`; el guard protege las pruebas congeladas de todas las tareas; al mergear, el worktree limpio se quita. Ver [configuración](docs/es/configuracion.md#worktrees). Hace falta correr `bflow render` para regenerar los oficios de los agentes.
+- **`exclusive: true` en un paso del check.** Dos checks (de dos worktrees) no corren a la vez un paso que usa algo compartido, como la BD de tests; el segundo espera y el check lo avisa.
+
 ### Cambiado
+
+- **La rama de la tarea ya no sigue a la base.** Se crea con `--no-track`: un "sync" del editor empujaba la feature directo a `dev` sin PR. El primer `bflow pr` le pone su upstream como antes.
 
 - **El check es más rápido sin aflojar la compuerta.** Medido en dos repos reales (65 y 39 tareas), el check completo se corría 5-7 veces por tarea y tardaba 7.5 min de mediana; las pruebas eran el 85%.
   - `{pkgs_db_affected}` y `{pkgs_nodb_affected}` corren solo los paquetes que toca el diff y los que dependen de ellos; ante `go.mod`, un archivo sin paquete o `check.affected_all`, corren todos. En cuatro PRs reales del backend medido bajaron de 86 a 19-20 los paquetes con BD, salvo el que traía migración, que corrió todo.

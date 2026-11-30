@@ -62,8 +62,31 @@ Validation aggregates all problems into a single message, indicates line numbers
 - Before running, `bflow check <ID>` does a seconds-long preflight: if there are comments narrating the task or changed frozen tests (which DONE would reject anyway), it does not run and exits with `preflight`.
 - `check.step_timeout` (default `30m`) cuts a hung step; `timeout` on a step overrides it for that step only, and `"0"` turns it off. A cut step fails with exit 124.
 - `{pkgs_db_affected}` and `{pkgs_nodb_affected}` (Go): like `{pkgs_db}`/`{pkgs_nodb}`, but only the packages touched by the branch diff (plus uncommitted changes) and the ones that depend on them, including through their tests. If the diff touches `go.mod`, `go.sum` or a file outside any package, all of them run and the check says so. `check.affected_ignore` lists paths that do not count (besides `*.md`, `docs/`, `specs/`, `.claude/`, `.opencode/`, `.github/`), and `check.affected_all` lists paths that force running everything (e.g. migrations that DB tests see without importing them). With no affected packages the step is `skip`.
+- `exclusive: true` on a step: what it uses is shared by every worktree (the test DB on a fixed port). Two checks never run it at once; the second waits its turn and the check says so.
 - A step with `needs` depends on an external tool: if missing and the step is `optional: true`, it is skipped with a warning; if not optional, it fails.
 - A vulnerability check step marks preexisting vulnerabilities untouched by the task as preexisting (see [guide](guide.md#when-something-gets-stuck)).
+
+## Worktrees
+
+With `vcs.worktrees: true`, when the spec is approved bflow checks out the task branch in its own worktree instead of switching the branch of the current tree. Several tasks can run at once, each in its folder.
+
+```yaml
+vcs:
+  worktrees: true
+  worktree_dir: ../{repo}-{id_lower}   # the default; accepts {repo}, {id}, {id_lower} and {slug}
+check:
+  steps:
+    - { name: test, run: "go test {pkgs_db_affected}", exclusive: true }
+```
+
+- There is a single `.bflow/`: it lives in the main tree and every worktree reads and writes it there. A worktree never has its own `.bflow/`.
+- The spec is born in the main tree; when the worktree is created, bflow carries it over, commits it on the branch, and removes it from the main tree if it was untracked.
+- Commands with an ID (or without one, if a single task is in progress) work on that task's worktree from any tree: git, the check and the frozen tests go to its folder.
+- Agents receive `worktree` in their arguments: they read and edit with absolute paths under that folder and start every command with `cd <worktree> &&`.
+- The guard protects each task's frozen tests in its worktree and the main tree's `.bflow/`, even when the action comes from another tree.
+- On merge, bflow removes the worktree if it is clean (no `--force`); if it has changes, it leaves it and warns.
+- Uncommitted changes in the main tree do not block creating the worktree.
+- The new branch does not track the base (`--no-track`), with or without worktrees: an editor "sync" no longer pushes it to `dev`.
 
 ## Connecting a tracker
 
