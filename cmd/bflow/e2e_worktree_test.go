@@ -60,11 +60,9 @@ func TestWorktreePerTask(t *testing.T) {
 	if task, _ := in.ok("status").Data["task"].(map[string]any); task["id"] != id {
 		t.Errorf("tarea activa desde el worktree: %v", task)
 	}
-	if _, err := os.Stat(filepath.Join(wt, ".bflow")); !os.IsNotExist(err) {
-		t.Errorf("el worktree no tiene .bflow propio: %v", err)
-	}
 
-	// Trabajo en el worktree; check y DONE desde el árbol principal, con el ID.
+	// Trabajo en el worktree; check y DONE desde el árbol principal, sin ID: la
+	// única tarea en curso es esta y sus comandos van a su worktree.
 	if err := os.WriteFile(filepath.Join(wt, "internal", "b.go"), []byte("package a\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -77,11 +75,19 @@ func TestWorktreePerTask(t *testing.T) {
 	git(t, wt, "add", ".")
 	git(t, wt, "commit", "-m", "feat: validación")
 	head := git(t, wt, "rev-parse", "HEAD")
-	if env := r.ok("check", id); env.Data["sha"] != head {
+	if env := r.ok("check"); env.Data["sha"] != head {
 		t.Errorf("el check corre sobre el worktree: sha %v, want %s", env.Data["sha"], head)
 	}
-	if env := r.ok("report", id, "--agent", "implementer", "--verdict", "DONE"); env.Data["phase"] != "quality" {
+	if env := r.ok("report", "--agent", "implementer", "--verdict", "DONE"); env.Data["phase"] != "quality" {
 		t.Errorf("DONE verificado contra el worktree: %v", env.Data)
+	}
+	// Un reporte desde el worktree (la tarea sale de la rama) escribe en el
+	// estado del árbol principal; el worktree nunca tiene .bflow propio.
+	if env := in.ok("report", "--agent", "reviewer", "--verdict", "APPROVED"); env.Data["phase"] != "documenting" {
+		t.Errorf("reviewer desde el worktree: %v", env.Data)
+	}
+	if _, err := os.Stat(filepath.Join(wt, ".bflow")); !os.IsNotExist(err) {
+		t.Errorf("el worktree no tiene .bflow propio: %v", err)
 	}
 }
 

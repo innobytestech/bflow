@@ -88,3 +88,27 @@ func TestUseTaskRebinds(t *testing.T) {
 		t.Errorf("args: %v", n.Agents[0].Args)
 	}
 }
+
+// Al mergear, el worktree de la tarea se quita (si está limpio).
+func TestMergedDropsWorktree(t *testing.T) {
+	v := newEnv(t, "")
+	ctx := context.Background()
+	id := v.task(t, "Demo")
+	mustT(t)(v.e.Start(ctx, id, flow.Light, "", ""))
+	wt := filepath.Join(testutil.TempDir(t), "app-x1")
+	if err := os.MkdirAll(wt, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := v.e.Store.Update(id, func(r *store.Record, _ bool) error {
+		r.Flow.Phase, r.Flow.Gate, r.Worktree = flow.InReview, nil, wt
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	g := &fakeWT{}
+	v.e.Git = g
+	o := mustT(t)(v.e.Merged(ctx, id))
+	if o.To != flow.Done || len(g.removed) != 1 || g.removed[0] != wt || !hasWarning(o, "worktree quitado") {
+		t.Errorf("merged: to=%s removed=%v warns=%v", o.To, g.removed, o.Warnings)
+	}
+}
