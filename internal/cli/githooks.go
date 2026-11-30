@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bufio"
-	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -98,7 +97,15 @@ func runInstallGit(c *Ctx) output.Envelope {
 	if len(chainedHooks) > 0 {
 		text += "\nlos que había siguen corriendo después: " + strings.Join(chainedHooks, ", ") + " (" + chained + ")"
 	}
-	env := output.OK("installed", map[string]any{"hooks": dir, "chained": chainedHooks}, nil)
+	var warns []string
+	// husky regenera .husky/_ en cada npm install: lo de ahí se pierde sin aviso.
+	if strings.Contains(filepath.ToSlash(dir), ".husky") {
+		warns = append(warns, "core.hooksPath es de husky ("+dir+"): husky reescribe esa carpeta en cada npm install y el guard desaparecería. Agrega `bflow hook git pre-commit`, `bflow hook git commit-msg \"$1\"` y `bflow hook git pre-push` a .husky/pre-commit, .husky/commit-msg y .husky/pre-push.")
+	}
+	env := output.OK("installed", map[string]any{"hooks": dir, "chained": chainedHooks, "warnings": orEmpty(warns)}, nil)
+	for _, w := range warns {
+		text += "\nAVISO: " + w
+	}
 	env.Text = text
 	return env
 }
@@ -173,24 +180,32 @@ func gitPreCommit(c *Ctx, cfg *config.Config) guard.Decision {
 }
 
 // taskGuardContext es el contexto del guard con la fase y las pruebas
-// congeladas de la tarea activa (la de la rama actual).
+// congeladas de la tarea de la rama actual. Solo por la rama: en otra rama (dev,
+// una ajena) la única tarea en curso no aplica. Lee el estado local, sin tracker.
 func taskGuardContext(c *Ctx, cfg *config.Config) guard.Context {
 	gc := guardContext(cfg)
 	if c.Build == nil {
+		return gc
+	}
+	branch, err := gitOutIn(cfg.Root, "rev-parse", "--abbrev-ref", "HEAD")
+	if err != nil || branch == "" || branch == "HEAD" {
 		return gc
 	}
 	e, err := c.Build(cfg.Root)
 	if err != nil {
 		return gc
 	}
-	id, err := e.Active(context.Background())
+	recs, err := e.Store.List()
 	if err != nil {
 		return gc
 	}
-	if v, err := e.Status(context.Background(), id); err == nil {
-		gc.Phase = v.Phase
+	for _, r := range recs {
+		if r.Branch == branch {
+			gc.Phase = r.Flow.Phase
+			gc.Frozen = e.Frozen(r.Flow.ID)
+			break
+		}
 	}
-	gc.Frozen = e.Frozen(id)
 	return gc
 }
 

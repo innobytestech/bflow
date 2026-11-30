@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -83,9 +84,66 @@ func TestGitHooksGuard(t *testing.T) {
 	write(".bflow/tasks/"+id+"/frozen-tests.json", `{"internal/a_test.go":"allow"}`)
 	git(t, r.dir, "commit", "-m", "test: aceptado con freeze --allow")
 
+	// En otra rama, la tarea no está activa: sus pruebas congeladas no aplican
+	// aunque sea la única en curso.
 	branch := git(t, r.dir, "rev-parse", "--abbrev-ref", "HEAD")
+	write(".bflow/tasks/"+id+"/frozen-tests.json", `{"internal/a_test.go":"h"}`)
+	git(t, r.dir, "checkout", "-q", "-b", "otra")
+	write("internal/a_test.go", "package a\n// otra rama\n")
+	git(t, r.dir, "add", "internal/a_test.go")
+	git(t, r.dir, "commit", "-m", "test: en otra rama")
+	git(t, r.dir, "checkout", "-q", branch)
+
 	rejects("push a dev", "no se empuja a dev", "push", "origin", "HEAD:dev")
 	git(t, r.dir, "push", "origin", branch)
 	git(t, r.dir, "commit", "--amend", "-m", "test: reescrito")
 	rejects("push forzado", "push forzado", "push", "-f", "origin", branch)
+}
+
+// Con core.hooksPath, los hooks van a esa carpeta (la que git corre) y el que
+// había se encadena; si la carpeta es de husky, avisa que husky la reescribe.
+func TestGitHooksRespectHooksPath(t *testing.T) {
+	t.Setenv("PATH", filepath.Dir(binary)+string(os.PathListSeparator)+os.Getenv("PATH"))
+	for _, hp := range []string{"githooks", ".husky/_"} {
+		t.Run(hp, func(t *testing.T) {
+			r, _ := gitRepo(t, "stack: go\nvcs: { base_branch: dev, protected_branches: [main, dev] }\nguard: { forbid_coauthor: true }\n")
+			git(t, r.dir, "config", "core.hooksPath", hp)
+			dir := filepath.Join(r.dir, filepath.FromSlash(hp))
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			old := filepath.Join(r.dir, "suyo-corrio")
+			if err := os.WriteFile(filepath.Join(dir, "commit-msg"), []byte("#!/bin/sh\ntouch \""+filepath.ToSlash(old)+"\"\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			inst := r.ok("install", "git")
+			if _, err := os.Stat(filepath.Join(r.dir, ".git", "hooks", "pre-commit")); err == nil {
+				t.Error("no instala en .git/hooks si core.hooksPath apunta a otra carpeta")
+			}
+			warns := strings.Join(toStrings(inst.Data["warnings"]), " ")
+			if husky := strings.HasPrefix(hp, ".husky"); husky != strings.Contains(warns, "husky reescribe") {
+				t.Errorf("aviso de husky en %s: %q", hp, warns)
+			}
+			if err := os.WriteFile(filepath.Join(r.dir, "x.txt"), []byte("x"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			git(t, r.dir, "add", "x.txt")
+			if out, failed := gitTry(r.dir, "commit", "-m", "x\n\nCo-Authored-By: B <b@b>"); !failed || !strings.Contains(out, "Co-Authored-By") {
+				t.Errorf("el guard corre desde %s:\n%s", hp, out)
+			}
+			git(t, r.dir, "commit", "-m", "x")
+			if _, err := os.Stat(old); err != nil {
+				t.Errorf("el hook que había en %s sigue corriendo: %v", hp, err)
+			}
+		})
+	}
+}
+
+func toStrings(v any) []string {
+	var out []string
+	l, _ := v.([]any)
+	for _, x := range l {
+		out = append(out, fmt.Sprint(x))
+	}
+	return out
 }

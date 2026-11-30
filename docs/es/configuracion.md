@@ -207,7 +207,7 @@ Claude Code y OpenCode tienen adaptador (skill, subagentes, hooks, tokens). Cual
 
 1. `bflow prompt leader` imprime el protocolo de la sesión principal. El bloque de bflow en `AGENTS.md` (lo mantiene `bflow render` si el archivo existe) se lo indica a la herramienta.
 2. En cada `spawn`, cada agente trae `prompt` (p. ej. `bflow prompt implementer LOCAL-1`): su contrato, su oficio y su encargo. Si la herramienta lanza subagentes, ese texto es su instrucción; si no, la sesión hace el rol, corre su `report` y sigue.
-3. `bflow install git` pone el guard en los hooks de git: no versionar `.bflow/` ni `.env`, no tocar pruebas congeladas, el tamaño máximo del diff, sin `Co-Authored-By`, y nada a ramas protegidas ni forzado. Aplica a cualquiera que commitee; `--no-verify` lo salta, como todo hook.
+3. `bflow install git` pone el guard en los hooks de git: no versionar `.bflow/` ni `.env`, no tocar pruebas congeladas, el tamaño máximo del diff, sin `Co-Authored-By`, y nada a ramas protegidas ni forzado. Aplica a cualquiera que commitee; `--no-verify` lo salta, como todo hook. Va a la carpeta que git corre (respeta `core.hooksPath`) y encadena el hook que hubiera. Con husky, `core.hooksPath` es `.husky/_` y husky la reescribe en cada `npm install`: bflow avisa, y lo estable es agregar `bflow hook git pre-commit` (y los otros dos) a los archivos de `.husky/`. Las pruebas congeladas son las de la tarea de la rama actual; en otra rama no aplican. Cuesta unos 0.35 s por commit en Windows.
 
 Lo que no hay sin adaptador: el guard sobre cada edición (solo el de git), la cobertura de lecturas del reviewer y los tokens. Las métricas de tiempo, rechazos y rondas sí.
 

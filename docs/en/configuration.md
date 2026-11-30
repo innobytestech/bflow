@@ -207,7 +207,7 @@ Claude Code and OpenCode have an adapter (skill, subagents, hooks, tokens). Any 
 
 1. `bflow prompt leader` prints the main session protocol. The bflow block in `AGENTS.md` (kept by `bflow render` if the file exists) points the tool to it.
 2. On every `spawn`, each agent carries `prompt` (e.g. `bflow prompt implementer LOCAL-1`): its contract, craft and assignment. If the tool launches subagents, that text is their instruction; if not, the session plays the role, runs its `report` and continues.
-3. `bflow install git` puts the guard in git hooks: do not track `.bflow/` or `.env`, do not touch frozen tests, the maximum diff size, no `Co-Authored-By`, and nothing to protected branches or forced. It applies to anyone who commits; `--no-verify` skips it, like any hook.
+3. `bflow install git` puts the guard in git hooks: do not track `.bflow/` or `.env`, do not touch frozen tests, the maximum diff size, no `Co-Authored-By`, and nothing to protected branches or forced. It applies to anyone who commits; `--no-verify` skips it, like any hook. It goes to the folder git runs (it respects `core.hooksPath`) and chains any existing hook. With husky, `core.hooksPath` is `.husky/_` and husky rewrites it on every `npm install`: bflow warns, and the stable option is adding `bflow hook git pre-commit` (and the other two) to the files in `.husky/`. Frozen tests are those of the current branch's task; on another branch they do not apply. It costs about 0.35 s per commit on Windows.
 
 What you do not get without an adapter: the guard on every edit (only the git one), the reviewer's read coverage, and tokens. Time, rejection and round metrics still work.
 
