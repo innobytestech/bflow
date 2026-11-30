@@ -2,7 +2,7 @@
 
 # Real bflow numbers in bflow
 
-The tasks in this repository were carried out with bflow. This page publishes what was measured, task by task, and how to reproduce it.
+The tasks in this repository were carried out with bflow. This page publishes what was measured, task by task, and how to reproduce it. Further down, [what it measured in two production repos](#in-production-two-repos-of-one-team).
 
 - **Cutoff:** 2026-10-16
 - **bflow version:** `bflow v0.1.0-rc.9.0.20261016185512-0eec012a91ca`
@@ -97,6 +97,119 @@ The tasks in this repository were carried out with bflow. This page publishes wh
 - **Median:** a few long tasks (waiting several days) dominate the total; the median describes the typical task. Medians and totals were computed using unrounded values from `bflow stats --json`; table cells are rounded, so manual recalculations may differ in the last digit.
 - **There is no comparison with/without bflow.** Nobody performed these exact same tasks without bflow; these figures describe how bflow works, not how much it saves compared to another way of working.
 - Raw data (each task's log) is not versioned; this table is the published snapshot at cutoff.
+
+## In production: two repos of one team
+
+A team uses bflow in its backend (Go with PostgreSQL) and its frontend (Angular). This is what it measured, with no task or people names.
+
+- **Cutoff:** 2026-11-30.
+- **Backend:** Sep 28 → Nov 27, 70 tasks, 64 reached a PR.
+- **Frontend:** Oct 7 → Nov 28, 41 tasks, 39 reached a PR.
+- **Source:** `bflow stats --json`, each task's events, and the saved `check.json` files, from a single machine's `.bflow/`.
+
+**The finding:** in both repos the light lane reaches a PR in under an hour and a half and has not moved. The backend's full lane went from 0.75 h of agent time per task in the first half of October to 4.2 h in the second half of November (5.5×), with 39% more new tokens (808k → 1.13M). The time went mostly into the check and into mechanical rejections that sent the agent around again.
+
+### By lane
+
+Medians per task. "Start → PR" is wall-clock time, including nights and waits. Human decisions are approvals and rejections at gates. Flow rejections are the times bflow sent an agent's report back.
+
+| Repo · lane | Tasks | Start → PR | Agent | Human decisions | Flow rejections (median / total) | New tokens |
+|---|---|---|---|---|---|---|
+| Backend · full | 37 | 3.3 h | 1.6 h | 7 | 7 / 223 | 945k |
+| Backend · light | 12 | 0.9 h | 0.6 h | 3 | 1 / 14 | 305k |
+| Backend · hotfix | 15 | 2.3 h | 1.2 h | 4 | 5 / 69 | 356k |
+| Frontend · full | 17 | 2.5 h | 1.5 h | 7 | 7 / 159 | 979k |
+| Frontend · light | 14 | 0.8 h | 0.5 h | 3 | 0 / 9 | 370k |
+| Frontend · hotfix | 8 | 0.5 h | 0.5 h | 2.5 | 3 / 24 | 198k |
+
+### Agent hours per half-month
+
+Median per task, by the half-month the task started. In parentheses, the number of full-lane tasks.
+
+| Half-month | Backend full | Backend light | Backend hotfix | Frontend full | Frontend light | Frontend hotfix |
+|---|---|---|---|---|---|---|
+| Sep 2nd | 1.15 (3) | 0.18 | - | - | - | - |
+| Oct 1st | 0.75 (11) | 0.77 | 0.45 | 3.70 (1) | 0.32 | 1.44 |
+| Oct 2nd | 1.57 (9) | 0.45 | 1.50 | 0.74 (3) | 0.56 | 0.23 |
+| Nov 1st | 2.09 (7) | 0.25 | 1.91 | 1.30 (10) | 0.54 | 0.58 |
+| Nov 2nd | 4.16 (7) | 0.81 | 2.49 | 2.32 (3) | 0.49 | 0.73 |
+
+- The backend full-lane rise holds for two half-months in a row, but with 7 tasks per half-month.
+- The frontend's jump in the second half of November is 3 tasks: not a trend.
+
+### Where the time went
+
+**The check:**
+- **Backend:** 7.5 min per run (p90 11.4), 225 runs (134 green). DB tests (218 s median) and non-DB tests (162 s) were ~85% of the check. A full task saved 5 runs at the median: 39.6 min of check.
+- **Frontend:** 3.5 min per run (p90 5.2), 120 runs (74 green). Tests 135 s, build 56 s.
+- Part of the red runs is on purpose: the contract and the hotfix reproduction test must fail.
+- 3 frontend test runs that hung for lack of a timeout are excluded; one left the check open for ~50 h.
+
+**The full lane, minutes per phase** (median per task):
+
+| Phase | Agent BE | Human wait BE | Agent FE | Human wait FE |
+|---|---|---|---|---|
+| discovery | 0.7 | 5.4 | 0.8 | 6.2 |
+| spec | 7.1 | 6.6 | 9.2 | 6.6 |
+| contract | 18.3 | 1.0 | 17.3 | - |
+| implementing | 58.3 | 6.0 | 26.3 | - |
+| quality | 2.4 | - | 5.4 | - |
+| documenting | 2.5 | - | 1.6 | - |
+| walkthrough | - | 7.2 | - | 10.7 |
+| in_review | - | 3.7 | - | 3.3 |
+
+- Discovery, spec, review and documentation take a few minutes; the weight is in implementing and contract.
+- There was also blocked time: 20 backend full tasks added up to 56.5 h, and 10 frontend ones to 5.5 h.
+
+**Flow rejections:** 506 in total (311 backend, 195 frontend). The most frequent:
+
+| Code | Backend | Frontend |
+|---|---|---|
+| `review_incomplete` (the reviewer did not open every file) | 52 | 121 |
+| `narrative_comment` | 61 | 4 |
+| `check_required` | 41 | 11 |
+| `repro_test_missing` | 35 | 10 |
+| `contract_stale` | 27 | 12 |
+| `frozen_changed` | 16 | 4 |
+| `contract_green` | 10 | 6 |
+
+**Other friction (backend / frontend):**
+- Permissions to change frozen tests (`freeze --allow`): 156 / 36.
+- Nudges to agents that finished without reporting: 68 / 50.
+- Blocks for finishing three times without reporting: 13 / 10.
+
+### What bflow stopped
+
+| What | Backend | Frontend |
+|---|---|---|
+| Destructive git commands blocked | 47 | 17 |
+| Actions only a person can take (approve, unblock) | 41 | 8 |
+| Frozen test edits blocked | 36 | 9 |
+| REJECTED by the independent reviewer | 10 | 8 |
+| Walkthrough rejected by a person | 16 | 13 |
+| Hotfix linked to an already merged feature | 0 | 1 |
+
+A frozen-test block is both protection and friction: it kept approved tests from changing, but every legitimate case needed a human permission.
+
+### What changed in bflow because of these numbers
+
+Already in `main`, pending a release (see the [CHANGELOG](../../CHANGELOG.md)):
+- `step_timeout` and a per-step `timeout` in the check.
+- `{pkgs_db_affected}` and `{pkgs_nodb_affected}`: only the packages the diff touches and their dependents. In four real backend PRs, DB packages went from 86 to 19-20, except the one with a migration, which ran everything.
+- Preflight review: narrative comments or changed frozen tests stop the check within seconds.
+- `review_incomplete` only blocks for 🔴 files; the rest stays visible in the walkthrough.
+- `bflow check --tests` for the contract's red and the hotfix's.
+- Also, to work in parallel: one worktree per task, with `exclusive` for the shared test database.
+
+Unchanged: the guard on destructive git and `.env`, nothing to protected branches, a green check for DONE, the independent reviewer, product questions, and the walkthrough.
+
+### Limits
+
+- The data comes from one person's machine: `.bflow/` is local, and the others' is not here.
+- Human time is waiting at gates, nights included; it is not time worked.
+- Per-commit checks are saved since mid-October; there is no data before that.
+- Post-merge quality was not measured, and there is no control group without bflow.
+- Per-half-month samples are small: 7 full tasks per half-month in the backend in November, and 3 in the frontend's last one.
 
 ## Measure your own repo
 
