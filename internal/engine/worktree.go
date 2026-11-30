@@ -86,7 +86,14 @@ func (e *Engine) useWorktree(dir string) {
 	}
 }
 
+// sameDir compara carpetas por identidad en disco si existen: en Windows la misma
+// puede llegar con su nombre corto 8.3 o el largo, y el texto no coincide.
 func sameDir(a, b string) bool {
+	if sa, err := os.Stat(a); err == nil {
+		if sb, err := os.Stat(b); err == nil {
+			return os.SameFile(sa, sb)
+		}
+	}
 	n := func(p string) string {
 		if abs, err := filepath.Abs(p); err == nil {
 			p = abs

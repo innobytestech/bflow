@@ -483,7 +483,9 @@ func TestEnsureWorktreeLifecycle(t *testing.T) {
 
 	// Ya existe: se retoma donde esté, aunque se pida en otra carpeta.
 	how, path, err = g.EnsureWorktree(ctx, filepath.Join(filepath.Dir(work), "otra"), "feature/X-1-demo", "dev")
-	if err != nil || how != "resumed" || !strings.EqualFold(filepath.Clean(path), filepath.Clean(dir)) {
+	// Misma carpeta en disco: en Windows git puede darla con el nombre largo y
+	// TEMP con el corto 8.3 (RUNNER~1 en el CI).
+	if err != nil || how != "resumed" || !sameFile(path, dir) {
 		t.Errorf("retomar: %s %s %v", how, path, err)
 	}
 
@@ -516,4 +518,10 @@ func TestEnsureWorktreeLifecycle(t *testing.T) {
 	if _, err := os.Stat(dir); !os.IsNotExist(err) {
 		t.Errorf("el worktree sigue: %v", err)
 	}
+}
+
+func sameFile(a, b string) bool {
+	sa, errA := os.Stat(a)
+	sb, errB := os.Stat(b)
+	return errA == nil && errB == nil && os.SameFile(sa, sb)
 }
