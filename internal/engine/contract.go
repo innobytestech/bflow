@@ -65,7 +65,7 @@ func (e *Engine) contractCheck(ctx context.Context, id string) (verified bool, r
 			return true, nil
 		}
 	}
-	return false, &flow.Rejection{Code: "contract_green", Reason: fmt.Sprintf("el paso %q no falla por ninguna prueba T1 (%s): las T1 deben fallar contra los stubs; si pasan no verifican nada.\nAjusta las pruebas, haz commit, corre `bflow check %s` y reporta otra vez.",
+	return false, &flow.Rejection{Code: "contract_green", Reason: fmt.Sprintf("el paso %q no falla por ninguna prueba T1 (%s): las T1 deben fallar contra los stubs; si pasan no verifican nada.\nAjusta las pruebas, haz commit, corre `bflow check %s --tests` y reporta otra vez.",
 		testStep, strings.Join(firstN(names, 5), ", "), id)}
 }
 
