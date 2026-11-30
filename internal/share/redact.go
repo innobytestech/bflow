@@ -35,6 +35,10 @@ var builtin = []pattern{
 		repl: func(m []string) string { return m[1] + ":" + Mark + "@" }},
 	{name: "Bearer", re: regexp.MustCompile(`(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{12,}`),
 		repl: func(m []string) string { return m[1] + " " + Mark }},
+	// La carpeta de usuario trae el nombre de la cuenta: C:\Users\Ana López\… → ~\…
+	// Solo al inicio de una ruta: internal/domain/users/ no es una carpeta de usuario.
+	{name: "carpeta de usuario", re: regexp.MustCompile(`(?i)(^|[\s"'=(])(?:[a-z]:|/[a-z])?(?:\\\\|\\|/)+(?:users|home)(?:\\\\|\\|/)+[^\\/"'\n:*?<>|&;]+`),
+		repl: func(m []string) string { return m[1] + "~" }},
 	// NOMBRE=valor, "nombre": "valor", nombre: valor. El valor tiene que traer
 	// una letra: un número suelto (token_budget: 500000) no es secreto.
 	{name: "variable secreta", re: regexp.MustCompile(`(?i)\b(` + secretName + `)(\\?["']?\s*[:=]\s*)(\\?["']?)([^\s"'\\,;&]{6,})`),

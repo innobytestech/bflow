@@ -27,7 +27,12 @@ func TestRedactSecrets(t *testing.T) {
 		{"cliente XAXX010101000 timbrado", "cliente " + Mark + " timbrado"},
 		{"MP APP_USR-1234567890123456-abcdefabcdef", "MP " + Mark},
 
+		{`S="C:/Users/Alfonso Andrade/AppData/Local/Temp/x"`, `S="~/AppData/Local/Temp/x"`},
+		{`{"cmd":"cd C:\Users\Ana López\repo && go test"}`, `{"cmd":"cd ~\repo && go test"}`},
+		{"cd /c/Users/ana/repo", "cd ~/repo"},
+		{"cd /home/ana/repo y /Users/bob/x", "cd ~/repo y ~/x"},
 		// Lo que no es secreto se queda.
+		{"internal/domain/users/handler.go: ok", "internal/domain/users/handler.go: ok"},
 		{"internal/domain/auth/services/auth_service.go: valida", "internal/domain/auth/services/auth_service.go: valida"},
 		{`"internal/config/secrets_test.go":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"`, `"internal/config/secrets_test.go":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"`},
 		{"Tokens: 1.2M nuevos", "Tokens: 1.2M nuevos"},
