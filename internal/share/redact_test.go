@@ -11,7 +11,7 @@ func TestRedactSecrets(t *testing.T) {
 		t.Fatal(err)
 	}
 	cases := []struct{ in, want string }{
-		{`export TEST_POSTGRES_DSN='postgres://ms_sys:s3cr3t@127.0.0.1:5433/db'`, `export TEST_POSTGRES_DSN='postgres://ms_sys:` + Mark + `@127.0.0.1:5433/db'`},
+		{`export TEST_POSTGRES_DSN='postgres://app:s3cr3t@127.0.0.1:5433/db'`, `export TEST_POSTGRES_DSN='postgres://app:` + Mark + `@127.0.0.1:5433/db'`},
 		{`{"command":"psql postgres://u:p4ss@h/db"}`, `{"command":"psql postgres://u:` + Mark + `@h/db"}`},
 		{"llave AKIAIOSFODNN7EXAMPLE fin", "llave " + Mark + " fin"},
 		{"gh: ghp_" + strings.Repeat("a1", 18), "gh: " + Mark},
@@ -27,7 +27,7 @@ func TestRedactSecrets(t *testing.T) {
 		{"cliente XAXX010101000 timbrado", "cliente " + Mark + " timbrado"},
 		{"MP APP_USR-1234567890123456-abcdefabcdef", "MP " + Mark},
 
-		{`S="C:/Users/Alfonso Andrade/AppData/Local/Temp/x"`, `S="~/AppData/Local/Temp/x"`},
+		{`S="C:/Users/Luis Gómez/AppData/Local/Temp/x"`, `S="~/AppData/Local/Temp/x"`},
 		{`{"cmd":"cd C:\Users\Ana López\repo && go test"}`, `{"cmd":"cd ~\repo && go test"}`},
 		{"cd /c/Users/ana/repo", "cd ~/repo"},
 		{"cd /home/ana/repo y /Users/bob/x", "cd ~/repo y ~/x"},
@@ -60,7 +60,7 @@ func TestNewRedactorRejectsBadRegex(t *testing.T) {
 }
 
 func TestSlug(t *testing.T) {
-	for in, want := range map[string]string{"Alfonso Andrade": "alfonso-andrade", "  Ana López ": "ana-lopez", "Peña_Nieto.2": "pena-nieto-2", "": ""} {
+	for in, want := range map[string]string{"Luis Gómez": "luis-gomez", "  Ana López ": "ana-lopez", "Peña_Nieto.2": "pena-nieto-2", "": ""} {
 		if got := Slug(in); got != want {
 			t.Errorf("Slug(%q) = %q, want %q", in, got, want)
 		}
