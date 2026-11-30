@@ -66,3 +66,17 @@ func TestSkillReglaSubagenteFalla(t *testing.T) {
 		}
 	}
 }
+
+func TestUniversalHasNoAdapterSyntax(t *testing.T) {
+	u := string(Universal())
+	for _, bad := range []string{"!`", "$ARGUMENTS", "{{", "subagente `subagent`", "AskUserQuestion", "hook de inicio"} {
+		if strings.Contains(u, bad) {
+			t.Errorf("el protocolo universal trae %q", bad)
+		}
+	}
+	for _, want := range []string{"bflow status --json", "`prompt`", "## Sin adaptador", "bflow install git", "## walkthrough"} {
+		if !strings.Contains(u, want) {
+			t.Errorf("falta %q", want)
+		}
+	}
+}

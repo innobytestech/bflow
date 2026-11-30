@@ -54,6 +54,7 @@ type envelope struct {
 			Subagent string            `json:"subagent"`
 			Args     map[string]string `json:"args"`
 			Report   string            `json:"report"`
+			Prompt   string            `json:"prompt"`
 		} `json:"agents"`
 	} `json:"next"`
 	exit int

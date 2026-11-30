@@ -31,6 +31,9 @@
 |---|---|
 | `render [--check]` | Generates bflow agents for the repo's tool; `--check` fails if they do not match config. |
 | `install claude\|opencode [--skill-only]` | Installs skill (or command) and bflow hooks for your tool. |
+| `install git` | Puts the guard in git hooks (`pre-commit`, `commit-msg`, `pre-push`): it applies to any tool and person. An existing hook is chained. |
+| `prompt leader` | The main session protocol as text, for a tool without an adapter (Codex, Antigravity, Gemini, Cursor…). |
+| `prompt <agent> [ID]` | The agent's contract and craft; with an ID, also its assignment (`args` and `report`). Fails with `not_expected` if bflow is not waiting for that agent now. |
 
 ## Git and PR
 
@@ -96,6 +99,7 @@ Installed by `bflow install`; not run manually.
 | Command | What it does |
 |---|---|
 | `hook session-start` | Environment, commitments, and active task in a few lines. |
+| `hook git pre-commit\|commit-msg\|pre-push` | Called by the git hooks from `bflow install git`. |
 | `hook tokens` | Stop and SubagentStop hook: adds new tokens to the phase. In SubagentStop, also sums new calls from main session (without alerting or pruning marks); Stop alerts if task is waiting for a human. |
 | `hook subagent-stop` | If a bflow agent finishes without reporting, makes it continue (maximum 2 times) and then blocks the task. |
 

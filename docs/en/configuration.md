@@ -198,6 +198,16 @@ flow:
   loop_repeats: 2              # Stops on second identical repetition (0 = disabled).
 ```
 
+## Any tool, without an adapter
+
+Claude Code and OpenCode have an adapter (skill, subagents, hooks, tokens). Any other tool (Codex, Antigravity, Gemini, Cursor…) uses bflow without one, and on the same team each person can use their own:
+
+1. `bflow prompt leader` prints the main session protocol. The bflow block in `AGENTS.md` (kept by `bflow render` if the file exists) points the tool to it.
+2. On every `spawn`, each agent carries `prompt` (e.g. `bflow prompt implementer LOCAL-1`): its contract, craft and assignment. If the tool launches subagents, that text is their instruction; if not, the session plays the role, runs its `report` and continues.
+3. `bflow install git` puts the guard in git hooks: do not track `.bflow/` or `.env`, do not touch frozen tests, the maximum diff size, no `Co-Authored-By`, and nothing to protected branches or forced. It applies to anyone who commits; `--no-verify` skips it, like any hook.
+
+What you do not get without an adapter: the guard on every edit (only the git one), the reviewer's read coverage, and tokens. Time, rejection and round metrics still work.
+
 ## Claude Code and OpenCode
 
 ### Claude Code

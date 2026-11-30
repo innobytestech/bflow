@@ -31,6 +31,9 @@
 |---|---|
 | `render [--check]` | Genera los agentes de bflow para la herramienta del repo; con `--check` falla si no coinciden con la configuración. |
 | `install claude\|opencode [--skill-only]` | Instala la skill (o el comando) y los hooks de bflow para tu herramienta. |
+| `install git` | Pone el guard en los hooks de git (`pre-commit`, `commit-msg`, `pre-push`): vale para cualquier herramienta y persona. Un hook que ya existía se encadena. |
+| `prompt leader` | El protocolo de la sesión principal en texto, para una herramienta sin adaptador (Codex, Antigravity, Gemini, Cursor…). |
+| `prompt <agente> [ID]` | El contrato y el oficio del agente; con ID, también su encargo (`args` y `report`). Falla con `not_expected` si bflow no espera a ese agente ahora. |
 
 ## Git y PR
 
@@ -96,6 +99,7 @@ Los instala `bflow install`; no se corren a mano.
 | Comando | Qué hace |
 |---|---|
 | `hook session-start` | Entorno, compromisos y tarea activa en pocas líneas. |
+| `hook git pre-commit\|commit-msg\|pre-push` | Lo llaman los hooks de git de `bflow install git`. |
 | `hook tokens` | Hook Stop y SubagentStop: suma los tokens nuevos a la fase. En SubagentStop suma también las llamadas nuevas de la sesión principal (sin avisar ni podar marcas); el Stop avisa si la tarea espera a la persona. |
 | `hook subagent-stop` | Si un agente de bflow terminó sin reportar, lo hace seguir (máximo 2 veces) y después bloquea la tarea. |
 
