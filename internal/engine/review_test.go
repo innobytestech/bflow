@@ -338,6 +338,7 @@ func withTests(v *env) { v.e.Cfg.Guard.TestPatterns = []string{"*_test.go"} }
 func TestReviewerApprovedNeedsAllCode(t *testing.T) {
 	m := "## 🔴 Primero\n- `internal/b.go`: lógica\n  - caminos: sin ramas nuevas\n## Docs\n- `README.md`\n"
 	v, id, _ := inQuality(t, m, []string{"internal/a.go", "internal/b.go", "internal/b_test.go", "README.md"}, 300)
+	strictCoverage(v)
 	withTests(v)
 	addReads(t, v, id, readOf("internal/a.go"))
 	_, err := approve(v, id)
@@ -380,6 +381,7 @@ func TestReviewerPendingListCapped(t *testing.T) {
 	}
 
 	v, id, _ := inQuality(t, m, diff, 3000)
+	strictCoverage(v)
 	base := v.e.diffBase()
 	if base == "" {
 		t.Fatal("la config por defecto trae base")
@@ -394,11 +396,13 @@ func TestReviewerPendingListCapped(t *testing.T) {
 	}
 
 	v, id, _ = inQuality(t, m, diff, 1499)
+	strictCoverage(v)
 	if r := reject(v, id); !strings.Contains(r, "basta un `git diff "+v.e.diffBase()+"...HEAD` completo") {
 		t.Errorf("con menos de 1,500 líneas sugiere el diff completo:\n%s", r)
 	}
 
 	v, id, _ = inQuality(t, m, diff, 3000)
+	strictCoverage(v)
 	v.e.Cfg.VCS.BaseBranch = ""
 	if r := reject(v, id); !strings.Contains(r, "`git diff <base>...HEAD -- <ruta>`") {
 		t.Errorf("sin base el texto dice <base>:\n%s", r)
@@ -417,6 +421,7 @@ func TestReviewerExemptNotRequired(t *testing.T) {
 	}
 	// Sin la lista de binarios, el que no es exento sí queda pendiente.
 	v, id, g = inQuality(t, m, diff, 3000)
+	strictCoverage(v)
 	g.binary = nil
 	addReads(t, v, id, readOf("internal/a.go"))
 	rj := rejection(t, func() error { _, err := approve(v, id); return err }(), "review_incomplete")
@@ -437,6 +442,7 @@ func TestReviewerSmallDiffWholeCovers(t *testing.T) {
 	// Con 1500 líneas el diff entero no cubre; la 🔴 está fuera del diff, así que solo cuentan los pendientes.
 	m = "## 🔴 Primero\n- `gone.go`: ya no está\n  - caminos: sin ramas nuevas\n## Docs\n- `README.md`\n"
 	v, id, _ = inQuality(t, m, []string{"internal/a.go", "internal/a_test.go"}, review.WholeDiffMax)
+	strictCoverage(v)
 	withTests(v)
 	addReads(t, v, id, review.Read{Tool: guard.Bash, Whole: true, ReadHook: true})
 	_ = rejection(t, func() error { _, err := approve(v, id); return err }(), "review_incomplete")
@@ -690,5 +696,32 @@ func TestDoneNarrativeCommentsDisabled(t *testing.T) {
 	v, id := narrativeImpl(t, "flow: { narrative_comments: false }\n", vcs.AddedLine{Path: "a.go", Line: 5, Text: "// T3: según R4"})
 	if err := implDone(v, id); err != nil {
 		t.Fatalf("apagada la regla, pasa: %v", err)
+	}
+}
+
+// strictCoverage vuelve al modo anterior: todo el código y las pruebas del diff se exigen.
+func strictCoverage(v *env) { v.e.Cfg.Flow.ReviewCoverage = "all" }
+
+// Por defecto solo bloquean las 🔴 sin abrir; lo demás sin abrir pasa y queda
+// en la cobertura que ve la persona en el walkthrough.
+func TestReviewerDefaultBlocksOnlyRed(t *testing.T) {
+	m := "## 🔴 Primero\n- `internal/b.go`: lógica\n  - caminos: sin ramas nuevas\n## Docs\n- `README.md`\n"
+	diff := []string{"internal/a.go", "internal/b.go", "internal/b_test.go", "README.md"}
+
+	v, id, _ := inQuality(t, m, diff, 300)
+	withTests(v)
+	addReads(t, v, id, readOf("internal/a.go"))
+	rj := rejection(t, func() error { _, err := approve(v, id); return err }(), "review_incomplete")
+	if !strings.Contains(rj.Reason, "internal/b.go") || strings.Contains(rj.Reason, "internal/b_test.go") {
+		t.Errorf("solo la 🔴 sin abrir bloquea:\n%s", rj.Reason)
+	}
+
+	addReads(t, v, id, readOf("internal/b.go"))
+	if o, err := approve(v, id); err != nil || o.To != flow.Documenting {
+		t.Fatalf("con la 🔴 abierta pasa aunque falte la prueba: %+v %v", o, err)
+	}
+	cov, ok := v.e.lastCoverage(id)
+	if !ok || !slices.Contains(cov.Pending, "internal/b_test.go") {
+		t.Errorf("la prueba sin abrir queda en la cobertura del walkthrough: %+v", cov)
 	}
 }
