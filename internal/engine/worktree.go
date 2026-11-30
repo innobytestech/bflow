@@ -7,7 +7,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
+	"innobytes.tech/bflow/internal/check"
 	"innobytes.tech/bflow/internal/flow"
 	"innobytes.tech/bflow/internal/guard"
 	"innobytes.tech/bflow/internal/output"
@@ -98,7 +100,9 @@ func sameDir(a, b string) bool {
 // spec (que el spec-author escribió en el árbol principal) y la commitea ahí.
 func (e *Engine) createWorktree(ctx context.Context, rec *store.Record, wt vcs.Worktrees, name, base string) ([]string, error) {
 	mainRoot := e.Cfg.Root
-	how, dir, err := wt.EnsureWorktree(ctx, e.WorktreeDir(rec.Flow), name, base)
+	want := e.WorktreeDir(rec.Flow)
+	_, statErr := os.Stat(want)
+	how, dir, err := wt.EnsureWorktree(ctx, want, name, base)
 	if err != nil {
 		return nil, fmt.Errorf("git: %w", err)
 	}
@@ -108,6 +112,9 @@ func (e *Engine) createWorktree(ctx context.Context, rec *store.Record, wt vcs.W
 	if err != nil {
 		warns = append(warns, "no se pudo llevar la spec al worktree ("+err.Error()+"); cópiala a mano")
 	}
+	// Recién creado (la carpeta no existía): le falta lo que git no trae.
+	fresh := os.IsNotExist(statErr) && sameDir(dir, want)
+	warns = append(warns, e.prepareWorktree(ctx, wt, mainRoot, dir, fresh)...)
 	e.useWorktree(dir)
 	if head, err := e.Git.HeadSHA(ctx); err == nil {
 		rec.StartSHA = head
@@ -215,4 +222,112 @@ func withWorktree(rec store.Record, n output.Next) output.Next {
 	}
 	n.Agents = agents
 	return n
+}
+
+// setupTimeout corta un worktree_setup colgado (un npm ci sin red).
+var setupTimeout = 15 * time.Minute
+
+// prepareWorktree copia al worktree lo de vcs.worktree_copy que falte y, si es
+// nuevo, corre vcs.worktree_setup. Sin configuración, avisa de lo que se nota
+// que falta (.env*, node_modules). Nada de esto aborta: la rama ya existe.
+func (e *Engine) prepareWorktree(ctx context.Context, wt vcs.Worktrees, from, to string, fresh bool) []string {
+	var warns, copied []string
+	for _, pat := range e.Cfg.VCS.WorktreeCopy {
+		matches, _ := filepath.Glob(filepath.Join(from, filepath.FromSlash(pat)))
+		if len(matches) == 0 {
+			warns = append(warns, "vcs.worktree_copy: "+pat+" no existe en el árbol principal")
+		}
+		for _, m := range matches {
+			rel, err := filepath.Rel(from, m)
+			if err != nil || strings.HasPrefix(rel, "..") {
+				continue
+			}
+			n, err := copyTree(m, filepath.Join(to, rel))
+			if err != nil {
+				warns = append(warns, "no se pudo copiar "+rel+" al worktree: "+err.Error())
+			} else if n > 0 {
+				copied = append(copied, filepath.ToSlash(rel))
+			}
+		}
+	}
+	if len(copied) > 0 {
+		warns = append(warns, "copiado al worktree: "+strings.Join(copied, " "))
+	}
+	if len(e.Cfg.VCS.WorktreeCopy) == 0 {
+		var envs []string
+		if ms, _ := filepath.Glob(filepath.Join(from, ".env*")); len(ms) > 0 {
+			for _, m := range ms {
+				rel := filepath.Base(m)
+				if _, err := os.Stat(filepath.Join(to, rel)); err != nil && !wt.Tracked(ctx, rel) {
+					envs = append(envs, rel)
+				}
+			}
+		}
+		if len(envs) > 0 {
+			warns = append(warns, "el worktree no tiene "+strings.Join(envs, ", ")+" (git no los trae): agrégalos a vcs.worktree_copy en bflow.yaml")
+		}
+	}
+	setup := strings.TrimSpace(e.Cfg.VCS.WorktreeSetup)
+	if setup == "" {
+		if st, err := os.Stat(filepath.Join(from, "node_modules")); err == nil && st.IsDir() {
+			if _, err := os.Stat(filepath.Join(to, "node_modules")); err != nil {
+				warns = append(warns, "el worktree no tiene node_modules: pon vcs.worktree_setup (p. ej. `npm ci`) en bflow.yaml o instálalo ahí")
+			}
+		}
+		return warns
+	}
+	if !fresh {
+		return warns
+	}
+	sctx, cancel := context.WithTimeout(ctx, setupTimeout)
+	defer cancel()
+	out, code, err := check.OSExec(sctx, to, nil, setup)
+	if err != nil || code != 0 {
+		lines := strings.Split(strings.TrimSpace(out), "\n")
+		tail := strings.Join(lines[max(0, len(lines)-10):], "\n")
+		if err != nil {
+			tail = err.Error() + "\n" + tail
+		}
+		return append(warns, fmt.Sprintf("vcs.worktree_setup (%s) falló con código %d en %s; córrelo a mano ahí:\n%s", setup, code, to, tail))
+	}
+	return append(warns, "vcs.worktree_setup: "+setup+" listo")
+}
+
+// copyTree copia un archivo o una carpeta sin pisar lo que ya exista en dst.
+// Devuelve cuántos archivos copió.
+func copyTree(src, dst string) (int, error) {
+	n := 0
+	err := filepath.WalkDir(src, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(src, p)
+		target := filepath.Join(dst, rel)
+		if d.IsDir() {
+			return os.MkdirAll(target, 0o755)
+		}
+		if !d.Type().IsRegular() {
+			return nil
+		}
+		if _, err := os.Stat(target); err == nil {
+			return nil
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(target, b, info.Mode().Perm()); err != nil {
+			return err
+		}
+		n++
+		return nil
+	})
+	return n, err
 }

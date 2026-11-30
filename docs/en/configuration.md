@@ -74,6 +74,8 @@ With `vcs.worktrees: true`, when the spec is approved bflow checks out the task 
 vcs:
   worktrees: true
   worktree_dir: ../{repo}-{id_lower}   # the default; accepts {repo}, {id}, {id_lower} and {slug}
+  worktree_copy: [.env, certs]          # untracked files the worktree needs; copied if missing
+  worktree_setup: npm ci                # runs inside the newly created worktree
 check:
   steps:
     - { name: test, run: "go test {pkgs_db_affected}", exclusive: true }
@@ -86,6 +88,7 @@ check:
 - The guard protects each task's frozen tests in its worktree and the main tree's `.bflow/`, even when the action comes from another tree.
 - On merge, bflow removes the worktree if it is clean (no `--force`); if it has changes, it leaves it and warns.
 - Uncommitted changes in the main tree do not block creating the worktree.
+- Git does not bring untracked files. `worktree_copy` (relative paths, globs allowed) copies whatever is missing from the main tree without overwriting; `worktree_setup` runs once, when the worktree is created (15 min max). If it fails, bflow warns and keeps the worktree: run it there by hand. Without them, bflow warns if it notices `.env*` or `node_modules` missing.
 - The new branch does not track the base (`--no-track`), with or without worktrees: an editor "sync" no longer pushes it to `dev`.
 
 ## Connecting a tracker

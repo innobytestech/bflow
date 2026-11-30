@@ -104,3 +104,23 @@ func TestShareConfigFromDocs(t *testing.T) {
 		t.Errorf("una expresión rota no valida: %v", err)
 	}
 }
+
+// worktree_copy solo copia dentro del repo: una ruta afuera sacaría archivos
+// ajenos al worktree (o escribiría fuera de él).
+func TestWorktreeCopyStaysInRepo(t *testing.T) {
+	t.Setenv("BFLOW_CONFIG_HOME", testutil.TempDir(t))
+	for yaml, ok := range map[string]bool{
+		`[.env, "certs/*.pem"]`: true,
+		`["../otro/.env"]`:      false,
+		`["/etc/passwd"]`:       false,
+	} {
+		dir := testutil.TempDir(t)
+		if err := os.WriteFile(filepath.Join(dir, "bflow.yaml"), []byte("stack: go\nvcs: { worktree_copy: "+yaml+" }\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		_, err := Load(dir)
+		if (err == nil) != ok {
+			t.Errorf("worktree_copy %s: err=%v, ¿válido?=%v", yaml, err, ok)
+		}
+	}
+}

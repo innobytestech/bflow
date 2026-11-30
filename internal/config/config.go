@@ -103,6 +103,12 @@ type VCS struct {
 	// WorktreeDir: dónde va el worktree, relativo al árbol principal; acepta {repo},
 	// {id}, {id_lower} y {slug}. Por defecto ../{repo}-{id_lower}.
 	WorktreeDir string `yaml:"worktree_dir,omitempty"`
+	// WorktreeCopy: archivos o carpetas sin versionar que el worktree nuevo
+	// necesita y git no trae (.env, certificados locales), relativos a la raíz;
+	// aceptan comodines. Se copian del árbol principal si no están.
+	WorktreeCopy []string `yaml:"worktree_copy,omitempty"`
+	// WorktreeSetup: comando que corre dentro del worktree nuevo (npm ci, go mod download).
+	WorktreeSetup string `yaml:"worktree_setup,omitempty"`
 }
 
 // AgentConf ajusta un agente del flujo. El contrato con bflow no se configura:
@@ -700,6 +706,11 @@ func (c *Config) Validate() error {
 	var p []string
 	add := func(f string, a ...any) { p = append(p, fmt.Sprintf(f, a...)) }
 
+	for _, p := range c.VCS.WorktreeCopy {
+		if cp := filepath.ToSlash(filepath.Clean(p)); filepath.IsAbs(p) || filepath.VolumeName(p) != "" || strings.HasPrefix(cp, "/") || cp == ".." || strings.HasPrefix(cp, "../") {
+			add("vcs.worktree_copy %q debe ser una ruta dentro del repo", p)
+		}
+	}
 	for _, r := range c.Share.Redact {
 		if _, err := regexp.Compile(r); err != nil {
 			add("share.redact %q: %v", r, err)

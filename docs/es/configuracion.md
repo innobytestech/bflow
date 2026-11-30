@@ -74,6 +74,8 @@ Con `vcs.worktrees: true`, al aprobar la spec bflow saca la rama de la tarea en 
 vcs:
   worktrees: true
   worktree_dir: ../{repo}-{id_lower}   # el default; acepta {repo}, {id}, {id_lower} y {slug}
+  worktree_copy: [.env, certs]          # sin versionar que el worktree necesita; se copia si falta
+  worktree_setup: npm ci                # corre dentro del worktree recién creado
 check:
   steps:
     - { name: test, run: "go test {pkgs_db_affected}", exclusive: true }
@@ -86,6 +88,7 @@ check:
 - El guard protege las pruebas congeladas de cada tarea en su worktree y el `.bflow/` del árbol principal, aunque la acción venga de otro árbol.
 - Al mergear, bflow quita el worktree si está limpio (sin `--force`); si tiene cambios, lo deja y avisa.
 - Lo sin commitear en el árbol principal no impide crear el worktree.
+- Git no trae lo que no está versionado. `worktree_copy` (rutas relativas, con comodines) copia del árbol principal lo que falte sin pisar nada; `worktree_setup` corre una vez, al crear el worktree (15 min máximo). Si falla, avisa y el worktree queda: córrelo a mano ahí. Sin configurarlos, bflow avisa si nota que faltan `.env*` o `node_modules`.
 - La rama nueva no sigue a la base (`--no-track`), con o sin worktrees: un "sync" del editor ya no la empuja a `dev`.
 
 ## Conectar un tracker
