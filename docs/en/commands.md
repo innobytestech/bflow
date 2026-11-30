@@ -83,6 +83,7 @@ Cases live in `.bflow/evals/reviewer/<case>/case.yaml`: `base` and `head` (commi
 
 | Command | What it does |
 |---|---|
+| `setup [--yes] [--no-git] [--agent a]` | Sets up the repo or brings it up to date in one step: `init` if missing, `.bflow/` in `.gitignore`, credentials, tracker states, every tool, git hooks, and `doctor`. See [installation](installation.md#setting-up-a-repo). |
 | `init [--yes] [--profile p] [--tracker local\|plane\|github] [--project P]` | Creates `bflow.yaml` detecting stack, remote, base branch, and check steps (with github, `--project owner/N`). |
 | `doctor` | Validates config, tools, connections, environment, and hooks. |
 | `connect plane\|github [--token t] [--url u] [--workspace w] [--from-gh]` | Saves validated credential into keychain. |

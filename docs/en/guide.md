@@ -13,7 +13,7 @@ This guide is for anyone who has already installed bflow and configured a repo (
 | Moves task in tracker and posts rejection notes | Reviews quality, security, and UX | Resolve decisions the agent cannot make |
 | Runs check and blocks unsafe operations | Documents and prepares walkthrough | Inspect diff before opening PR |
 
-If you haven't yet, run `bflow install claude` inside the repo: it sets up the skill and hooks. In Claude Code, tell the session something like "let's continue with API-12" or "what's next". The `bflow` skill runs `bflow status`, reads `next`, and carries out its instructions: prompts you, spawns agents, or waits. You don't have to memorize commands; every bflow response indicates the next step.
+If you haven't yet, run `bflow setup` inside the repo: it sets up the skill, hooks, and everything else. In Claude Code, tell the session something like "let's continue with API-12" or "what's next". The `bflow` skill runs `bflow status`, reads `next`, and carries out its instructions: prompts you, spawns agents, or waits. You don't have to memorize commands; every bflow response indicates the next step.
 
 ## Gates: what you see and decide
 
