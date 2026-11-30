@@ -16,6 +16,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"gopkg.in/yaml.v3"
 
@@ -40,7 +41,8 @@ type Config struct {
 	Guard   Guard                `yaml:"guard,omitempty"`
 	Agents  map[string]AgentConf `yaml:"agents,omitempty"` // ajustes por agente para bflow render
 	Doctor  Doctor               `yaml:"doctor,omitempty"`
-	UI      UI                   `yaml:"ui,omitempty"` // preferencias de la persona; también en la config global
+	Share   Share                `yaml:"share,omitempty"` // bflow share: estado del equipo por refs de git
+	UI      UI                   `yaml:"ui,omitempty"`    // preferencias de la persona; también en la config global
 	// Models traduce los alias de modelo de los agentes (sonnet, haiku) al
 	// proveedor/modelo de cada herramienta: models.<herramienta>.<alias>.
 	Models map[string]map[string]string `yaml:"models,omitempty"`
@@ -50,8 +52,11 @@ type Config struct {
 	// ProfileModelsIgnored avisa que el perfil activo definía models y se ignoraron.
 	ProfileModelsIgnored bool `yaml:"-"`
 
-	Root    string  `yaml:"-"` // raíz del repo
-	Sources Sources `yaml:"-"`
+	Root string `yaml:"-"` // raíz del repo
+	// StateRoot es donde vive .bflow/: el árbol principal, aunque bflow corra
+	// en un worktree. Así todos los worktrees del repo comparten un solo estado.
+	StateRoot string  `yaml:"-"`
+	Sources   Sources `yaml:"-"`
 }
 
 // Sources dice de dónde salió la configuración (para doctor y mensajes).
@@ -92,6 +97,18 @@ type VCS struct {
 	BranchPattern     string       `yaml:"branch_pattern,omitempty"` // {prefix}{id}-{slug} por defecto
 	CommitStyle       string       `yaml:"commit_style,omitempty"`   // commits que hace bflow: {type}: {id} {summary} por defecto
 	ProtectedBranches []string     `yaml:"protected_branches,omitempty"`
+	// Worktrees: al crear la rama de una tarea, bflow la saca en su propio worktree
+	// en vez de cambiar la rama del árbol actual; así corren varias tareas a la vez.
+	Worktrees bool `yaml:"worktrees,omitempty"`
+	// WorktreeDir: dónde va el worktree, relativo al árbol principal; acepta {repo},
+	// {id}, {id_lower} y {slug}. Por defecto ../{repo}-{id_lower}.
+	WorktreeDir string `yaml:"worktree_dir,omitempty"`
+	// WorktreeCopy: archivos o carpetas sin versionar que el worktree nuevo
+	// necesita y git no trae (.env, certificados locales), relativos a la raíz;
+	// aceptan comodines. Se copian del árbol principal si no están.
+	WorktreeCopy []string `yaml:"worktree_copy,omitempty"`
+	// WorktreeSetup: comando que corre dentro del worktree nuevo (npm ci, go mod download).
+	WorktreeSetup string `yaml:"worktree_setup,omitempty"`
 }
 
 // AgentConf ajusta un agente del flujo. El contrato con bflow no se configura:
@@ -116,6 +133,17 @@ type UI struct {
 	// Notificación del sistema cuando una tarea espera a la persona. Encendida
 	// salvo notify: false; nunca en CI ni sin escritorio.
 	Notify *bool `yaml:"notify,omitempty"`
+}
+
+// Share ajusta lo que bflow share publica en refs/bflow/<persona>. La lista
+// blanca de archivos y la redacción de secretos y correos son fijas; esto solo
+// agrega.
+type Share struct {
+	// Redact son expresiones regulares extra que se tapan (p. ej. RFC o CURP).
+	Redact []string `yaml:"redact,omitempty"`
+	// Exclude son rutas de .bflow/ que no salen aunque estén en la lista blanca
+	// (path.Match, o una carpeta terminada en /).
+	Exclude []string `yaml:"exclude,omitempty"`
 }
 
 type Doctor struct {
@@ -143,6 +171,10 @@ type Flow struct {
 	// NarrativeComments: false apaga el rechazo narrative_comment del DONE
 	// (comentarios agregados que citan la tarea, la spec o sus criterios).
 	NarrativeComments *bool `yaml:"narrative_comments,omitempty"`
+	// ReviewCoverage: "red" (por defecto) rechaza el APPROVED solo si el reviewer no
+	// abrió un archivo 🔴; los demás sin abrir se muestran en el walkthrough. "all"
+	// exige abrir todo el código y las pruebas del diff.
+	ReviewCoverage string `yaml:"review_coverage,omitempty"`
 	// CommentPatterns: expresiones regulares que delatan un comentario
 	// narrativo; reemplazan a los fijos. El ID de la tarea se busca siempre.
 	CommentPatterns []string `yaml:"comment_patterns,omitempty"`
@@ -193,6 +225,11 @@ type Step struct {
 	Needs    string `yaml:"needs,omitempty"`    // binario requerido (para detectar el degradado)
 	Accept   string `yaml:"accept_file,omitempty"`
 	Baseline string `yaml:"baseline,omitempty"` // "new-only": solo cuentan hallazgos en archivos tocados
+	// Timeout corta el paso si tarda más (p. ej. "20m"); vacío usa check.step_timeout.
+	Timeout string `yaml:"timeout,omitempty"`
+	// Exclusive: el paso usa algo que comparten todos los worktrees (la BD de
+	// tests); dos checks no lo corren a la vez, el segundo espera su turno.
+	Exclusive bool `yaml:"exclusive,omitempty"`
 }
 
 type Check struct {
@@ -204,6 +241,48 @@ type Check struct {
 	DBTestImports []string `yaml:"db_test_imports,omitempty"` // sufijos de import que marcan un paquete de tests con BD
 	FailPattern   string   `yaml:"fail_pattern,omitempty"`    // líneas que resumen un fallo (por defecto, las del stack)
 	TestStep      string   `yaml:"test_step,omitempty"`       // paso cuyo fallo cuenta como reproducción de un hotfix (por defecto, test)
+	// StepTimeout corta un paso sin timeout propio (por defecto 30m; "0" lo apaga):
+	// una prueba colgada dejaba el check abierto días.
+	StepTimeout string `yaml:"step_timeout,omitempty"`
+	// AffectedIgnore: rutas del diff que no cambian ningún paquete en {pkgs_*_affected},
+	// además de las de siempre (*.md, docs/, specs/, .claude/, .opencode/, .github/).
+	AffectedIgnore []string `yaml:"affected_ignore,omitempty"`
+	// AffectedAll: rutas que, si cambian, obligan a correr todos los paquetes
+	// (p. ej. migraciones que las pruebas con BD ven sin importarlas).
+	AffectedAll []string `yaml:"affected_all,omitempty"`
+}
+
+// DefaultStepTimeout corta un paso del check que no declara el suyo.
+const DefaultStepTimeout = 30 * time.Minute
+
+// ParseTimeout lee un timeout del check: vacío es 0 (usa el default) y "0" es -1 (apagado).
+func ParseTimeout(raw string) (time.Duration, error) {
+	switch strings.TrimSpace(raw) {
+	case "":
+		return 0, nil
+	case "0":
+		return -1, nil
+	}
+	d, err := time.ParseDuration(strings.TrimSpace(raw))
+	if err != nil || d <= 0 {
+		return 0, fmt.Errorf("%q no es una duración válida (p. ej. 20m, 1h30m, o 0 para apagarlo)", raw)
+	}
+	return d, nil
+}
+
+// StepTimeoutFor es el timeout efectivo del paso; 0 significa sin timeout.
+func (c Check) StepTimeoutFor(st Step) time.Duration {
+	if d, err := ParseTimeout(st.Timeout); err == nil && d != 0 {
+		return max(d, 0)
+	}
+	d, err := ParseTimeout(c.StepTimeout)
+	switch {
+	case err != nil || d == 0:
+		return DefaultStepTimeout
+	case d < 0:
+		return 0
+	}
+	return d
 }
 
 type Env struct {
@@ -280,6 +359,47 @@ func FindRoot(dir string) string {
 	}
 }
 
+// StateDir es la raíz donde vive .bflow/ (StateRoot, o Root si no se calculó).
+func (c *Config) StateDir() string {
+	if c.StateRoot != "" {
+		return c.StateRoot
+	}
+	return c.Root
+}
+
+// MainRoot devuelve la raíz del árbol principal cuando root es un worktree
+// enlazado (ahí .git es un archivo "gitdir: …" que apunta a
+// <principal>/.git/worktrees/<nombre>, y ese directorio trae "commondir").
+// Sin worktree, o si algo no cuadra, devuelve root.
+func MainRoot(root string) string {
+	b, err := os.ReadFile(filepath.Join(root, ".git"))
+	if err != nil {
+		return root // no existe o es una carpeta: árbol principal
+	}
+	line := strings.TrimSpace(string(b))
+	gitdir, ok := strings.CutPrefix(line, "gitdir:")
+	if !ok {
+		return root
+	}
+	gitdir = strings.TrimSpace(gitdir)
+	if !filepath.IsAbs(gitdir) {
+		gitdir = filepath.Join(root, gitdir)
+	}
+	cd, err := os.ReadFile(filepath.Join(gitdir, "commondir"))
+	if err != nil {
+		return root // submódulo u otra cosa que no es un worktree
+	}
+	common := strings.TrimSpace(string(cd))
+	if !filepath.IsAbs(common) {
+		common = filepath.Join(gitdir, common)
+	}
+	common = filepath.Clean(common)
+	if filepath.Base(common) != ".git" {
+		return root // repo bare: no hay árbol principal donde guardar el estado
+	}
+	return filepath.Dir(common)
+}
+
 // Tools son las herramientas de agente del repo. En YAML: texto o lista.
 type Tools []string
 
@@ -321,7 +441,7 @@ func (t Tools) Rendered() []string {
 // Load carga la configuración efectiva para el repo que contiene dir.
 func Load(dir string) (*Config, error) {
 	root := FindRoot(dir)
-	c := &Config{Root: root}
+	c := &Config{Root: root, StateRoot: MainRoot(root)}
 
 	globalMap, globalProfiles, err := readGlobal(GlobalPath())
 	if err != nil {
@@ -384,7 +504,7 @@ func Load(dir string) (*Config, error) {
 	if err := yaml.Unmarshal(raw, c); err != nil {
 		return nil, fmt.Errorf("configuración combinada: %w", err)
 	}
-	c.Root = root
+	c.Root, c.StateRoot = root, MainRoot(root)
 	c.Profile = profile
 	c.applyDefaults()
 	if err := c.Validate(); err != nil {
@@ -586,6 +706,16 @@ func (c *Config) Validate() error {
 	var p []string
 	add := func(f string, a ...any) { p = append(p, fmt.Sprintf(f, a...)) }
 
+	for _, p := range c.VCS.WorktreeCopy {
+		if cp := filepath.ToSlash(filepath.Clean(p)); filepath.IsAbs(p) || filepath.VolumeName(p) != "" || strings.HasPrefix(cp, "/") || cp == ".." || strings.HasPrefix(cp, "../") {
+			add("vcs.worktree_copy %q debe ser una ruta dentro del repo", p)
+		}
+	}
+	for _, r := range c.Share.Redact {
+		if _, err := regexp.Compile(r); err != nil {
+			add("share.redact %q: %v", r, err)
+		}
+	}
 	if !slices.Contains(Known.Trackers, c.Tracker.Adapter) {
 		add("tracker.adapter %q no existe (disponibles: %s)", c.Tracker.Adapter, strings.Join(Known.Trackers, ", "))
 	}
@@ -638,6 +768,15 @@ func (c *Config) Validate() error {
 		if s.Baseline != "" && s.Baseline != "new-only" {
 			add("check.steps[%d].baseline solo admite new-only", i)
 		}
+		if _, err := ParseTimeout(s.Timeout); err != nil {
+			add("check.steps[%d].timeout: %v", i, err)
+		}
+	}
+	if rc := c.Flow.ReviewCoverage; rc != "" && rc != "red" && rc != "all" {
+		add("flow.review_coverage solo admite red o all (es %q)", rc)
+	}
+	if _, err := ParseTimeout(c.Check.StepTimeout); err != nil {
+		add("check.step_timeout: %v", err)
 	}
 	if p := c.Flow.ConsumerChangelog; p != "" && (filepath.IsAbs(p) || strings.HasPrefix(filepath.ToSlash(filepath.Clean(p)), ".bflow/") || strings.HasPrefix(filepath.Clean(p), "..")) {
 		add("flow.consumer_changelog debe ser una ruta del repo fuera de .bflow/ (se versiona)")

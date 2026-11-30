@@ -13,7 +13,7 @@ import (
 )
 
 func init() {
-	Register(&Command{Name: "install", Summary: "instala la skill y los hooks de bflow para tu herramienta: install claude|opencode [--skill-only]",
+	Register(&Command{Name: "install", Summary: "instala la skill y los hooks de bflow para tu herramienta: install claude|opencode [--skill-only]; install git pone el guard en los hooks de git (cualquier herramienta)",
 		Setup: func(fs *flag.FlagSet) {
 			fs.Bool("skill-only", false, "solo la skill del usuario; no toca settings.json ni corre render")
 		},
@@ -25,8 +25,11 @@ func runInstall(c *Ctx) output.Envelope {
 	if len(c.Args) > 0 {
 		name = c.Args[0]
 	}
+	if name == "git" {
+		return runInstallGit(c)
+	}
 	if !slices.Contains(config.Known.Agents, name) {
-		return output.Fail("usage", fmt.Errorf("uso: bflow install <herramienta>; disponibles: %s", strings.Join(config.Known.Agents, ", ")))
+		return output.Fail("usage", fmt.Errorf("uso: bflow install <herramienta>; disponibles: %s, git", strings.Join(config.Known.Agents, ", ")))
 	}
 	tool := c.tool(name)
 	if tool == nil || (name == "claude" && c.Agent == nil) {

@@ -42,19 +42,28 @@ func build(dir string) (*engine.Engine, error) {
 	if err != nil {
 		return nil, err
 	}
-	e := &engine.Engine{Cfg: cfg, Store: store.Open(cfg.Root), Tracker: tr, Now: time.Now}
-	if g != nil {
-		e.Git = g
-	}
+	e := &engine.Engine{Cfg: cfg, Store: store.Open(cfg.StateDir()), Tracker: tr, Now: time.Now}
 	if h, err := buildHost(cfg, g, sec); err != nil {
 		return nil, err
 	} else if h != nil {
 		e.Host = h
 	}
 	e.User = currentUser(g)
-	if g != nil && len(cfg.Check.Steps) > 0 {
-		v := check.Verifier{Store: e.Store, Git: g, CodePaths: cfg.Check.CodePaths}
-		e.Verifier, e.Checks, e.Contract = v, v, v
+	if g != nil {
+		// bind deja git y el check sobre un árbol: el actual o el worktree de la tarea.
+		bind := func(w *gitad.Git) {
+			e.Git = w
+			if len(cfg.Check.Steps) > 0 {
+				v := check.Verifier{Store: e.Store, Git: w, CodePaths: cfg.Check.CodePaths}
+				e.Verifier, e.Checks, e.Contract = v, v, v
+			}
+		}
+		bind(g)
+		e.Rebind = func(dir string) {
+			w := gitad.New(dir)
+			w.Remote, w.Protected = g.Remote, g.Protected
+			bind(w)
+		}
 	}
 	return e, nil
 }
@@ -70,7 +79,7 @@ func buildTracker(cfg *config.Config, g *gitad.Git, sec secrets.Resolver) (track
 	case "plane":
 		token, _, _ := sec.Get(secrets.Key("plane", cfg.Tracker.URL), "BFLOW_PLANE_TOKEN")
 		return plane.New(plane.Options{URL: cfg.Tracker.URL, Workspace: cfg.Tracker.Workspace, Project: cfg.Tracker.Project,
-			Token: token, States: cfg.Tracker.States, CachePath: filepath.Join(cfg.Root, ".bflow", "cache", "plane.json")}), nil
+			Token: token, States: cfg.Tracker.States, CachePath: filepath.Join(cfg.StateDir(), ".bflow", "cache", "plane.json")}), nil
 	case "github":
 		repo, api, token, err := githubAccess(cfg, g, sec)
 		if err != nil {
@@ -78,14 +87,16 @@ func buildTracker(cfg *config.Config, g *gitad.Git, sec secrets.Resolver) (track
 		}
 		return ghtracker.New(ghtracker.Options{API: api, Repo: repo, Prefix: cfg.Tracker.Prefix, Project: cfg.Tracker.Project,
 			StartField: cfg.Tracker.StartField, Token: token, States: cfg.Tracker.States,
-			CachePath: filepath.Join(cfg.Root, ".bflow", "cache", "github.json")}), nil
+			CachePath: filepath.Join(cfg.StateDir(), ".bflow", "cache", "github.json")}), nil
 	case "local":
-		path := cfg.Tracker.Path
+		// El default vive en .bflow/ (compartido entre worktrees); una ruta propia
+		// es del repo y se resuelve en el árbol actual.
+		path, base := cfg.Tracker.Path, cfg.Root
 		if path == "" {
-			path = filepath.Join(".bflow", "local")
+			path, base = filepath.Join(".bflow", "local"), cfg.StateDir()
 		}
 		if !filepath.IsAbs(path) {
-			path = filepath.Join(cfg.Root, path)
+			path = filepath.Join(base, path)
 		}
 		return local.New(path, cfg.Tracker.Project), nil
 	}

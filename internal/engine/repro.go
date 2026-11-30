@@ -69,7 +69,7 @@ func (e *Engine) reproMissing(ctx context.Context, rec store.Record) *flow.Rejec
 		}
 	}
 	if len(cands) == 0 {
-		return miss("en un hotfix, antes de la corrección hace falta un commit con solo la prueba que reproduce el defecto, y no hay commit de solo pruebas en el rango de la tarea. Haz commit de la prueba sin tocar código, corre `bflow check %s` (debe fallar en %s), y luego la corrección. Si no se puede probar (docs, config, carreras), reporta DONE con --no-repro \"<motivo>\".", id, step)
+		return miss("en un hotfix, antes de la corrección hace falta un commit con solo la prueba que reproduce el defecto, y no hay commit de solo pruebas en el rango de la tarea. Haz commit de la prueba sin tocar código, corre `bflow check %s --tests` (debe fallar en %s), y luego la corrección. Si no se puede probar (docs, config, carreras), reporta DONE con --no-repro \"<motivo>\".", id, step)
 	}
 	var unchecked []string
 	for _, sha := range cands {
@@ -86,10 +86,10 @@ func (e *Engine) reproMissing(ctx context.Context, rec store.Record) *flow.Rejec
 		}
 	}
 	if len(unchecked) == len(cands) {
-		return miss("hay commit(s) de solo pruebas (%s) pero ninguno tiene check guardado. Corre `git switch --detach <sha> && bflow check %s && git switch -` en cada uno hasta ver el fallo del paso %s.", strings.Join(unchecked, ", "), id, step)
+		return miss("hay commit(s) de solo pruebas (%s) pero ninguno tiene check guardado. Corre `git switch --detach <sha> && bflow check %s --tests && git switch -` en cada uno hasta ver el fallo del paso %s.", strings.Join(unchecked, ", "), id, step)
 	}
 	if len(unchecked) > 0 {
-		return miss("el paso %s no falló en los commits de solo pruebas con check, y %s no tienen check guardado. Corre `git switch --detach <sha> && bflow check %s && git switch -` en cada uno hasta ver el fallo del paso %s.", step, strings.Join(unchecked, ", "), id, step)
+		return miss("el paso %s no falló en los commits de solo pruebas con check, y %s no tienen check guardado. Corre `git switch --detach <sha> && bflow check %s --tests && git switch -` en cada uno hasta ver el fallo del paso %s.", step, strings.Join(unchecked, ", "), id, step)
 	}
 	return miss("hay commit(s) de solo pruebas pero el paso %s no falló en ninguno: la prueba no reproduce el defecto. Corrígela, haz commit y corre `bflow check %s`.", step, id)
 }

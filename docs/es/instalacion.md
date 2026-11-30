@@ -69,7 +69,30 @@ bflow doctor     # valida config, herramientas, conexiones, entorno y hooks
 
 Si `bflow` no se encuentra, la carpeta de instalación no está en tu `PATH`.
 
+## Dejar listo un repo
+
+Dentro del repo, un solo comando:
+
+```bash
+bflow setup          # pregunta lo que no pueda detectar
+bflow setup --yes    # sin preguntas: lo detectado y los valores por defecto
+```
+
+Hace en orden lo que antes eran varios comandos, y dice qué hizo en cada paso:
+
+1. `bflow.yaml`: si no existe, corre `init`. Si el repo no tiene `.claude/` ni `.opencode/`, pregunta la herramienta (Claude Code, OpenCode, las dos u otra sin adaptador); `--agent claude,opencode` o `--agent none` lo responden de antemano.
+2. `.gitignore`: agrega `.bflow/` si git no lo ignora ya.
+3. Credenciales: si falta el token de Plane o de GitHub, lo pide (`connect`). Con GitHub y `gh` con sesión, ofrece usar su token. Con `--yes` no pide tokens: avisa qué correr.
+4. Estados del tracker: si faltan, pregunta antes de crearlos (son de todo el equipo). `--yes` los crea.
+5. Cada herramienta de `agent:`: skill, hooks y agentes (`install`). Sin `agent:`, la herramienta va sin adaptador y `render` mantiene el bloque de `AGENTS.md`.
+6. El guard en los hooks de git (`install git`); `--no-git` lo salta.
+7. `doctor`, con lo que quede pendiente.
+
+Al final lista los archivos del repo que cambió para que los commitees. Repetirlo es seguro: lo que ya está bien no se toca y lo que falta o quedó viejo (tras `bflow update`, o si alguien borró un agente) se repone.
+
 ## Instalar en tu herramienta de agente
+
+`bflow setup` ya lo hace; esto es para hacerlo paso a paso.
 
 Dentro del repo:
 

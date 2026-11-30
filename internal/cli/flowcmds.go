@@ -36,9 +36,14 @@ func engineFor(c *Ctx) (*engine.Engine, error) {
 // resolveID toma el ID de los argumentos o, si no hay, la tarea activa.
 func resolveID(ctx context.Context, e *engine.Engine, args []string) (string, []string, error) {
 	if len(args) > 0 && looksLikeID.MatchString(args[0]) {
-		return strings.ToUpper(args[0]), args[1:], nil
+		id := strings.ToUpper(args[0])
+		e.UseTask(id)
+		return id, args[1:], nil
 	}
 	id, err := e.Active(ctx)
+	if err == nil {
+		e.UseTask(id)
+	}
 	return id, args, err
 }
 

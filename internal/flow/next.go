@@ -76,6 +76,10 @@ func NextFor(cfg Config, s State) output.Next {
 	return spawnNext(cfg, s)
 }
 
+// PromptCmd es el comando que da a cualquier herramienta el oficio del agente
+// con el encargo de la tarea id.
+func PromptCmd(agent, id string) string { return "bflow prompt " + agent + " " + id }
+
 func cmd(verb, id string, extra ...string) string {
 	return strings.Join(append([]string{"bflow", verb, id}, extra...), " ")
 }
@@ -244,7 +248,8 @@ func scoutNext(s State) output.Next {
 	args := map[string]string{"id": s.ID, "lane": string(s.Lane), "phase": string(s.Phase)}
 	return output.Next{Action: output.ActionSpawn, Agents: []output.AgentCall{{
 		Agent: ScoutAgent, Subagent: SubagentPrefix + ScoutAgent, Args: args,
-		Report: cmd("report", s.ID, "--agent", ScoutAgent, "--verdict", joinVerdicts(ScoutVerdicts), "--stdin")}}}
+		Report: cmd("report", s.ID, "--agent", ScoutAgent, "--verdict", joinVerdicts(ScoutVerdicts), "--stdin"),
+		Prompt: PromptCmd(ScoutAgent, s.ID)}}}
 }
 
 func spawnNext(cfg Config, s State) output.Next {
@@ -288,7 +293,8 @@ func spawnNext(cfg Config, s State) output.Next {
 			args["resume"] = "true"
 		}
 		n.Agents = append(n.Agents, output.AgentCall{Agent: a, Subagent: SubagentPrefix + a, Args: args,
-			Report: cmd("report", s.ID, "--agent", a, "--verdict", joinVerdicts(Verdicts(s.Phase)))})
+			Report: cmd("report", s.ID, "--agent", a, "--verdict", joinVerdicts(Verdicts(s.Phase))),
+			Prompt: PromptCmd(a, s.ID)})
 	}
 	return n
 }

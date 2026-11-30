@@ -4,6 +4,25 @@ Los cambios de bflow que ve quien lo usa. Las versiones siguen [semver](https://
 
 ## Sin publicar
 
+### Agregado
+
+- **Una tarea por worktree (`vcs.worktrees: true`).** Al aprobar la spec, la rama sale en su propio worktree (`vcs.worktree_dir`, `../{repo}-{id_lower}` por defecto) y varias tareas avanzan a la vez. `.bflow/` es uno solo, en el árbol principal; los comandos con ID trabajan sobre el worktree de la tarea desde cualquier árbol; los agentes reciben `worktree`; el guard protege las pruebas congeladas de todas las tareas; al mergear, el worktree limpio se quita. `vcs.worktree_copy` lleva lo sin versionar (`.env`) y `vcs.worktree_setup` prepara el worktree nuevo (`npm ci`); sin ellos, bflow avisa de lo que falta. Ver [configuración](docs/es/configuracion.md#worktrees). Hace falta correr `bflow render` para regenerar los oficios de los agentes.
+- **Estado del equipo sin servidor: `bflow share push`, `share pull` y `stats --team`.** Cada persona publica su `.bflow/` en `refs/bflow/<persona>` del remoto (refs, no ramas: no disparan CI). Sale solo una lista blanca (eventos, estado, reportes, tiempos de check y conteos de tokens; nunca salidas de pruebas, transcripciones ni lecturas) y todo pasa por la redacción de secretos y correos; `share.redact` y `share.exclude` agregan reglas. Ver [estado compartido](docs/es/configuracion.md#estado-compartido).
+- **`bflow setup`: un comando por repo.** Corre en orden `init` (si falta), `.bflow/` en `.gitignore`, credenciales, estados del tracker (pregunta antes de crearlos), `install` de cada herramienta, `install git` y `doctor`, y lista lo que hay que commitear. Repetirlo es seguro y pone al día lo que quedó viejo. Los instaladores, `init` y `update` lo sugieren. Ver [instalación](docs/es/instalacion.md#dejar-listo-un-repo).
+- **Cualquier herramienta, sin adaptador.** `bflow prompt leader` da el protocolo de la sesión principal y `bflow prompt <agente> <ID>` el contrato, el oficio y el encargo de cada agente; cada agente del `spawn` trae su `prompt`. `bflow install git` pone el guard en los hooks de git (`.bflow/` y `.env` fuera del repo, pruebas congeladas, tamaño del diff, sin Co-Authored-By, nada a ramas protegidas ni forzado) para cualquier herramienta. El bloque de `AGENTS.md` apunta al protocolo. Ver [sin adaptador](docs/es/configuracion.md#cualquier-herramienta-sin-adaptador). Hace falta correr `bflow render` para actualizar `AGENTS.md`.
+- **`exclusive: true` en un paso del check.** Dos checks (de dos worktrees) no corren a la vez un paso que usa algo compartido, como la BD de tests; el segundo espera y el check lo avisa.
+
+### Cambiado
+
+- **La rama de la tarea ya no sigue a la base.** Se crea con `--no-track`: un "sync" del editor empujaba la feature directo a `dev` sin PR. El primer `bflow pr` le pone su upstream como antes.
+
+- **El check es más rápido sin aflojar la compuerta.** Medido en dos repos reales (65 y 39 tareas), el check completo se corría 5-7 veces por tarea y tardaba 7.5 min de mediana; las pruebas eran el 85%.
+  - `{pkgs_db_affected}` y `{pkgs_nodb_affected}` corren solo los paquetes que toca el diff y los que dependen de ellos; ante `go.mod`, un archivo sin paquete o `check.affected_all`, corren todos. En cuatro PRs reales del backend medido bajaron de 86 a 19-20 los paquetes con BD, salvo el que traía migración, que corrió todo.
+  - `bflow check --tests` corre solo `check.test_step` para el rojo del contrato y de la reproducción del hotfix. Solo guarda si falla; un resultado parcial nunca vale para DONE ni para `--verify`.
+  - Revisión previa: con comentarios narrativos o pruebas congeladas cambiadas, `bflow check <ID>` no corre y sale con `preflight` en segundos.
+  - `check.step_timeout` (30m por defecto) y `timeout` por paso: una prueba colgada dejó el check abierto ~50 h.
+- **La cobertura del reviewer solo bloquea por archivos 🔴.** Antes, APPROVED con cualquier archivo de código o prueba sin abrir salía `review_incomplete` (173 rechazos en los dos repos medidos). Ahora bloquea solo si falta una 🔴 o el formato del review-map; los demás sin abrir siguen listados en la cobertura que la persona ve en el walkthrough. `flow.review_coverage: all` vuelve al modo anterior. Hace falta correr `bflow render` para regenerar los oficios del implementer.
+
 ### Corregido
 
 - **El instalador de Windows vuelve a funcionar en Windows PowerShell 5.1.** `Expand-Archive` fallaba con «no overload for ExtractToDirectory and the argument count: 3» y la instalación se cortaba después de verificar el SHA-256; ahora el zip se extrae con la API de .NET.

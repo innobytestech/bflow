@@ -110,14 +110,19 @@ func Run(args []string, env *Env) int {
 		}
 		rest = append(rest, a)
 	}
+	return emit(env, asJSON, dispatch(env, asJSON, rest))
+}
+
+// dispatch resuelve y corre un comando sin escribir su salida: Run la escribe y
+// setup la lee para encadenar comandos.
+func dispatch(env *Env, asJSON bool, rest []string) output.Envelope {
 	cmd, params := resolve(rest)
 	if cmd == nil {
 		name := strings.Join(rest, " ")
-		if name == "" {
-			cmd, params = homeCommand, nil
-		} else {
-			return emit(env, asJSON, output.Fail("unknown_command", fmt.Errorf("comando desconocido: %q (bflow help)", name)))
+		if name != "" {
+			return output.Fail("unknown_command", fmt.Errorf("comando desconocido: %q (bflow help)", name))
 		}
+		cmd, params = homeCommand, nil
 	}
 	fs := flag.NewFlagSet(cmd.Name, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -127,12 +132,11 @@ func Run(args []string, env *Env) int {
 	}
 	if err := fs.Parse(interleave(fs, params)); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
-			return emit(env, asJSON, output.OK("help", map[string]any{"command": cmd.Name}, nil))
+			return output.OK("help", map[string]any{"command": cmd.Name}, nil)
 		}
-		return emit(env, asJSON, output.Fail("bad_flags", err))
+		return output.Fail("bad_flags", err)
 	}
-	c := &Ctx{Env: env, JSON: asJSON, DryRun: *dry, Flags: fs, Args: fs.Args()}
-	return emit(env, asJSON, cmd.Run(c))
+	return cmd.Run(&Ctx{Env: env, JSON: asJSON, DryRun: *dry, Flags: fs, Args: fs.Args()})
 }
 
 // resolve busca el comando más largo que coincida ("env check" antes que "env").

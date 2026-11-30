@@ -107,12 +107,51 @@ func TestVerifyFailsOnNarrativeComment(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(r.dir, "internal", "d.go"), []byte("package a\n\n"+"// T3: según R4\nvar D = 1\n"), 0o644)
 	git(t, r.dir, "add", ".")
 	git(t, r.dir, "commit", "-m", "narra")
-	r.ok("check")
+	// La revisión previa corta el check en segundos: no corre los pasos ni guarda resultado.
+	pre := r.run("check")
+	if pre.exit == 0 || pre.Code != "preflight" || !strings.Contains(fmt.Sprint(pre.Data["preflight"]), "internal/d.go:3") {
+		t.Fatalf("check con comentario narrativo: %d %s %v", pre.exit, pre.Code, pre.Data)
+	}
 	v := r.run("check", "--verify")
-	if v.exit == 0 || v.Code != "not_verified" || !strings.Contains(fmt.Sprint(v.Data["detail"]), "comentarios narrativos: internal/d.go:3") {
+	if v.exit == 0 || v.Code != "not_verified" {
 		t.Fatalf("verify con comentario narrativo: %d %s %v", v.exit, v.Code, v.Data)
 	}
-	if env := r.run("report", "--agent", "implementer", "--verdict", "DONE"); env.Code != "narrative_comment" {
-		t.Errorf("DONE: %s %v", env.Code, env.Data)
+	// Sin check vigente (la revisión previa no lo dejó correr) el DONE tampoco pasa.
+	if env := r.run("report", "--agent", "implementer", "--verdict", "DONE"); env.exit != 2 || (env.Code != "check_required" && env.Code != "narrative_comment") {
+		t.Errorf("DONE: %d %s %v", env.exit, env.Code, env.Data)
+	}
+}
+
+// --tests corre solo el paso de pruebas; guarda el rojo (evidencia del contrato
+// o del hotfix) y nunca un verde parcial, que no debe pasar por check completo.
+func TestCheckTestsOnlySavesRed(t *testing.T) {
+	cfg := "stack: go\nvcs: { base_branch: dev }\ncheck:\n  test_step: test\n  steps:\n    - { name: vet, run: \"go run ./no-existe-vet\" }\n    - { name: test, run: \"go run ./no-existe-test\" }\n"
+	r, _ := gitRepo(t, cfg)
+	id := r.ok("task", "add", "Demo").Data["id"].(string)
+	r.ok("start", id, "--lane", "hotfix")
+
+	red := r.run("check", "--tests")
+	if red.exit == 0 || red.Data["result"] != "FAIL" {
+		t.Fatalf("el paso de pruebas falla: %d %v", red.exit, red.Data)
+	}
+	saved, err := os.ReadFile(filepath.Join(r.dir, ".bflow", "tasks", id, "check.json"))
+	if err != nil || !strings.Contains(string(saved), `"only":"test"`) || strings.Contains(string(saved), `"name":"vet"`) {
+		t.Fatalf("guarda el rojo parcial, solo con el paso de pruebas: %v %s", err, saved)
+	}
+	if v := r.run("check", "--verify"); v.exit == 0 {
+		t.Errorf("un check parcial no verifica: %v", v.Data)
+	}
+
+	green := strings.Replace(cfg, "go run ./no-existe-test", "go version", 1)
+	if err := os.WriteFile(filepath.Join(r.dir, "bflow.yaml"), []byte(green), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pass := r.run("check", "--tests")
+	if pass.exit != 0 || pass.Data["result"] != "PASS" {
+		t.Fatalf("verde parcial: %d %v", pass.exit, pass.Data)
+	}
+	after, _ := os.ReadFile(filepath.Join(r.dir, ".bflow", "tasks", id, "check.json"))
+	if string(after) != string(saved) {
+		t.Errorf("un verde parcial no se guarda:\n%s", after)
 	}
 }

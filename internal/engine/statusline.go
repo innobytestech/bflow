@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"innobytes.tech/bflow/internal/config"
 	"innobytes.tech/bflow/internal/flow"
 	"innobytes.tech/bflow/internal/store"
 )
@@ -23,9 +24,14 @@ type StatusCache struct {
 	Cached int64 `json:"cached_tokens,omitempty"`
 }
 
-// StatusCachePath es la ruta de la caché de statusline.
+// StatusCachePath es la ruta de la caché de statusline del árbol root. Vive en
+// .bflow/ del árbol principal; un worktree tiene la suya, porque muestra su tarea.
 func StatusCachePath(root string) string {
-	return filepath.Join(root, ".bflow", "cache", "statusline.json")
+	main := config.MainRoot(root)
+	if sameDir(main, root) {
+		return filepath.Join(root, ".bflow", "cache", "statusline.json")
+	}
+	return filepath.Join(main, ".bflow", "cache", "statusline-"+filepath.Base(root)+".json")
 }
 
 // ReadStatusCache lee la caché (nil si no hay).
@@ -56,27 +62,27 @@ func (e *Engine) updateStatusCache(rec store.Record) {
 	if rec.Flow.Gate != nil {
 		c.Gate = string(rec.Flow.Gate.Name)
 	}
-	if old := ReadStatusCache(e.Cfg.Root); old != nil && old.ID == c.ID {
+	if old := ReadStatusCache(e.here()); old != nil && old.ID == c.ID {
 		c.New, c.Cached = old.New, old.Cached
 	}
-	writeStatusCache(e.Cfg.Root, c)
+	writeStatusCache(e.here(), c)
 }
 
 // AddTokens suma tokens nuevos y de caché a la tarea en la caché de statusline.
 func (e *Engine) AddTokens(id string, fresh, cached int64) {
-	c := ReadStatusCache(e.Cfg.Root)
+	c := ReadStatusCache(e.here())
 	if c == nil || c.ID != id {
 		rec, err := e.Store.Load(id)
 		if err != nil {
 			return
 		}
 		e.updateStatusCache(rec)
-		if c = ReadStatusCache(e.Cfg.Root); c == nil {
+		if c = ReadStatusCache(e.here()); c == nil {
 			return
 		}
 		c.New, c.Cached = 0, 0
 	}
 	c.New += fresh
 	c.Cached += cached
-	writeStatusCache(e.Cfg.Root, *c)
+	writeStatusCache(e.here(), *c)
 }

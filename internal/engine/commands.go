@@ -231,12 +231,16 @@ func (e *Engine) Drop(ctx context.Context, id, note string) (Outcome, error) {
 func (e *Engine) Merged(ctx context.Context, id string) (Outcome, error) {
 	out, err := e.apply(ctx, id, flow.Event{Kind: flow.EvMerged}, "")
 	if err == nil {
-		_, _ = e.Store.Update(id, func(r *store.Record, _ bool) error {
+		if rec, err := e.Store.Update(id, func(r *store.Record, _ bool) error {
 			if r.PR != nil {
 				r.PR.Merged = true
 			}
 			return nil
-		})
+		}); err == nil {
+			if w := e.dropWorktree(ctx, rec); w != "" {
+				out.Warnings = append(out.Warnings, w)
+			}
+		}
 	}
 	return out, err
 }

@@ -60,6 +60,19 @@ type Git interface {
 	RemoteURL(ctx context.Context) (string, error)
 }
 
+// Worktrees es lo que hace falta para sacar cada tarea en su propio worktree. Es
+// aparte de Git para no obligar a cada adaptador (ni a sus fakes) a tenerlo.
+type Worktrees interface {
+	// EnsureWorktree deja la rama name en un worktree: lo retoma si ya existe,
+	// o lo crea en dir desde la rama local, la del remoto o base. Devuelve
+	// "created", "resumed" o "tracked", y la carpeta del worktree.
+	EnsureWorktree(ctx context.Context, dir, name, base string) (how, path string, err error)
+	// RemoveWorktree quita el worktree si no tiene cambios (sin --force).
+	RemoveWorktree(ctx context.Context, dir string) error
+	// Tracked dice si path está versionado en el árbol actual.
+	Tracked(ctx context.Context, path string) bool
+}
+
 // AddedLine es una línea agregada por el diff; Line es su número en el archivo nuevo.
 type AddedLine struct {
 	Path string

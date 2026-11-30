@@ -367,6 +367,7 @@ func runInit(c *Ctx) output.Envelope {
 		next = append(next, "bflow install opencode (comando /bflow y agentes en .opencode/agents; define models.opencode en bflow.yaml (equipo) o en "+config.GlobalPath()+" (solo tú; va a tu opencode.json, no al repo))")
 	}
 	next = append(next, "bflow doctor")
+	next = append([]string{"bflow setup (hace todo lo de abajo de una vez)"}, next...)
 	env := output.OK("initialized", data, nil)
 	env.Text = fmt.Sprintf("bflow.yaml creado · stack %s · tracker %s · base %s · %d pasos de check%s\nsiguiente:\n  %s",
 		orDash(a.Stack), a.Tracker, orDash(a.BaseBranch), len(a.Steps), panelText, strings.Join(next, "\n  "))

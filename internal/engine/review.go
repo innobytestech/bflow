@@ -97,7 +97,7 @@ func isReviewer(agent string) bool {
 
 // reviewIncomplete arma el rechazo de APPROVED cuando falta cobertura o formato
 // en el review-map (R7, R8); nil si no falta nada.
-func reviewIncomplete(cov review.Coverage, m review.Map, hasMap bool, base string) *flow.Rejection {
+func reviewIncomplete(cov review.Coverage, m review.Map, hasMap bool, base string, requireAll bool) *flow.Rejection {
 	if !hasMap {
 		return nil
 	}
@@ -106,7 +106,9 @@ func reviewIncomplete(cov review.Coverage, m review.Map, hasMap bool, base strin
 		blocks = append(blocks, "El review-map marca como 🔴 archivos del diff que no abriste:\n- "+strings.Join(cov.RedMissing, "\n- ")+
 			"\nÁbrelos (Read o `git diff -- <ruta>`) antes de aprobar.")
 	}
-	if cov.Measured && len(cov.Pending) > 0 {
+	// Sin requireAll, los archivos no rojos sin abrir no bloquean: el walkthrough
+	// los lista en la cobertura del reviewer para que la persona decida.
+	if requireAll && cov.Measured && len(cov.Pending) > 0 {
 		if base == "" {
 			base = "<base>"
 		}

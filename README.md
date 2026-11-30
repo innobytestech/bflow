@@ -50,9 +50,8 @@ Los scripts verifican el SHA-256 del archivo antes de instalar. Versión fija, G
 
 ```bash
 cd mi-repo
-bflow init                 # detecta stack, remoto, rama base y propone los pasos de check
-bflow doctor               # valida config, herramientas, conexiones y hooks
-bflow install claude       # o: bflow install opencode (skill o comando, y hooks)
+bflow setup                # bflow.yaml, credenciales, tracker, skill, hooks, guard de git y doctor
+                           # repetirlo pone al día el repo (tras bflow update, por ejemplo)
 ```
 
 Sin `bflow.yaml`, bflow funciona con el tracker local y solo con git. Para recorrer una tarea:

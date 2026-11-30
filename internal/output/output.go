@@ -46,6 +46,9 @@ type AgentCall struct {
 	Subagent string            `json:"subagent"` // definición que genera bflow render
 	Args     map[string]string `json:"args"`
 	Report   string            `json:"report"`
+	// Prompt es el comando que imprime el contrato y el oficio del agente con
+	// este encargo: lo usan las herramientas sin adaptador de bflow.
+	Prompt string `json:"prompt,omitempty"`
 }
 
 // Next dice a la sesión principal qué hacer a continuación.

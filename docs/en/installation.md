@@ -69,7 +69,30 @@ bflow doctor     # validates config, tools, connections, environment, and hooks
 
 If `bflow` is not found, the installation directory is not in your `PATH`.
 
+## Setting up a repo
+
+Inside the repo, one command:
+
+```bash
+bflow setup          # asks whatever it cannot detect
+bflow setup --yes    # no questions: what it detects and the defaults
+```
+
+It runs in order what used to be several commands, and reports what it did at each step:
+
+1. `bflow.yaml`: if missing, runs `init`. If the repo has neither `.claude/` nor `.opencode/`, it asks for the tool (Claude Code, OpenCode, both, or another one without an adapter); `--agent claude,opencode` or `--agent none` answer it upfront.
+2. `.gitignore`: adds `.bflow/` if git does not ignore it yet.
+3. Credentials: if the Plane or GitHub token is missing, it asks for it (`connect`). With GitHub and a signed-in `gh`, it offers to use its token. With `--yes` it does not ask for tokens: it says what to run.
+4. Tracker states: if some are missing, it asks before creating them (they belong to the whole team). `--yes` creates them.
+5. Every tool in `agent:`: skill, hooks and agents (`install`). Without `agent:`, the tool runs without an adapter and `render` keeps the `AGENTS.md` block.
+6. The guard in git hooks (`install git`); `--no-git` skips it.
+7. `doctor`, with whatever is still pending.
+
+At the end it lists the repo files it changed so you commit them. Running it again is safe: what is already right is left alone, and whatever is missing or outdated (after `bflow update`, or if someone deleted an agent) is restored.
+
 ## Installing in your agent tool
+
+`bflow setup` already does this; this is the step-by-step version.
 
 Inside the repo:
 

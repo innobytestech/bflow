@@ -58,8 +58,38 @@ Validation aggregates all problems into a single message, indicates line numbers
 - `--quick <package>`: only fast steps on a package, for quick iterations. Does not record results, so it does not count toward reporting DONE.
 - `check.test_step` (defaults to `test`): the step whose failure counts as reproducing a hotfix. Each `bflow check` with a task ID also saves its result per commit in `.bflow/tasks/<ID>/checks/<sha>.json` (not with uncommitted changes).
 - `--verify`: does not run steps; verifies that the last check passed and corresponds to the current code (and that frozen tests have not changed).
+- `--tests`: runs only the `check.test_step` step, to see the contract T1 tests or a hotfix reproduction test fail without paying for the full check. It is saved only if it fails; a partial result never counts for DONE or `--verify`.
+- Before running, `bflow check <ID>` does a seconds-long preflight: if there are comments narrating the task or changed frozen tests (which DONE would reject anyway), it does not run and exits with `preflight`.
+- `check.step_timeout` (default `30m`) cuts a hung step; `timeout` on a step overrides it for that step only, and `"0"` turns it off. A cut step fails with exit 124.
+- `{pkgs_db_affected}` and `{pkgs_nodb_affected}` (Go): like `{pkgs_db}`/`{pkgs_nodb}`, but only the packages touched by the branch diff (plus uncommitted changes) and the ones that depend on them, including through their tests. If the diff touches `go.mod`, `go.sum` or a file outside any package, all of them run and the check says so. `check.affected_ignore` lists paths that do not count (besides `*.md`, `docs/`, `specs/`, `.claude/`, `.opencode/`, `.github/`), and `check.affected_all` lists paths that force running everything (e.g. migrations that DB tests see without importing them). With no affected packages the step is `skip`.
+- `exclusive: true` on a step: what it uses is shared by every worktree (the test DB on a fixed port). Two checks never run it at once; the second waits its turn and the check says so.
 - A step with `needs` depends on an external tool: if missing and the step is `optional: true`, it is skipped with a warning; if not optional, it fails.
 - A vulnerability check step marks preexisting vulnerabilities untouched by the task as preexisting (see [guide](guide.md#when-something-gets-stuck)).
+
+## Worktrees
+
+With `vcs.worktrees: true`, when the spec is approved bflow checks out the task branch in its own worktree instead of switching the branch of the current tree. Several tasks can run at once, each in its folder.
+
+```yaml
+vcs:
+  worktrees: true
+  worktree_dir: ../{repo}-{id_lower}   # the default; accepts {repo}, {id}, {id_lower} and {slug}
+  worktree_copy: [.env, certs]          # untracked files the worktree needs; copied if missing
+  worktree_setup: npm ci                # runs inside the newly created worktree
+check:
+  steps:
+    - { name: test, run: "go test {pkgs_db_affected}", exclusive: true }
+```
+
+- There is a single `.bflow/`: it lives in the main tree and every worktree reads and writes it there. A worktree never has its own `.bflow/`.
+- The spec is born in the main tree; when the worktree is created, bflow carries it over, commits it on the branch, and removes it from the main tree if it was untracked.
+- Commands with an ID (or without one, if a single task is in progress) work on that task's worktree from any tree: git, the check and the frozen tests go to its folder.
+- Agents receive `worktree` in their arguments: they read and edit with absolute paths under that folder and start every command with `cd <worktree> &&`.
+- The guard protects each task's frozen tests in its worktree and the main tree's `.bflow/`, even when the action comes from another tree.
+- On merge, bflow removes the worktree if it is clean (no `--force`); if it has changes, it leaves it and warns.
+- Uncommitted changes in the main tree do not block creating the worktree.
+- Git does not bring untracked files. `worktree_copy` (relative paths, globs allowed) copies whatever is missing from the main tree without overwriting; `worktree_setup` runs once, when the worktree is created (15 min max). If it fails, bflow warns and keeps the worktree: run it there by hand. Without them, bflow warns if it notices `.env*` or `node_modules` missing.
+- The new branch does not track the base (`--no-track`), with or without worktrees: an editor "sync" no longer pushes it to `dev`.
 
 ## Connecting a tracker
 
@@ -171,6 +201,16 @@ flow:
   loop_repeats: 2              # Stops on second identical repetition (0 = disabled).
 ```
 
+## Any tool, without an adapter
+
+Claude Code and OpenCode have an adapter (skill, subagents, hooks, tokens). Any other tool (Codex, Antigravity, Gemini, Cursor…) uses bflow without one, and on the same team each person can use their own:
+
+1. `bflow prompt leader` prints the main session protocol. The bflow block in `AGENTS.md` (kept by `bflow render` if the file exists) points the tool to it.
+2. On every `spawn`, each agent carries `prompt` (e.g. `bflow prompt implementer LOCAL-1`): its contract, craft and assignment. If the tool launches subagents, that text is their instruction; if not, the session plays the role, runs its `report` and continues.
+3. `bflow install git` puts the guard in git hooks: do not track `.bflow/` or `.env`, do not touch frozen tests, the maximum diff size, no `Co-Authored-By`, and nothing to protected branches or forced. It applies to anyone who commits; `--no-verify` skips it, like any hook. It goes to the folder git runs (it respects `core.hooksPath`) and chains any existing hook. With husky, `core.hooksPath` is `.husky/_` and husky rewrites it on every `npm install`: bflow warns, and the stable option is adding `bflow hook git pre-commit` (and the other two) to the files in `.husky/`. Frozen tests are those of the current branch's task; on another branch they do not apply. It costs about 0.35 s per commit on Windows.
+
+What you do not get without an adapter: the guard on every edit (only the git one), the reviewer's read coverage, and tokens. Time, rejection and round metrics still work.
+
 ## Claude Code and OpenCode
 
 ### Claude Code
@@ -211,6 +251,30 @@ models:
 Each `start` logs the model of each agent. `bflow stats` (under `models:` and `data.models`) and `bflow doctor` (`model-verdict` check) compare the 3 most recent tasks under current configuration against the previous 3: gate rejections, rounds, and hotfixes. If metrics degrade, it warns in red and indicates previous model to revert to; to revert, update `bflow.yaml` (`agents`) and run `bflow render`. bflow never reverts automatically.
 
 Values containing `/` are used verbatim. An alias without an equivalent in either configuration leaves the agent without `model:` (falling back to your OpenCode default) and `render` and `bflow doctor` issue a warning; `doctor` also warns if your `opencode.json` is out of date (`bflow render`). Source files are located in `adapters/opencode/`.
+
+## Shared state
+
+`.bflow/` is local and never enters the repo. `bflow share push` publishes a clean copy to `refs/bflow/<you>` on the remote (your git name or `BFLOW_USER` in lowercase, never the email), and `bflow share pull` fetches everyone else's into `.bflow/team/`. `bflow stats --team` then compares the team without a separate server.
+
+Only a whitelist goes out:
+
+- `log.jsonl` (flow events) and each task's `state.json`.
+- `walkthrough`, `decisions`, `contract`, `discovery`, `consumer-changelog` and `scout` (.md) and the agents' reports.
+- `frozen-tests.json` (paths and hashes, not the test contents).
+- `check.json` and its history, without the step output (`tail`, `fails`): names, results and times remain.
+- `calls.jsonl` with token counts, model, agent and date only.
+
+Never goes out: `check.md`, the frozen test copies, `reads.jsonl`, `cache/`, `evals/`, the local tracker or `team/`.
+
+Everything that goes out is redacted first: private keys, AWS, GitHub, Slack, Google, Stripe and Mercado Pago keys, `sk-…`, JWTs, `Bearer`/`Basic`, the password in a URL (`postgres://user:[REDACTED]@host`), variables whose name ends in `PASSWORD`, `SECRET`, `TOKEN`, `API_KEY`… and emails. On the `.bflow/` of a real repo with 70 tasks it caught a DSN with a password and a couple of tokens quoted in reports.
+
+```yaml
+share:
+  redact: ['\b[A-Z]{4}\d{6}[A-Z0-9]{3}\b']   # extra: tax ids, customer ids
+  exclude: ["tasks/*/discovery.md"]          # .bflow/ paths that never go out
+```
+
+Run `bflow share push --dry-run` to see what would go out and how much was redacted before publishing for the first time. Anyone with read access to the remote can read these refs.
 
 ## Panels and notifications
 

@@ -58,8 +58,38 @@ La validación junta todos los problemas en un solo mensaje, indica la línea de
 - `--quick <paquete>`: solo los pasos rápidos sobre un paquete, para iterar. No registra resultado, así que no cuenta para reportar DONE.
 - `check.test_step` (por defecto `test`): el paso cuyo fallo cuenta como reproducción de un hotfix. Cada `bflow check` con ID de tarea guarda su resultado también por commit en `.bflow/tasks/<ID>/checks/<sha>.json` (no con cambios sin commitear).
 - `--verify`: no corre los pasos; comprueba que el último check pasó y corresponde al código actual (y que las pruebas congeladas no cambiaron).
+- `--tests`: corre solo el paso `check.test_step`, para ver en rojo las T1 del contrato o la prueba de reproducción de un hotfix sin pagar el check completo. Solo se guarda si falla; un resultado parcial nunca vale para DONE ni para `--verify`.
+- Antes de correr, `bflow check <ID>` hace una revisión previa de segundos: si hay comentarios que narran la tarea o pruebas congeladas cambiadas (lo que el DONE rechazaría de todos modos), no corre y sale con `preflight`.
+- `check.step_timeout` (por defecto `30m`) corta un paso colgado; `timeout` en un paso lo cambia solo para ese paso, y `"0"` lo apaga. El paso cortado falla con exit 124.
+- `{pkgs_db_affected}` y `{pkgs_nodb_affected}` (Go): como `{pkgs_db}`/`{pkgs_nodb}`, pero solo los paquetes que el diff de la rama (más lo no commiteado) toca y los que dependen de ellos, también por sus pruebas. Si el diff toca `go.mod`, `go.sum` o un archivo que no cae en ningún paquete, corren todos y el check lo avisa. `check.affected_ignore` lista rutas que no cuentan (además de `*.md`, `docs/`, `specs/`, `.claude/`, `.opencode/`, `.github/`), y `check.affected_all` rutas que obligan a correr todo (p. ej. migraciones que las pruebas con BD ven sin importarlas). Un paquete sin pruebas afectadas no corre: el paso sale `skip`.
+- `exclusive: true` en un paso: lo que usa es uno para todos los worktrees (la BD de tests en un puerto fijo). Dos checks no lo corren a la vez; el segundo espera su turno y el check lo avisa.
 - Un paso con `needs` depende de una herramienta: si falta y el paso es `optional: true`, se omite con aviso; si no es opcional, falla.
 - Un paso de vulnerabilidades marca como preexistentes las que la tarea no tocó (ver la [guía](guia.md#cuando-algo-se-atora)).
+
+## Worktrees
+
+Con `vcs.worktrees: true`, al aprobar la spec bflow saca la rama de la tarea en su propio worktree en vez de cambiar la rama del árbol actual. Así corren varias tareas a la vez, cada una en su carpeta.
+
+```yaml
+vcs:
+  worktrees: true
+  worktree_dir: ../{repo}-{id_lower}   # el default; acepta {repo}, {id}, {id_lower} y {slug}
+  worktree_copy: [.env, certs]          # sin versionar que el worktree necesita; se copia si falta
+  worktree_setup: npm ci                # corre dentro del worktree recién creado
+check:
+  steps:
+    - { name: test, run: "go test {pkgs_db_affected}", exclusive: true }
+```
+
+- `.bflow/` es uno solo: vive en el árbol principal y todos los worktrees lo leen y escriben ahí. Un worktree nunca tiene `.bflow/` propio.
+- La spec nace en el árbol principal; al crear el worktree, bflow la lleva ahí, la commitea en la rama y la quita del principal si no estaba versionada.
+- Los comandos con un ID (o sin ID, si hay una sola tarea en curso) trabajan sobre el worktree de esa tarea desde cualquier árbol: git, el check y las pruebas congeladas van a su carpeta.
+- Los agentes reciben `worktree` en sus argumentos: leen y editan con rutas absolutas bajo esa carpeta y empiezan cada comando con `cd <worktree> &&`.
+- El guard protege las pruebas congeladas de cada tarea en su worktree y el `.bflow/` del árbol principal, aunque la acción venga de otro árbol.
+- Al mergear, bflow quita el worktree si está limpio (sin `--force`); si tiene cambios, lo deja y avisa.
+- Lo sin commitear en el árbol principal no impide crear el worktree.
+- Git no trae lo que no está versionado. `worktree_copy` (rutas relativas, con comodines) copia del árbol principal lo que falte sin pisar nada; `worktree_setup` corre una vez, al crear el worktree (15 min máximo). Si falla, avisa y el worktree queda: córrelo a mano ahí. Sin configurarlos, bflow avisa si nota que faltan `.env*` o `node_modules`.
+- La rama nueva no sigue a la base (`--no-track`), con o sin worktrees: un "sync" del editor ya no la empuja a `dev`.
 
 ## Conectar un tracker
 
@@ -171,6 +201,16 @@ flow:
   loop_repeats: 2              # Frena a la segunda repetición idéntica (0 = apagado).
 ```
 
+## Cualquier herramienta, sin adaptador
+
+Claude Code y OpenCode tienen adaptador (skill, subagentes, hooks, tokens). Cualquier otra (Codex, Antigravity, Gemini, Cursor…) usa bflow sin adaptador, y en un mismo equipo cada quien usa la suya:
+
+1. `bflow prompt leader` imprime el protocolo de la sesión principal. El bloque de bflow en `AGENTS.md` (lo mantiene `bflow render` si el archivo existe) se lo indica a la herramienta.
+2. En cada `spawn`, cada agente trae `prompt` (p. ej. `bflow prompt implementer LOCAL-1`): su contrato, su oficio y su encargo. Si la herramienta lanza subagentes, ese texto es su instrucción; si no, la sesión hace el rol, corre su `report` y sigue.
+3. `bflow install git` pone el guard en los hooks de git: no versionar `.bflow/` ni `.env`, no tocar pruebas congeladas, el tamaño máximo del diff, sin `Co-Authored-By`, y nada a ramas protegidas ni forzado. Aplica a cualquiera que commitee; `--no-verify` lo salta, como todo hook. Va a la carpeta que git corre (respeta `core.hooksPath`) y encadena el hook que hubiera. Con husky, `core.hooksPath` es `.husky/_` y husky la reescribe en cada `npm install`: bflow avisa, y lo estable es agregar `bflow hook git pre-commit` (y los otros dos) a los archivos de `.husky/`. Las pruebas congeladas son las de la tarea de la rama actual; en otra rama no aplican. Cuesta unos 0.35 s por commit en Windows.
+
+Lo que no hay sin adaptador: el guard sobre cada edición (solo el de git), la cobertura de lecturas del reviewer y los tokens. Las métricas de tiempo, rechazos y rondas sí.
+
 ## Claude Code y OpenCode
 
 ### Claude Code
@@ -211,6 +251,30 @@ models:
 Cada `start` guarda en el log el modelo de cada agente. `bflow stats` (línea `modelos:`, y `data.models`) y `bflow doctor` (ítem `veredicto-modelos`) comparan las 3 tareas más recientes con la configuración vigente contra las 3 anteriores: rechazos por gate, rondas y hotfixes. Si algo sube, lo dicen en rojo (solo con color) y nombran el modelo anterior al que volver; para volver, cambia `bflow.yaml` (agents) y corre `bflow render`. bflow nunca lo revierte por su cuenta.
 
 Un valor con `/` se usa tal cual. Un alias sin equivalente en ninguno de los dos deja al agente sin `model:` (usa el de tu OpenCode) y `render` y `bflow doctor` lo avisan; `doctor` también avisa si tu `opencode.json` no está al día (`bflow render`). Los archivos fuente están en [`adapters/opencode/`](../../adapters/opencode/).
+
+## Estado compartido
+
+`.bflow/` es local y nunca entra al repo. `bflow share push` publica una copia limpia en `refs/bflow/<tú>` del remoto (tu nombre de git o `BFLOW_USER` en minúsculas, nunca el correo), y `bflow share pull` trae la de los demás a `.bflow/team/`. Así `bflow stats --team` compara al equipo sin un servidor aparte.
+
+Sale solo una lista blanca:
+
+- `log.jsonl` (eventos del flujo) y `state.json` de cada tarea.
+- `walkthrough`, `decisions`, `contract`, `discovery`, `consumer-changelog` y `scout` (.md) y los reportes de los agentes.
+- `frozen-tests.json` (rutas y hashes, no el contenido de las pruebas).
+- `check.json` y su historial, sin la salida de los pasos (`tail`, `fails`): quedan nombres, resultados y tiempos.
+- `calls.jsonl` solo con conteos de tokens, modelo, agente y fecha.
+
+Nunca sale: `check.md`, las copias de las pruebas congeladas, `reads.jsonl`, `cache/`, `evals/`, el tracker local ni `team/`.
+
+Todo lo que sale pasa antes por la redacción: llaves privadas, claves de AWS, GitHub, Slack, Google, Stripe y Mercado Pago, `sk-…`, JWT, `Bearer`/`Basic`, la clave de una URL (`postgres://user:[REDACTED]@host`), variables cuyo nombre termina en `PASSWORD`, `SECRET`, `TOKEN`, `API_KEY`… y correos. En el `.bflow/` de un repo real con 70 tareas tapó un DSN con contraseña y un par de tokens citados en reportes.
+
+```yaml
+share:
+  redact: ['\b[A-Z]{4}\d{6}[A-Z0-9]{3}\b']   # extra: RFC, CURP, ids de clientes
+  exclude: ["tasks/*/discovery.md"]          # rutas de .bflow/ que no salen
+```
+
+Corre `bflow share push --dry-run` para ver qué saldría y cuánto se tapó antes de publicar por primera vez. Quien tenga acceso de lectura al remoto puede leer estas refs.
 
 ## Paneles y notificaciones
 

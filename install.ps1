@@ -68,6 +68,7 @@ try {
     Copy-Item (Join-Path $tmp 'x\bflow.exe') $exe -Force
     Remove-Item "$exe.old" -Force -ErrorAction SilentlyContinue
     Write-Host "bflow $tag instalado en $exe"
+    Write-Host "En cada repo: bflow setup (lo deja listo; repetirlo lo pone al día)"
 
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
     if ($env:BFLOW_INSTALL_NO_PATH -ne '1' -and ($userPath -split ';') -notcontains $dir) {

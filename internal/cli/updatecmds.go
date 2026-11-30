@@ -101,6 +101,7 @@ func runUpdate(c *Ctx) output.Envelope {
 		}
 	}
 	text += "\nreinicia los paneles abiertos (bflow watch, bflow ui): siguen con el binario anterior"
+	text += "\nen cada repo, bflow setup pone al día los agentes, los hooks y el guard de git con esta versión"
 	data["integrations"] = integrations
 	data["skill"] = "skipped"
 	if v, ok := integrations["claude"]; ok {

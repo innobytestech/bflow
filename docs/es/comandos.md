@@ -31,6 +31,9 @@
 |---|---|
 | `render [--check]` | Genera los agentes de bflow para la herramienta del repo; con `--check` falla si no coinciden con la configuración. |
 | `install claude\|opencode [--skill-only]` | Instala la skill (o el comando) y los hooks de bflow para tu herramienta. |
+| `install git` | Pone el guard en los hooks de git (`pre-commit`, `commit-msg`, `pre-push`): vale para cualquier herramienta y persona. Un hook que ya existía se encadena. |
+| `prompt leader` | El protocolo de la sesión principal en texto, para una herramienta sin adaptador (Codex, Antigravity, Gemini, Cursor…). |
+| `prompt <agente> [ID]` | El contrato y el oficio del agente; con ID, también su encargo (`args` y `report`). Falla con `not_expected` si bflow no espera a ese agente ahora. |
 
 ## Git y PR
 
@@ -43,7 +46,7 @@
 
 | Comando | Qué hace |
 |---|---|
-| `check [ID] [--quick pkg] [--verify]` | Compuerta determinista. |
+| `check [ID] [--quick pkg] [--tests] [--verify]` | Compuerta determinista. |
 | `env check [--quiet]` | Verifica API, puertos y variables del entorno local. |
 | `guard` | Hook PreToolUse: lee la acción por stdin y la bloquea (exit 2) si rompe una regla. |
 | `eval reviewer [--craft ref] [--case c]... [--abort] [--from-fixes]` | Mide qué defectos conocidos atrapa el reviewer. Corre un caso a la vez con el agente `bflow-eval-reviewer` y escribe `.bflow/evals/<fecha>.json` con atrapados, no atrapados, posibles falsos positivos, tokens y tiempo. Sin flags, retoma la corrida abierta. |
@@ -62,7 +65,9 @@ Los casos viven en `.bflow/evals/reviewer/<caso>/case.yaml`: `base` y `head` (co
 
 | Comando | Qué hace |
 |---|---|
-| `stats [ID] [--calls] [--reads]` | Tiempo por fase (agente, humano, bloqueada), iteraciones y tokens. Sin ID, una línea por tarea. |
+| `stats [ID] [--calls] [--reads] [--team]` | Tiempo por fase (agente, humano, bloqueada), iteraciones y tokens. Sin ID, una línea por tarea; con `--team`, una por persona (la tuya y las que trajo `share pull`). |
+| `share push [--dry-run]` | Publica tu `.bflow/` en `refs/bflow/<tú>` del remoto: solo la lista blanca y con secretos y correos tapados. `--dry-run` lista lo que saldría sin publicar. |
+| `share pull` | Trae el estado del equipo a `.bflow/team/<persona>/` (de solo lectura; se reescribe en cada pull). |
 | `statusline` | Una línea para la barra de estado (lee una caché: milisegundos). |
 | `watch [--interval 2s] [--once] [--open] [--web]` | Panel en vivo de la tarea. |
 | `ui [--port 7719] [--no-open]` | El panel en el navegador, con todos tus repos. |
@@ -72,10 +77,13 @@ Los casos viven en `.bflow/evals/reviewer/<caso>/case.yaml`: `base` y `head` (co
 - `--calls`: tabla de llamadas al modelo por corrida (agente o sesión principal), con contexto nuevo y caché reutilizada en cada llamada. Sirve para ver dónde se repite contexto o si el prefijo varía entre corridas.
 - `--reads`: qué archivos se leyeron y cuántas veces, cuántos agentes distintos los tocaron y qué porcentaje fueron relecturas. Sin `reads-all.jsonl`, avisa "sin registro de lecturas".
 
+`share` usa refs de git, no ramas: no aparecen en la lista de ramas, no disparan CI y no se clonan por defecto. Ver [qué sale y qué no](configuracion.md#estado-compartido).
+
 ## Configuración
 
 | Comando | Qué hace |
 |---|---|
+| `setup [--yes] [--no-git] [--agent a]` | Deja el repo listo o lo pone al día en un paso: `init` si falta, `.bflow/` en `.gitignore`, credenciales, estados del tracker, cada herramienta, hooks de git y `doctor`. Ver [instalación](instalacion.md#dejar-listo-un-repo). |
 | `init [--yes] [--profile p] [--tracker local\|plane\|github] [--project P]` | Crea `bflow.yaml` detectando stack, remoto, rama base y pasos de check (con github, `--project owner/N`). |
 | `doctor` | Valida config, herramientas, conexiones, entorno y hooks. |
 | `connect plane\|github [--token t] [--url u] [--workspace w] [--from-gh]` | Guarda una credencial en el llavero tras validarla. |
@@ -92,6 +100,7 @@ Los instala `bflow install`; no se corren a mano.
 | Comando | Qué hace |
 |---|---|
 | `hook session-start` | Entorno, compromisos y tarea activa en pocas líneas. |
+| `hook git pre-commit\|commit-msg\|pre-push` | Lo llaman los hooks de git de `bflow install git`. |
 | `hook tokens` | Hook Stop y SubagentStop: suma los tokens nuevos a la fase. En SubagentStop suma también las llamadas nuevas de la sesión principal (sin avisar ni podar marcas); el Stop avisa si la tarea espera a la persona. |
 | `hook subagent-stop` | Si un agente de bflow terminó sin reportar, lo hace seguir (máximo 2 veces) y después bloquea la tarea. |
 
