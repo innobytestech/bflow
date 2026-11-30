@@ -4,7 +4,7 @@
 
 **Spec-Driven Development workflow engine for AI agents.** A single Go binary that takes each task from idea to merged PR (discovery, spec, implementation, review, walkthrough; in the full lane, also an acceptance test contract frozen before code), decides transitions, speaks to your tracker and git, and tells the agent exactly what to do next in a few lines of JSON.
 
-> Status: **v0.1.0**, the first published release. Works end-to-end with the local tracker, Plane, and GitHub, and with Claude Code and OpenCode as agents. The command API may change before 1.0. If you are going to test it, start with [how to test and report](docs/en/how-to-test-and-report.md).
+> Status: **v0.2.0**. Works end-to-end with the local tracker, Plane, and GitHub, and with Claude Code and OpenCode as agents or any other AI tool through `bflow prompt`. The command API may change before 1.0. If you are going to test it, start with [how to test and report](docs/en/how-to-test-and-report.md).
 
 ---
 
@@ -89,7 +89,7 @@ There is no comparison with/without bflow, and this is not a savings guarantee. 
 
 ## Roadmap
 
-Today: v0.1.0, the first announced release. Planned: [v0.1.1](https://github.com/innobytestech/bflow/milestone/8), improvements from v0.1.0; [Milestone 2 · Outreach](https://github.com/innobytestech/bflow/milestone/6); [Milestone 3 · Post-launch](https://github.com/innobytestech/bflow/milestone/7); and 1.0 with a stable command API. Criteria for each milestone: [Why and roadmap](docs/en/why-and-roadmap.md#roadmap).
+Today: v0.2.0. Planned: [pending improvements from v0.1.0](https://github.com/innobytestech/bflow/milestone/8); [Milestone 2 · Outreach](https://github.com/innobytestech/bflow/milestone/6); [Milestone 3 · Post-launch](https://github.com/innobytestech/bflow/milestone/7); and 1.0 with a stable command API. Criteria for each milestone: [Why and roadmap](docs/en/why-and-roadmap.md#roadmap).
 
 ## Documentation
 
