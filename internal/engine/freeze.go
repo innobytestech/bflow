@@ -103,6 +103,26 @@ func (e *Engine) AllowFrozen(id, file string) error {
 	return nil
 }
 
+// Errores de Allow que el CLI traduce a códigos.
+var (
+	ErrNotFrozen             = errors.New("no es una prueba congelada de la tarea")
+	ErrAllowNotInOption      = errors.New("la opción no lista esos archivos con freeze --allow")
+	ErrAllowAmbiguous        = errors.New("más de una opción lista esos archivos: indica --choice")
+	ErrChoiceWithoutDecision = errors.New("--choice exige una gate decision pendiente")
+)
+
+// AllowOpts son los archivos a liberar y, opcional, la opción de la gate decision.
+type AllowOpts struct {
+	Files  []string
+	Choice int
+}
+
+// Allow deja cambiar una vez las pruebas congeladas pedidas y, si hay una gate
+// decision pendiente, la aprueba con la opción que las pedía (GH-211).
+func (e *Engine) Allow(ctx context.Context, id string, o AllowOpts) (Outcome, error) {
+	return Outcome{}, errors.New("Allow: sin implementar")
+}
+
 // refreezeAllowed vuelve a congelar, con su contenido actual, las pruebas que
 // se dejaron cambiar una vez.
 func (e *Engine) refreezeAllowed(id string) {

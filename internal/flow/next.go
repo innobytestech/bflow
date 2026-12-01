@@ -392,3 +392,9 @@ func Upcoming(cfg Config, s State) Step {
 func SuggestClear(to Phase, n output.Next) bool {
 	return to != "" && n.Action != output.ActionDone
 }
+
+// AllowCommand arma el comando con que una persona libera las pruebas
+// congeladas de una opción de decisión; sin --choice si choice es 0.
+func AllowCommand(id string, files []string, choice int) string {
+	return ""
+}

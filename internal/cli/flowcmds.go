@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"innobytes.tech/bflow/internal/config"
@@ -323,9 +324,10 @@ func init() {
 			return e.Unblock(ctx, id, str(c.Flags, "note"), str(c.Flags, "no-changelog") == "true")
 		})})
 
-	Register(&Command{Name: "freeze", Summary: "vuelve a congelar las pruebas del contrato tal como están, o con --allow deja cambiar una una vez (solo una persona): freeze [ID] [--allow <archivo>]",
+	Register(&Command{Name: "freeze", Summary: "vuelve a congelar las pruebas del contrato tal como están, o con --allow deja cambiar una una vez (solo una persona): freeze [ID] [--allow <archivo>]... [--choice n]",
 		Setup: func(fs *flag.FlagSet) {
-			fs.String("allow", "", "prueba congelada que el implementer puede cambiar una vez")
+			fs.Var(&multi{}, "allow", "prueba congelada que el implementer puede cambiar una vez (repetible)")
+			fs.Int("choice", 0, "opción de la gate decision que pidió los archivos")
 		},
 		Run: func(c *Ctx) output.Envelope {
 			ctx := context.Background()
@@ -337,12 +339,25 @@ func init() {
 			if err != nil {
 				return fail(err)
 			}
-			if f := str(c.Flags, "allow"); f != "" {
-				if err := e.AllowFrozen(id, f); err != nil {
+			choice, _ := strconv.Atoi(str(c.Flags, "choice"))
+			if files := *(c.Flags.Lookup("allow").Value.(*multi)); len(files) > 0 {
+				o, err := e.Allow(ctx, id, engine.AllowOpts{Files: files, Choice: choice})
+				if err != nil {
+					switch {
+					case errors.Is(err, engine.ErrNotFrozen):
+						return output.Rejected("not_frozen", err.Error())
+					case errors.Is(err, engine.ErrAllowNotInOption):
+						return output.Rejected("allow_not_in_option", err.Error())
+					case errors.Is(err, engine.ErrAllowAmbiguous):
+						return output.Rejected("allow_ambiguous", err.Error())
+					case errors.Is(err, engine.ErrChoiceWithoutDecision):
+						return output.Fail("usage", err)
+					}
 					return fail(err)
 				}
-				env := output.OK("freeze_allowed", map[string]any{"id": id, "file": f}, nil)
-				env.Text = fmt.Sprintf("%s: %s se puede cambiar una vez; se vuelve a congelar cuando el implementer reporte DONE", id, f)
+				env := outcomeEnvelope(o)
+				env.Code = "freeze_allowed"
+				env.Data["files"] = files
 				return env
 			}
 			n, err := e.Refreeze(id)
