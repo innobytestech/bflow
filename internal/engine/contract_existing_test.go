@@ -33,7 +33,7 @@ func TestExistingStates(t *testing.T) {
 			map[string]existingState{}, []string{a + " (sin estado)"}},
 		{"las dos", "## Pruebas existentes modificadas\n- " + a + " · estado final y solo compatibilidad\n", []string{a},
 			map[string]existingState{}, []string{a + " (sin estado)"}},
-		{"barra y comillas", "## Pruebas existentes modificadas\n- `pkg\b_test.go` · SOLO Compatibilidad\n", []string{b},
+		{"barra y comillas", "## Pruebas existentes modificadas\n- `pkg\\b_test.go` · SOLO Compatibilidad\n", []string{b},
 			map[string]existingState{b: existingCompat}, nil},
 		{"límite de ruta", "## Pruebas existentes modificadas\n- x" + a + " · estado final\n", []string{a},
 			map[string]existingState{}, []string{a + " (falta)"}},

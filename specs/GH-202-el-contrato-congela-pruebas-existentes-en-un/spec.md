@@ -90,11 +90,11 @@ Luego `bflow render` regenera `.claude/agents/bflow-implementer.md` y `.opencode
 
 ## Tasks
 
-- [ ] T1 Contrato: `DiffModified` en `vcs.Git` con stub en el adaptador y en los 3 fakes (`modified` en el fake de engine); stubs de `existingTests`, `existingStates` y `existingTestsCheck` en `internal/engine/contract_existing.go`; `contract.md`. Pruebas en rojo:
+- [x] T1 Contrato: `DiffModified` en `vcs.Git` con stub en el adaptador y en los 3 fakes (`modified` en el fake de engine); stubs de `existingTests`, `existingStates` y `existingTestsCheck` en `internal/engine/contract_existing.go`; `contract.md`. Pruebas en rojo:
   - `internal/adapters/vcs/git/git_test.go`: `TestDiffModified` (repo real: lista el existente modificado; no lista el agregado, el borrado ni el renombrado). R3
   - `internal/engine/contract_existing_test.go`: `TestExistingStates` (tabla: estado final, compatibilidad, falta, sin estado, las dos, `\` y comillas invertidas, límite de ruta, sección que termina en el siguiente encabezado, otro nivel de encabezado) R5 R11; `TestContractReadyRejectsUndeclaredExisting` (sin `contract.md` y con sección incompleta: code `contract_existing_tests`, lista el archivo, sigue en contract, sin `frozen-tests.json`) R4; `TestContractReadyRejectsExistingWithoutState` R5; `TestContractReadyWarnsExistingStates` (declaradas: avanza, congela nuevas y existentes, warning con ruta y estado) R7 R8; `TestContractReadyNoExistingSkipsSection` (sin modificadas y sin `contract.md`: avanza sin ese warning) R6; `TestContractExistingIgnoresNonTests` (un archivo modificado que no es prueba no se exige) R3; `TestContractExistingWithoutBase` (base vacía: no rechaza) R9; `TestContractExistingWhenUnverifiable` (sin paso test: rechaza igual) R10.
   - `internal/agents/agents_test.go`: `TestImplementerCraftExistingTests` (el cuerpo del implementer dice "Pruebas existentes modificadas", "estado final (rojo)", "solo compatibilidad" y "estado intermedio") R1 R2.
-- [ ] T2 `DiffModified` en el adaptador git. R3
-- [ ] T3 `existingTests` y `existingStates`. R3 R5 R6 R9 R11
-- [ ] T4 `existingTestsCheck` y su llamada en `applyWith` antes de `contractCheck`, con el warning tras aceptar. R4 R5 R6 R7 R8 R10
-- [ ] T5 Oficio del implementer y `bflow render` (archivos generados de Claude y OpenCode commiteados). R1 R2
+- [x] T2 `DiffModified` en el adaptador git. R3
+- [x] T3 `existingTests` y `existingStates`. R3 R5 R6 R9 R11
+- [x] T4 `existingTestsCheck` y su llamada en `applyWith` antes de `contractCheck`, con el warning tras aceptar. R4 R5 R6 R7 R8 R10
+- [x] T5 Oficio del implementer y `bflow render` (archivos generados de Claude y OpenCode commiteados). R1 R2
