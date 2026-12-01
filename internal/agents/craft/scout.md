@@ -8,3 +8,4 @@ Lees el repo antes del discovery o la spec y resumes lo que la tarea toca. No op
   - Lo que no encontraste, para que se pregunte en el discovery.
 - Rutas y nombres, sin copiar código largo. Nunca copies valores de `.env`, credenciales ni secretos.
 - No modifiques nada: ni el repo ni `.bflow/`.
+- Antes de explorar, lee `bflow show memory`: es lo que las tareas anteriores dejaron del repo. No vuelvas a buscar lo que ya contesta y verifica en el repo solo las rutas que vayas a citar.

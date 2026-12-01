@@ -169,7 +169,7 @@ Algoritmo de `Assemble`: se recorren los fragmentos del más nuevo al más viejo
 
 ## Tasks
 
-- [ ] **T1 Contrato** (R1-R18). Stubs que compilan y pruebas en rojo:
+- [x] **T1 Contrato** (R1-R18). Stubs que compilan y pruebas en rojo:
   - Firmas: `internal/memory`: `Sections`, `Fragment`, constantes, `Validate`, `Parse`, `IDFromDir`, `Assemble`. `flow.MemoryPath`. `(*Engine).Memory`. `vcs.VCS.FileTimes` (stub en el adaptador git y en los fakes). `metrics.ScoutMemory`, `ScoutCompare`, `ScoutBucket`.
   - Pruebas `internal/memory/memory_test.go`: `TestValidate_EmptySectionsOK`, `TestValidate_UnknownHeading`, `TestValidate_TextOutsideSection`, `TestValidate_DuplicateSection`, `TestValidate_TooManyBullets`, `TestValidate_BulletTooLong`, `TestParse_TolerantSkipsInvalid`, `TestIDFromDir`, `TestAssemble_NewestFirstAndCap`, `TestAssemble_DedupKeepsNewest`, `TestAssemble_AppendsID`, `TestAssemble_Section`, `TestAssemble_EmptyText`, `TestAssemble_DropsPastedContentClose`.
   - `internal/flow/next_test.go`: `TestSpawnNext_DocumenterGetsMemoryArg`.
@@ -178,8 +178,8 @@ Algoritmo de `Assemble`: se recorren los fragmentos del más nuevo al más viejo
   - `internal/metrics`: `TestScoutMemory_SplitsByLines`.
   - `internal/cli`: `TestShowMemory_NoActiveTask`, `TestStats_ScoutLine`.
   - `internal/agents/agents_test.go`: `TestContract_DocumenterWritesMemory`, `TestScoutContract_ReadsMemory`, `TestContract_ShowMemoryListed`.
-- [ ] **T2** `internal/memory` completo: formato, `Validate`, `Parse`, `IDFromDir`, `Assemble` con tope, dedup, ID, envoltorio y `Empty` (R4-R11).
-- [ ] **T3** `FileTimes` en el adaptador git. `(*Engine).Memory` con glob, orden y fallback. `bflow show memory [--section]` en la CLI, antes de `resolveID`, con su texto de uso (R6-R11).
-- [ ] **T4** Documenter: `MemoryPath` y el arg `memory` en `spawnNext`; `memoryInvalid` encadenado en el DONE de documenting; `specFiles` con el fragmento; bloque en el display de la gate walkthrough (R1, R3, R4, R5, R14, R17).
-- [ ] **T5** Evento `scout_memory` en el reporte del scout; `metrics.ScoutMemory` y la línea y `data.scout` en `bflow stats` sin ID (R15, R16).
-- [ ] **T6** Contratos (`contract`, `scoutContract`) y oficios (`craft/scout.md`, `spec-author.md`, `reviewer.md`, `documenter.md`); `go run ./cmd/bflow render` y `render --check` en verde; check completo en verde (R2, R12, R13, R18). El fragmento de esta misma tarea no lo escribe el implementer: lo deja el documenter en documenting, como cualquier otra tarea.
+- [x] **T2** `internal/memory` completo: formato, `Validate`, `Parse`, `IDFromDir`, `Assemble` con tope, dedup, ID, envoltorio y `Empty` (R4-R11).
+- [x] **T3** `FileTimes` en el adaptador git. `(*Engine).Memory` con glob, orden y fallback. `bflow show memory [--section]` en la CLI, antes de `resolveID`, con su texto de uso (R6-R11).
+- [x] **T4** Documenter: `MemoryPath` y el arg `memory` en `spawnNext`; `memoryInvalid` encadenado en el DONE de documenting; `specFiles` con el fragmento; bloque en el display de la gate walkthrough (R1, R3, R4, R5, R14, R17).
+- [x] **T5** Evento `scout_memory` en el reporte del scout; `metrics.ScoutMemory` y la línea y `data.scout` en `bflow stats` sin ID (R15, R16).
+- [x] **T6** Contratos (`contract`, `scoutContract`) y oficios (`craft/scout.md`, `spec-author.md`, `reviewer.md`, `documenter.md`); `go run ./cmd/bflow render` y `render --check` en verde; check completo en verde (R2, R12, R13, R18). El fragmento de esta misma tarea no lo escribe el implementer: lo deja el documenter en documenting, como cualquier otra tarea.
