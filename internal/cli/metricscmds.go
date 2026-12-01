@@ -108,6 +108,11 @@ func runStats(c *Ctx) output.Envelope {
 	if mv.Verdict != "sin_datos" || len(all) > 0 {
 		fmt.Fprintf(&b, "%s\n", renderModelVerdict(mv, bannerFor(c) == bannerColor))
 	}
+	if sc := metrics.ScoutMemory(log, all); sc.WithoutMemory.Tasks+sc.WithMemory.Tasks > 0 {
+		data["scout"] = sc
+		fmt.Fprintf(&b, "scout: sin memoria %d tokens/tarea (%d) · con memoria %d tokens/tarea (%d)\n",
+			sc.WithoutMemory.AvgTokens, sc.WithoutMemory.Tasks, sc.WithMemory.AvgTokens, sc.WithMemory.Tasks)
+	}
 	un := metrics.UnassignedUsage(e.Store.Dir())
 	if un.Total() > 0 {
 		data["unassigned"] = un

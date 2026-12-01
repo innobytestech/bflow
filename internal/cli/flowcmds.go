@@ -358,7 +358,7 @@ func init() {
 		Setup: func(fs *flag.FlagSet) { fs.Bool("brief", false, "resumen de pocas líneas (hooks)") },
 		Run:   runStatus})
 
-	Register(&Command{Name: "show", Summary: "muestra un artefacto: show [ID] task|brief|spec|contract|review-map|questions|decisions|discovery|check|scout [--section s]",
+	Register(&Command{Name: "show", Summary: "muestra un artefacto: show memory|[ID] task|brief|spec|contract|review-map|questions|decisions|discovery|check|scout [--section s]",
 		Setup: func(fs *flag.FlagSet) { fs.String("section", "", "sección del spec") },
 		Run: func(c *Ctx) output.Envelope {
 			ctx := context.Background()
@@ -366,12 +366,22 @@ func init() {
 			if err != nil {
 				return output.Fail("config", err)
 			}
+			if len(c.Args) > 0 && c.Args[0] == "memory" {
+				section := str(c.Flags, "section")
+				text, n, err := e.Memory(ctx, section)
+				if err != nil {
+					return output.Fail("not_found", err)
+				}
+				env := output.OK("shown", map[string]any{"what": "memory", "section": section, "lines": n, "content": text}, nil)
+				env.Text = strings.TrimRight(text, "\n")
+				return env
+			}
 			id, rest, err := resolveID(ctx, e, c.Args)
 			if err != nil {
 				return fail(err)
 			}
 			if len(rest) == 0 {
-				return output.Fail("usage", errors.New("uso: bflow show [ID] task|brief|spec|contract|review-map|questions|decisions|discovery|check|scout"))
+				return output.Fail("usage", errors.New("uso: bflow show memory | bflow show [ID] task|brief|spec|contract|review-map|questions|decisions|discovery|check|scout"))
 			}
 			text, err := e.Show(ctx, id, rest[0], str(c.Flags, "section"))
 			if err != nil {
