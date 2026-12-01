@@ -4,6 +4,14 @@ Los cambios de bflow que ve quien lo usa. Las versiones siguen [semver](https://
 
 ## Sin publicar
 
+### Agregado
+
+- **Gate `handoff`: tareas que el implementer no puede hacer.** Si el implementer reporta `DONE` con tareas `- [ ] ... (requiere: ...)`, bflow no rechaza: abre el gate `handoff` y la tarea queda en `implementing`. Ver [comandos](docs/es/comandos.md) y [conceptos](docs/es/conceptos.md).
+
+### Cambiado
+
+- **`DONE` con tareas abiertas sin marca.** El motivo `tasks_open` ahora indica dejar la tarea como `- [ ] ... (requiere: sesión principal)` y no marcarla `[x]` con una nota.
+
 ### Corregido
 
 - **El contrato reconoce pruebas T1 de cualquier lenguaje.** Un patrón de `guard.test_patterns` con `/` ahora se compara con la ruta completa; una línea de fallo cuenta si nombra el nombre del archivo sin extensión; y si ningún archivo de la tarea coincide, se abre la gate `contract` en vez de rechazar. `bflow doctor` avisa si ningún archivo coincide, y la clave está documentada en la configuración.
