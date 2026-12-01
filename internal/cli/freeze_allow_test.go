@@ -3,8 +3,6 @@ package cli
 import (
 	"bytes"
 	"context"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -17,8 +15,7 @@ import (
 func TestFreezeAllowRepeatedFlag(t *testing.T) {
 	ctx := context.Background()
 	tr := trackertest.NewMemory()
-	env := ghEnv(t, "", tr)
-	os.Remove(filepath.Join(env.Dir, "bflow.yaml"))
+	env := ghEnv(t, "flow: { scout: false }\n", tr)
 	var out bytes.Buffer
 	env.Stdout = &out
 	e, err := env.Build(env.Dir)
