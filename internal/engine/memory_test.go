@@ -11,6 +11,7 @@ import (
 
 	"innobytes.tech/bflow/internal/flow"
 	"innobytes.tech/bflow/internal/memory"
+	"innobytes.tech/bflow/internal/store"
 )
 
 func writeFragment(t *testing.T, v *env, rel, content string) {
@@ -24,8 +25,13 @@ func writeFragment(t *testing.T, v *env, rel, content string) {
 	}
 }
 
-// memoryTask lleva una tarea hotfix a documenting y devuelve la ruta de su fragmento.
+// memoryTask lleva una tarea a documenting en el carril full y devuelve la ruta de su fragmento.
 func memoryTask(t *testing.T) (*env, string, string) {
+	t.Helper()
+	return memoryTaskLane(t, flow.Full)
+}
+
+func memoryTaskLane(t *testing.T, lane flow.Lane) (*env, string, string) {
 	t.Helper()
 	v, id, _ := inQuality(t, "", []string{"internal/a.go"}, 100)
 	if _, err := approve(v, id); err != nil {
@@ -34,7 +40,10 @@ func memoryTask(t *testing.T) (*env, string, string) {
 	if phaseOf(t, v, id) != flow.Documenting {
 		t.Fatal("debía quedar en documenting")
 	}
-	rec, err := v.e.Store.Load(id)
+	rec, err := v.e.Store.Update(id, func(r *store.Record, _ bool) error {
+		r.Flow.Lane = lane
+		return nil
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,6 +108,16 @@ func TestDocumenterDone_MemoryMissing(t *testing.T) {
 	if phaseOf(t, v, id) != flow.Documenting {
 		t.Error("no avanza")
 	}
+}
+
+func TestDocumenterDone_HotfixExemptFromMemory(t *testing.T) {
+	v, id, path := memoryTaskLane(t, flow.Hotfix)
+	if err := docsDone(v, id); err != nil {
+		t.Fatalf("el hotfix no exige el fragmento: %v", err)
+	}
+	v, id, path = memoryTaskLane(t, flow.Hotfix)
+	writeFragment(t, v, path, "## Mapa del repo\n- ok\n## Otra cosa\n- b\n")
+	rejection(t, docsDone(v, id), "memory_invalid")
 }
 
 func TestDocumenterDone_MemoryInvalid(t *testing.T) {

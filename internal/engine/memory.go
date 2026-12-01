@@ -88,10 +88,13 @@ func (e *Engine) Memory(ctx context.Context, section string) (text string, lines
 }
 
 // memoryInvalid rechaza el DONE del documenter si el fragmento de memoria falta
-// o no cumple el formato. Lee el disco: `uncommitted` ya exige que esté commiteado.
+// o no cumple el formato; el hotfix no la exige (si existe, se valida). Lee el disco: `uncommitted` ya exige que esté commiteado.
 func (e *Engine) memoryInvalid(rec *store.Record) *flow.Rejection {
 	mp := flow.MemoryPath(rec.Flow.ID, rec.Flow.Slug)
 	b, err := os.ReadFile(e.abs(mp))
+	if err != nil && rec.Flow.Lane == flow.Hotfix {
+		return nil
+	}
 	if err != nil {
 		var tpl []string
 		for _, s := range memory.Sections {
