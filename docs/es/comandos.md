@@ -20,6 +20,7 @@
 | `drop <ID> --note "motivo"` | Retira una tarea sin terminarla. |
 | `freeze [ID] [--allow <archivo>]` | Vuelve a congelar las pruebas del contrato tal como están; con `--allow` deja cambiar una una vez. Solo una persona. |
 | `show [ID] task\|brief\|spec\|contract\|review-map\|questions\|decisions\|discovery\|check\|scout [--section s]` | Muestra un artefacto. |
+| `show memory [--section mapa\|convenciones\|trampas\|decisiones]` | Muestra la memoria del repo, armada de `specs/*/memory.md` (150 líneas como máximo). Funciona sin tarea activa. |
 | `task add "título" [--description t]` | Crea una tarea (trackers que lo permiten, como local). |
 | `task list` | Lista las tareas abiertas del tracker. |
 | `sync [ID]` | Reintenta los cambios pendientes con el tracker. |
@@ -65,7 +66,7 @@ Los casos viven en `.bflow/evals/reviewer/<caso>/case.yaml`: `base` y `head` (co
 
 | Comando | Qué hace |
 |---|---|
-| `stats [ID] [--calls] [--reads] [--team]` | Tiempo por fase (agente, humano, bloqueada), iteraciones y tokens. Sin ID, una línea por tarea; con `--team`, una por persona (la tuya y las que trajo `share pull`). |
+| `stats [ID] [--calls] [--reads] [--team]` | Tiempo por fase (agente, humano, bloqueada), iteraciones y tokens. Sin ID, una línea por tarea; con `--team`, una por persona (la tuya y las que trajo `share pull`). Sin ID, también una línea `scout: sin memoria … · con memoria …` con el promedio de tokens del scout, si hay tareas medidas. |
 | `share push [--dry-run]` | Publica tu `.bflow/` en `refs/bflow/<tú>` del remoto: solo la lista blanca y con secretos y correos tapados. `--dry-run` lista lo que saldría sin publicar. |
 | `share pull` | Trae el estado del equipo a `.bflow/team/<persona>/` (de solo lectura; se reescribe en cada pull). |
 | `statusline` | Una línea para la barra de estado (lee una caché: milisegundos). |
