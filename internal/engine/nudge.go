@@ -117,11 +117,41 @@ func openTasks(e *Engine, rec store.Record) []string {
 // HandoffRe reconoce la marca de una tarea que el agente no puede hacer.
 var HandoffRe = regexp.MustCompile(`(?i)\(requiere:\s*[^)\s][^)]*\)`)
 
+// commentedLines marca las líneas que tocan un comentario HTML: ahí una tarea no cuenta.
+func commentedLines(lines []string) []bool {
+	hidden := make([]bool, len(lines))
+	in := false
+	for i, l := range lines {
+		if in {
+			hidden[i] = true
+			if strings.Contains(l, "-->") {
+				in = false
+			}
+			continue
+		}
+		if k := strings.Index(l, "<!--"); k >= 0 {
+			hidden[i] = true
+			in = !strings.Contains(l[k:], "-->")
+		}
+	}
+	return hidden
+}
+
+// staleHandoff rechaza cerrar la gate si las tareas de la spec ya no son las que mostró al abrirse.
+func staleHandoff(e *Engine, rec store.Record, g *flow.PendingGate) error {
+	if strings.Join(handoffTasks(e, rec), "\n") == g.Note {
+		return nil
+	}
+	return &flow.Rejection{Code: "handoff_stale", Reason: "las tareas con (requiere: ...) de la spec ya no son las que mostró la gate; pide un DONE nuevo del implementer para reabrirla"}
+}
+
 // classifyTasks separa las líneas "- [ ]" de Tasks: con la marca de handoff o sin ella.
 func classifyTasks(tasks string) (open, handoff []string) {
-	for _, l := range strings.Split(tasks, "\n") {
+	lines := strings.Split(strings.ReplaceAll(tasks, "\r\n", "\n"), "\n")
+	hidden := commentedLines(lines)
+	for i, l := range lines {
 		t := strings.TrimSpace(l)
-		if !strings.HasPrefix(t, "- [ ]") {
+		if hidden[i] || !strings.HasPrefix(t, "- [ ]") {
 			continue
 		}
 		if HandoffRe.MatchString(t) {
@@ -147,7 +177,11 @@ func handoffTasks(e *Engine, rec store.Record) []string {
 func flipHandoff(spec, suffix string) (string, int) {
 	lines := strings.Split(strings.ReplaceAll(spec, "\r\n", "\n"), "\n")
 	in, n := false, 0
+	hidden := commentedLines(lines)
 	for i, l := range lines {
+		if hidden[i] {
+			continue
+		}
 		if strings.HasPrefix(l, "## ") {
 			in = strings.EqualFold(strings.TrimSpace(l), "## Tasks")
 			continue

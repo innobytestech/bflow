@@ -81,6 +81,13 @@ func (e *Engine) Approve(ctx context.Context, id string, o ApproveOpts) (Outcome
 	if rec, err := e.Store.Load(id); err == nil {
 		pending = rec.Flow.Gate
 	}
+	if pending != nil && pending.Name == flow.GateHandoff && strings.TrimSpace(o.Note) != "" {
+		if rec, err := e.Store.Load(id); err == nil {
+			if err := staleHandoff(e, rec, pending); err != nil {
+				return Outcome{ID: id}, err
+			}
+		}
+	}
 	ev := flow.Event{Kind: flow.EvApprove, Gate: flow.Gate(o.Gate), Choice: o.Choice, Note: o.Note, Manual: o.Manual, Attachment: o.Attachment}
 	if pending != nil && pending.Name == flow.GateSplit && (o.Gate == "" || o.Gate == string(flow.GateSplit)) {
 		children, err := e.createChildren(ctx, id)
@@ -150,6 +157,11 @@ func (e *Engine) Reject(ctx context.Context, id string, o RejectOpts) (Outcome, 
 	var pending *flow.PendingGate
 	if rec, err := e.Store.Load(id); err == nil {
 		pending = rec.Flow.Gate
+		if pending != nil && pending.Name == flow.GateHandoff && o.To == string(flow.Quality) && strings.TrimSpace(o.Note) != "" {
+			if err := staleHandoff(e, rec, pending); err != nil {
+				return Outcome{ID: id}, err
+			}
+		}
 	}
 	out, err := e.apply(ctx, id, flow.Event{Kind: flow.EvReject, Gate: flow.Gate(o.Gate), To: flow.Phase(o.To), Note: o.Note}, "")
 	if err != nil || pending == nil || pending.Name != flow.GateHandoff {
