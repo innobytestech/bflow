@@ -124,6 +124,12 @@ var redirPrefixes = []string{"&>>", "&>", ">>", ">|", "1>", "2>", ">"}
 // frozenWrite evalúa un segmento: devuelve la prueba congelada que escribe.
 // read=true si el motivo debe sugerir cat o grep (intérpretes, R6).
 func frozenWrite(s string, c Context) (string, bool) {
+	if r := strings.TrimRight(strings.ReplaceAll(c.Root, `\`, "/"), "/"); r != "" {
+		// Una ruta absoluta bajo Root con espacios sin comillas se partiría en varios tokens.
+		if n := strings.ReplaceAll(s, `\`, "/"); strings.Contains(n, r+"/") {
+			s = strings.ReplaceAll(n, r+"/", "")
+		}
+	}
 	raw := quotedFields(s)
 	for i, w := range raw {
 		for _, pre := range redirPrefixes {
