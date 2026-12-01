@@ -2,6 +2,8 @@ package engine
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -19,23 +21,22 @@ const (
 )
 
 // existingTests lista las pruebas que ya existían en la base y que la rama modificó.
-func (e *Engine) existingTests(ctx context.Context) []string {
+func (e *Engine) existingTests(ctx context.Context) (out []string, warn string) {
 	base := e.diffBase()
 	if e.Git == nil || base == "" {
-		return nil
+		return nil, ""
 	}
 	names, err := e.Git.DiffModified(ctx, base)
 	if err != nil {
-		return nil
+		return nil, "no se pudieron verificar las pruebas existentes modificadas: " + err.Error()
 	}
-	var out []string
 	for _, f := range names {
 		f = strings.ReplaceAll(f, `\`, "/")
 		if guard.MatchesTest(e.Cfg.Guard.TestPatterns, f) && !slices.Contains(out, f) {
 			out = append(out, f)
 		}
 	}
-	return out
+	return out, ""
 }
 
 func headingLevel(line string) (level int, text string) {
@@ -111,23 +112,31 @@ func mentionsPath(line, p string) bool {
 
 // existingTestsCheck rechaza CONTRACT_READY si una prueba existente modificada
 // no declara su estado en contract.md.
-func (e *Engine) existingTestsCheck(ctx context.Context, id string) (lines []string, rej *flow.Rejection) {
-	files := e.existingTests(ctx)
+func (e *Engine) existingTestsCheck(ctx context.Context, id, worktree string) (lines, warns []string, rej *flow.Rejection) {
+	files, warn := e.existingTests(ctx)
+	if warn != "" {
+		warns = append(warns, warn)
+	}
 	if len(files) == 0 {
-		return nil, nil
+		return nil, warns, nil
 	}
 	var md string
 	if b, err := e.Store.ReadFile(id, "contract.md"); err == nil {
 		md = string(b)
+	} else if worktree != "" {
+		// con vcs.worktrees el agente escribe contract.md en el .bflow del worktree
+		if b, err := os.ReadFile(filepath.Join(worktree, ".bflow", "tasks", id, "contract.md")); err == nil {
+			md = string(b)
+		}
 	}
 	states, missing := existingStates(md, files)
 	if len(missing) > 0 {
-		return nil, &flow.Rejection{Code: "contract_existing_tests", Reason: "el contrato modificó pruebas que ya existían y contract.md no dice a qué estado quedaron (al aceptarse se congelan):\n" +
+		return nil, warns, &flow.Rejection{Code: "contract_existing_tests", Reason: "el contrato modificó pruebas que ya existían y contract.md no dice a qué estado quedaron (al aceptarse se congelan):\n" +
 			strings.Join(missing, "\n") +
 			"\nAgrega a contract.md `## Pruebas existentes modificadas` con una línea por archivo: `- <ruta> · estado final (rojo)` si la reescribiste al comportamiento final de la spec, o `- <ruta> · solo compatibilidad` si solo la ajustaste para compilar. Luego reporta otra vez."}
 	}
 	for _, f := range files {
 		lines = append(lines, f+" · "+string(states[f]))
 	}
-	return lines, nil
+	return lines, warns, nil
 }

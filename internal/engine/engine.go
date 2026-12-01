@@ -136,12 +136,12 @@ func (e *Engine) applyWith(ctx context.Context, id string, ev flow.Event, slug s
 		}
 
 		freeze := false
-		var existingLines []string
+		var existingLines, existingWarns []string
 		var prevFrozen map[string]string
 		froze := false
 		if ev.Kind == flow.EvReport && ev.Verdict == flow.ContractReady && rec.Flow.Phase == flow.Contract {
 			var rej *flow.Rejection
-			existingLines, rej = e.existingTestsCheck(ctx, id)
+			existingLines, existingWarns, rej = e.existingTestsCheck(ctx, id, rec.Worktree)
 			if rej != nil {
 				return rej
 			}
@@ -255,6 +255,7 @@ func (e *Engine) applyWith(ctx context.Context, id string, ev flow.Event, slug s
 				}
 			}
 		}
+		out.Warnings = append(out.Warnings, existingWarns...)
 		if len(existingLines) > 0 {
 			out.Warnings = append(out.Warnings, "pruebas existentes modificadas (se congelan): "+strings.Join(existingLines, "; "))
 		}
