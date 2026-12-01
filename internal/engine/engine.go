@@ -136,10 +136,17 @@ func (e *Engine) applyWith(ctx context.Context, id string, ev flow.Event, slug s
 		}
 
 		freeze := false
+		var existingLines []string
 		var prevFrozen map[string]string
 		froze := false
 		if ev.Kind == flow.EvReport && ev.Verdict == flow.ContractReady && rec.Flow.Phase == flow.Contract {
-			verified, rej := e.contractCheck(ctx, id)
+			var rej *flow.Rejection
+			existingLines, rej = e.existingTestsCheck(ctx, id)
+			if rej != nil {
+				return rej
+			}
+			var verified bool
+			verified, rej = e.contractCheck(ctx, id)
 			if rej != nil {
 				return rej
 			}
@@ -247,6 +254,9 @@ func (e *Engine) applyWith(ctx context.Context, id string, ev flow.Event, slug s
 					out.Warnings = append(out.Warnings, fmt.Sprintf("%d prueba(s) congelada(s): no se editan hasta el PR", n))
 				}
 			}
+		}
+		if len(existingLines) > 0 && res.State.Phase != flow.Contract {
+			out.Warnings = append(out.Warnings, "pruebas existentes modificadas (se congelan): "+strings.Join(existingLines, "; "))
 		}
 		rec.Flow = res.State
 		if before.Phase == flow.Quality && rec.Flow.Phase == flow.Implementing && e.Git != nil {
