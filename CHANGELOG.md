@@ -4,6 +4,10 @@ Los cambios de bflow que ve quien lo usa. Las versiones siguen [semver](https://
 
 ## Sin publicar
 
+### Agregado
+
+- **El contrato declara el estado de las pruebas existentes que modifica.** Si `CONTRACT_READY` toca una prueba que ya existía en la base, `contract.md` debe tener la sección `## Pruebas existentes modificadas` con una línea por archivo: `estado final (rojo)` o `solo compatibilidad`. Si falta, bflow rechaza con `contract_existing_tests`. Al aceptarlo, el report lista esas pruebas con su estado en `warnings`. Ver [conceptos](docs/es/conceptos.md).
+
 ### Corregido
 
 - **El contrato reconoce pruebas T1 de cualquier lenguaje.** Un patrón de `guard.test_patterns` con `/` ahora se compara con la ruta completa; una línea de fallo cuenta si nombra el nombre del archivo sin extensión; y si ningún archivo de la tarea coincide, se abre la gate `contract` en vez de rechazar. `bflow doctor` avisa si ningún archivo coincide, y la clave está documentada en la configuración.
