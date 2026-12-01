@@ -583,3 +583,38 @@ func TestDiffModified(t *testing.T) {
 		t.Errorf("DiffModified = %v, %v; quiero solo README.md (ni agregado, ni borrado, ni renombrado)", got, err)
 	}
 }
+
+// WorktreeDirty ve los cambios del worktree que se le pide, no los del árbol
+// desde donde corre: modificados y sin seguimiento cuentan; los ignorados, no.
+func TestWorktreeDirty(t *testing.T) {
+	work, _ := fixture(t)
+	g := New(work)
+	ctx := context.Background()
+	dir := filepath.Join(filepath.Dir(work), "work-dirty")
+	if _, _, err := g.EnsureWorktree(ctx, dir, "feature/X-9-sucio", "dev"); err != nil {
+		t.Fatal(err)
+	}
+	if files, err := g.WorktreeDirty(ctx, dir); err != nil || len(files) != 0 {
+		t.Fatalf("limpio: %v %v", files, err)
+	}
+
+	common := sh(t, work, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	write(t, common, "info/exclude", "ignorado.log\n")
+	write(t, dir, "internal/a.go", "package a // cambio\n")
+	write(t, dir, "sub/nuevo.txt", "x\n")
+	write(t, dir, "ignorado.log", "x\n")
+	files, err := g.WorktreeDirty(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(files)
+	if want := []string{"internal/a.go", "sub/nuevo.txt"}; !slices.Equal(files, want) {
+		t.Errorf("dirty = %v, quería %v", files, want)
+	}
+	if files, err := g.WorktreeDirty(ctx, work); err != nil || len(files) != 0 {
+		t.Errorf("el árbol principal está limpio, no se mezcla con el worktree: %v %v", files, err)
+	}
+	if _, err := g.WorktreeDirty(ctx, filepath.Join(dir, "no-existe")); err == nil {
+		t.Error("una carpeta que no existe es un error, no 'limpio'")
+	}
+}

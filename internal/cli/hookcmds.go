@@ -555,7 +555,7 @@ func runSessionStart(c *Ctx) output.Envelope {
 	if rep, err := e.Panel(ctx, true); err == nil {
 		data["panel"] = rep
 		if len(rep.Items) > 0 || len(rep.Closed) > 0 {
-			lines = append(lines, renderPanel(rep))
+			lines = append(lines, renderPanel(rep, bannerOff))
 		}
 	} else {
 		lines = append(lines, "⚠ panel: "+err.Error())

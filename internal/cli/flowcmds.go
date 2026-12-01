@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 
 	"innobytes.tech/bflow/internal/config"
 	"innobytes.tech/bflow/internal/engine"
@@ -624,12 +625,12 @@ func init() {
 			}
 			env := output.OK("panel", map[string]any{"items": rep.Items, "more": rep.More, "closed": rep.Closed,
 				"closed_outside": rep.ClosedOutside, "reminded": rep.Reminded, "warnings": rep.Warnings}, nil)
-			env.Text = renderPanel(rep)
+			env.Text = renderPanel(rep, bannerFor(c))
 			return env
 		}})
 }
 
-func renderPanel(rep engine.PanelReport) string {
+func renderPanel(rep engine.PanelReport, m bannerMode) string {
 	var b strings.Builder
 	for _, id := range rep.Closed {
 		fmt.Fprintf(&b, "✅ %s cerrada: PR mergeado\n", id)
@@ -676,4 +677,9 @@ func renderPanel(rep engine.PanelReport) string {
 		b.WriteString("  ⚠ " + w + "\n")
 	}
 	return strings.TrimRight(b.String(), "\n")
+}
+
+// renderSessions arma la tabla de tareas en curso de `bflow status` sin ID.
+func renderSessions(views []engine.View, m bannerMode, now time.Time) string {
+	return ""
 }

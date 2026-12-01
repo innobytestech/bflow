@@ -78,6 +78,9 @@ type Context struct {
 	// sus pruebas congeladas. Una acción que toca uno de ellos se evalúa también
 	// como si se corriera ahí, y basta un rechazo para bloquear.
 	Trees []Tree
+
+	// StateRoot es la raíz con el .bflow/ de bflow (el árbol principal).
+	StateRoot string
 }
 
 // Tree es un árbol de trabajo del repo con lo que el guard protege en él.

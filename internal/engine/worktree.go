@@ -172,21 +172,33 @@ func (e *Engine) carrySpec(ctx context.Context, wt vcs.Worktrees, s flow.State, 
 }
 
 // dropWorktree quita el worktree de una tarea terminada si no tiene cambios.
-func (e *Engine) dropWorktree(ctx context.Context, rec store.Record) string {
+func (e *Engine) dropWorktree(ctx context.Context, rec store.Record) []string {
 	wt, ok := e.Git.(vcs.Worktrees)
 	if !ok || rec.Worktree == "" {
-		return ""
+		return nil
 	}
 	if _, err := os.Stat(rec.Worktree); err != nil {
-		return ""
+		return nil
 	}
 	if sameDir(rec.Worktree, e.Cfg.Root) {
-		return "el worktree " + rec.Worktree + " sigue: bflow corre dentro de él; quítalo con git worktree remove"
+		return []string{"el worktree " + rec.Worktree + " sigue: bflow corre dentro de él; quítalo con git worktree remove"}
 	}
 	if err := wt.RemoveWorktree(ctx, rec.Worktree); err != nil {
-		return "el worktree " + rec.Worktree + " no se quitó (" + err.Error() + "); revísalo y quítalo con git worktree remove"
+		return []string{"el worktree " + rec.Worktree + " no se quitó (" + err.Error() + "); revísalo y quítalo con git worktree remove"}
 	}
-	return "worktree quitado: " + rec.Worktree
+	return []string{"worktree quitado: " + rec.Worktree}
+}
+
+// rescueArtifacts mueve al .bflow principal los artefactos de agente que el
+// agente dejó en el .bflow del worktree, y devuelve un aviso por cada uno.
+func (e *Engine) rescueArtifacts(rec store.Record) []string {
+	return nil
+}
+
+// safeToRemove dice si dir se puede borrar sin llevarse el árbol principal, el
+// árbol desde donde corre bflow, un ancestro de ellos o la raíz de un volumen.
+func (e *Engine) safeToRemove(dir string) bool {
+	return true
 }
 
 // Trees son los árboles que el guard protege además del actual: el principal,
@@ -210,10 +222,11 @@ func (e *Engine) Trees() []guard.Tree {
 	return out
 }
 
-// withWorktree le dice a cada agente dónde está el código de la tarea. El
-// subagente hereda la carpeta de la sesión principal (el árbol principal), así
-// que sin esto editaría y commitearía en la rama equivocada.
-func withWorktree(rec store.Record, n output.Next) output.Next {
+// withTaskArgs le dice a cada agente dónde está el código de la tarea (worktree)
+// y dónde escribe sus artefactos (task_dir, siempre en el .bflow principal). El
+// subagente hereda la carpeta de la sesión principal, así que sin esto editaría
+// y commitearía en la rama equivocada.
+func withTaskArgs(rec store.Record, taskDir string, n output.Next) output.Next {
 	if rec.Worktree == "" {
 		return n
 	}

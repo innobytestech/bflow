@@ -28,7 +28,8 @@ func (e *Engine) withDisplay(ctx context.Context, rec store.Record, n output.Nex
 		if files := e.pendingAllow(rec); len(files) > 0 {
 			return holdForAllow(rec.Flow.ID, files)
 		}
-		n = withWorktree(rec, n)
+		taskDir, _ := e.Store.Path(rec.Flow.ID, "")
+		n = withTaskArgs(rec, taskDir, n)
 	}
 	if n.Action != output.ActionAsk || len(n.Show) == 0 {
 		return n

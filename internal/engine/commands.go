@@ -288,9 +288,7 @@ func (e *Engine) Merged(ctx context.Context, id string) (Outcome, error) {
 			}
 			return nil
 		}); err == nil {
-			if w := e.dropWorktree(ctx, rec); w != "" {
-				out.Warnings = append(out.Warnings, w)
-			}
+			out.Warnings = append(out.Warnings, e.dropWorktree(ctx, rec)...)
 		}
 	}
 	return out, err
@@ -311,6 +309,12 @@ type View struct {
 	Blocked string     `json:"blocked,omitempty"`
 	Pending int        `json:"pending,omitempty"`
 	Started bool       `json:"started,omitempty"`
+	// Turn es de quién es el siguiente paso ("human" o "agent"), Waiting qué se
+	// espera y WaitingSince desde cuándo; Worktree, la carpeta de la tarea.
+	Turn         string     `json:"turn,omitempty"`
+	Waiting      string     `json:"waiting,omitempty"`
+	WaitingSince *time.Time `json:"waiting_since,omitempty"`
+	Worktree     string     `json:"worktree,omitempty"`
 	// Estado en el tracker de una tarea que bflow todavía no empezó.
 	TrackerState string      `json:"tracker_state,omitempty"`
 	TrackerPhase flow.Phase  `json:"tracker_phase,omitempty"`
