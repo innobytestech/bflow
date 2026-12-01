@@ -137,7 +137,7 @@ func commentedLines(lines []string) []bool {
 	return hidden
 }
 
-// staleHandoff rechaza cerrar la gate si las tareas de la spec ya no son las que mostró al abrirse.
+// staleHandoff impide cerrar la gate si las tareas con marca cambiaron desde que se abrió.
 func staleHandoff(e *Engine, rec store.Record, g *flow.PendingGate) error {
 	if strings.Join(handoffTasks(e, rec), "\n") == g.Note {
 		return nil
