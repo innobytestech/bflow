@@ -136,10 +136,17 @@ func (e *Engine) applyWith(ctx context.Context, id string, ev flow.Event, slug s
 		}
 
 		freeze := false
+		var existingLines, existingWarns []string
 		var prevFrozen map[string]string
 		froze := false
 		if ev.Kind == flow.EvReport && ev.Verdict == flow.ContractReady && rec.Flow.Phase == flow.Contract {
-			verified, rej := e.contractCheck(ctx, id)
+			var rej *flow.Rejection
+			existingLines, existingWarns, rej = e.existingTestsCheck(ctx, id, rec.Worktree)
+			if rej != nil {
+				return rej
+			}
+			var verified bool
+			verified, rej = e.contractCheck(ctx, id)
 			if rej != nil {
 				return rej
 			}
@@ -169,6 +176,9 @@ func (e *Engine) applyWith(ctx context.Context, id string, ev flow.Event, slug s
 				return rej
 			}
 			if rej := e.changelogRequired(ctx, rec); rej != nil {
+				return rej
+			}
+			if rej := e.memoryInvalid(rec); rej != nil {
 				return rej
 			}
 		}
@@ -248,6 +258,10 @@ func (e *Engine) applyWith(ctx context.Context, id string, ev flow.Event, slug s
 					out.Warnings = append(out.Warnings, fmt.Sprintf("%d prueba(s) congelada(s): no se editan hasta el PR", n))
 				}
 			}
+		}
+		out.Warnings = append(out.Warnings, existingWarns...)
+		if len(existingLines) > 0 {
+			out.Warnings = append(out.Warnings, "pruebas existentes modificadas (se congelan): "+strings.Join(existingLines, "; "))
 		}
 		rec.Flow = res.State
 		if before.Phase == flow.Quality && rec.Flow.Phase == flow.Implementing && e.Git != nil {
@@ -518,6 +532,9 @@ func (e *Engine) specFiles(s flow.State) []string {
 	cl := e.flowCfg().ChangelogPath(s.ID, s.Slug)
 	if _, err := os.Stat(filepath.Join(e.Cfg.Root, filepath.FromSlash(cl))); err == nil {
 		paths = append(paths, cl)
+	}
+	if mp := flow.MemoryPath(s.ID, s.Slug); e.fileExists(mp) {
+		paths = append(paths, mp)
 	}
 	return paths
 }

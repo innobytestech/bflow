@@ -2,6 +2,7 @@ package flow
 
 import (
 	"fmt"
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
@@ -17,6 +18,9 @@ func SpecPath(id, slug string) string {
 	}
 	return "specs/" + id + "-" + slug + "/spec.md"
 }
+
+// MemoryPath es la ruta del fragmento de memoria de una tarea, en su carpeta de specs/.
+func MemoryPath(id, slug string) string { return path.Dir(SpecPath(id, slug)) + "/memory.md" }
 
 // TaskDir es la carpeta de trabajo (ignorada por git) de una tarea.
 func TaskDir(id string) string { return ".bflow/tasks/" + id }
@@ -297,6 +301,7 @@ func spawnNext(cfg Config, s State) output.Next {
 		}
 		if s.Phase == Documenting {
 			args["changelog"] = cfg.ChangelogPath(s.ID, s.Slug)
+			args["memory"] = MemoryPath(s.ID, s.Slug)
 		}
 		if s.Resume && !parallel {
 			args["resume"] = "true"

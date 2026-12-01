@@ -165,6 +165,7 @@ func TestFullLaneEndToEnd(t *testing.T) {
 	if o.To != flow.Documenting {
 		t.Fatalf("el reviewer solo cierra quality: %+v", o)
 	}
+	okMemory(t, v, id)
 	o = mustT(t)(v.e.Report(ctx, id, ReportOpts{Agent: "documenter", Verdict: flow.DoneV}))
 	if o.Next.Gate != "questions" {
 		t.Fatalf("primero las preguntas de producto: %+v", o.Next)

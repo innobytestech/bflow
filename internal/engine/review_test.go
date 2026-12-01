@@ -255,6 +255,7 @@ func qualityToWalkthrough(t *testing.T, v *env, id string) Outcome {
 	if _, err := approve(v, id); err != nil {
 		t.Fatal(err)
 	}
+	okMemory(t, v, id)
 	o := mustT(t)(v.e.Report(ctx, id, ReportOpts{Agent: "documenter", Verdict: flow.DoneV}))
 	if o.Next.Gate == "questions" {
 		o = mustT(t)(v.e.Approve(ctx, id, ApproveOpts{Note: "sí"}))
@@ -301,6 +302,7 @@ func TestDocumenterDocsPending(t *testing.T) {
 		return v, id
 	}
 	done := func(v *env, id string) error {
+		okMemory(t, v, id)
 		_, err := v.e.Report(ctx, id, ReportOpts{Agent: "documenter", Verdict: flow.DoneV})
 		return err
 	}
@@ -543,6 +545,12 @@ func docsDone(v *env, id string) error {
 	return err
 }
 
+// docsDoneM es docsDone con un fragmento de memoria válido ya escrito.
+func docsDoneM(t *testing.T, v *env, id string) error {
+	okMemory(t, v, id)
+	return docsDone(v, id)
+}
+
 func TestChangelogRequiredRejects(t *testing.T) {
 	v, id, _ := publicToDocumenting(t, []string{"internal/cli/a.go", "internal/cli/a_test.go", "internal/x/b.go"}, []string{"internal/cli/", "!*_test.go"})
 	rj := rejection(t, docsDone(v, id), "changelog_required")
@@ -562,23 +570,23 @@ func TestChangelogRequiredPassesWithChangelog(t *testing.T) {
 	if changelogOf(t, v, id) != cl {
 		t.Fatalf("ruta del changelog inesperada: %s", changelogOf(t, v, id))
 	}
-	if err := docsDone(v, id); err != nil {
+	if err := docsDoneM(t, v, id); err != nil {
 		t.Fatalf("changelog en el diff: %v", err)
 	}
 	v, id, g := publicToDocumenting(t, []string{"cmd/x.go"}, []string{"cmd/"})
 	g.dirty, g.onlyFor = []string{cl}, cl
-	if err := docsDone(v, id); err != nil {
+	if err := docsDoneM(t, v, id); err != nil {
 		t.Fatalf("changelog sin commitear: %v", err)
 	}
 }
 
 func TestChangelogRequiredIgnoredWithoutPublicPaths(t *testing.T) {
 	v, id, _ := publicToDocumenting(t, []string{"cmd/x.go"}, nil)
-	if err := docsDone(v, id); err != nil {
+	if err := docsDoneM(t, v, id); err != nil {
 		t.Fatalf("sin public_paths: %v", err)
 	}
 	v, id, _ = publicToDocumenting(t, []string{"internal/x/y.go"}, []string{"cmd/"})
-	if err := docsDone(v, id); err != nil {
+	if err := docsDoneM(t, v, id); err != nil {
 		t.Fatalf("sin ruta pública tocada: %v", err)
 	}
 }
@@ -607,7 +615,7 @@ func TestUnblockNoChangelogExempts(t *testing.T) {
 	if phaseOf(t, v, id) != flow.Documenting {
 		t.Fatal("vuelve a documenting")
 	}
-	if err := docsDone(v, id); err != nil {
+	if err := docsDoneM(t, v, id); err != nil {
 		t.Fatalf("con exención pasa: %v", err)
 	}
 	log, _ := v.e.Store.Log(id)

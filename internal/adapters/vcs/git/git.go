@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"innobytes.tech/bflow/internal/vcs"
 )
@@ -233,6 +234,11 @@ func (g *Git) DiffKept(ctx context.Context, base string, paths []string) ([]stri
 	return lines(out), err
 }
 
+func (g *Git) DiffModified(ctx context.Context, base string) ([]string, error) {
+	out, err := g.run(ctx, "diff", "--name-only", "--diff-filter=M", "--no-renames", base+"...HEAD")
+	return lines(out), err
+}
+
 // Commits lista los commits sin merges de base..HEAD, del más viejo al más nuevo.
 func (g *Git) Commits(ctx context.Context, base string) ([]string, error) {
 	out, err := g.run(ctx, "rev-list", "--no-merges", "--topo-order", "--reverse", base+"..HEAD")
@@ -439,4 +445,29 @@ func (g *Git) IsIgnored(ctx context.Context, path string) (bool, error) {
 		return false, nil
 	}
 	return false, err
+}
+
+// FileTimes devuelve la fecha del último commit que tocó cada archivo bajo pathspec.
+func (g *Git) FileTimes(ctx context.Context, pathspec string) (map[string]time.Time, error) {
+	out, err := g.run(ctx, "-c", "core.quotepath=off", "log", "--format=%x00%ct", "--name-only", "--", pathspec)
+	if err != nil {
+		return nil, err
+	}
+	times := map[string]time.Time{}
+	for _, chunk := range strings.Split(out, "\x00") {
+		ls := lines(chunk)
+		if len(ls) == 0 {
+			continue
+		}
+		sec, err := strconv.ParseInt(ls[0], 10, 64)
+		if err != nil {
+			continue
+		}
+		for _, f := range ls[1:] {
+			if _, seen := times[f]; !seen {
+				times[f] = time.Unix(sec, 0)
+			}
+		}
+	}
+	return times, nil
 }

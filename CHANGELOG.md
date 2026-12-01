@@ -11,6 +11,7 @@ Los cambios de bflow que ve quien lo usa. Las versiones siguen [semver](https://
 ### Cambiado
 
 - **`DONE` con tareas abiertas sin marca.** El motivo `tasks_open` ahora indica dejar la tarea como `- [ ] ... (requiere: sesión principal)` y no marcarla `[x]` con una nota.
+- **El contrato declara el estado de las pruebas existentes que modifica.** Si `CONTRACT_READY` toca una prueba que ya existía en la base, `contract.md` debe tener la sección `## Pruebas existentes modificadas` con una línea por archivo: `estado final (rojo)` o `solo compatibilidad`. Si falta, bflow rechaza con `contract_existing_tests`. Al aceptarlo, el report lista esas pruebas con su estado en `warnings`. Ver [conceptos](docs/es/conceptos.md).
 
 ### Corregido
 

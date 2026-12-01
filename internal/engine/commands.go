@@ -230,7 +230,15 @@ func (e *Engine) Report(ctx context.Context, id string, o ReportOpts) (Outcome, 
 		if n := strings.Count(strings.TrimRight(c, "\n"), "\n") + 1; n > ScoutMaxLines {
 			return Outcome{ID: id}, &flow.Rejection{Code: "scout_too_long", Reason: fmt.Sprintf("el reporte trae %d líneas y el máximo es %d; recórtalo y reporta otra vez", n, ScoutMaxLines)}
 		}
-		after = func() error { return e.Store.WriteFile(id, "reports/scout.md", []byte(c)) }
+		after = func() error {
+			if err := e.Store.WriteFile(id, "reports/scout.md", []byte(c)); err != nil {
+				return err
+			}
+			// Es una medición: si no se puede armar la memoria cuenta como 0 y no rechaza.
+			_, n, _ := e.Memory(ctx, "")
+			_ = e.Store.Append(store.Entry{TS: e.now(), ID: id, Event: "scout_memory", Agent: flow.ScoutAgent, By: e.User, Data: map[string]any{"lines": n}})
+			return nil
+		}
 	}
 	out, err := e.applyWith(ctx, id, ev, "", after)
 	if err == nil && o.File != "" {

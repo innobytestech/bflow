@@ -7,6 +7,7 @@ import (
 	"errors"
 	"regexp"
 	"strings"
+	"time"
 )
 
 var (
@@ -36,6 +37,9 @@ type Git interface {
 	DiffNames(ctx context.Context, base string) ([]string, error)
 	// DiffKept lista archivos agregados o modificados (no borrados) entre base y HEAD bajo paths.
 	DiffKept(ctx context.Context, base string, paths []string) ([]string, error)
+	// DiffModified lista los archivos que ya existían en base y que HEAD modificó
+	// (triple punto): ni agregados, ni borrados, ni renombrados.
+	DiffModified(ctx context.Context, base string) ([]string, error)
 	// DiffLines suma las líneas agregadas y borradas entre base y HEAD (triple
 	// punto); los archivos binarios cuentan 0.
 	DiffLines(ctx context.Context, base string) (int, error)
@@ -58,6 +62,9 @@ type Git interface {
 	Push(ctx context.Context, branch string) error
 	// RemoteURL devuelve la URL del remoto.
 	RemoteURL(ctx context.Context) (string, error)
+	// FileTimes devuelve, por ruta (con "/"), la fecha del último commit que
+	// tocó cada archivo que calza con pathspec. Los archivos sin commit no aparecen.
+	FileTimes(ctx context.Context, pathspec string) (map[string]time.Time, error)
 }
 
 // Worktrees es lo que hace falta para sacar cada tarea en su propio worktree. Es

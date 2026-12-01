@@ -207,6 +207,20 @@ func TestChangelogPath(t *testing.T) {
 	}
 }
 
+func TestSpawnNext_DocumenterGetsMemoryArg(t *testing.T) {
+	if got := MemoryPath("T-1", "demo"); got != "specs/T-1-demo/memory.md" {
+		t.Errorf("el fragmento va junto a la spec y el changelog: %q", got)
+	}
+	n := NextFor(testConfig(), State{ID: "T-1", Slug: "demo", Lane: Full, Phase: Documenting})
+	if len(n.Agents) == 0 || n.Agents[0].Args["memory"] != "specs/T-1-demo/memory.md" {
+		t.Errorf("el documenter recibe la ruta del fragmento: %+v", n.Agents)
+	}
+	n = NextFor(testConfig(), State{ID: "T-1", Slug: "demo", Lane: Full, Phase: Implementing})
+	if len(n.Agents) == 0 || n.Agents[0].Args["memory"] != "" {
+		t.Errorf("solo el documenter recibe memory: %+v", n.Agents)
+	}
+}
+
 func TestSpecGateShowsUIBlueprint(t *testing.T) {
 	s := stateFor(row{lane: Full, from: Spec, gate: GateSpec})
 	cfg := testConfig()

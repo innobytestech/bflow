@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -300,7 +301,7 @@ func TestFullFeatureWithLocalTracker(t *testing.T) {
 		[]byte("## 🔴 Decisión\n- folio: se reserva al confirmar\n\n## Preguntas de producto\n1. ¿El borrador consume folio?\n   el código responde: no (quotation.go:10)\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	env = r.ok("report", id, "--agent", "documenter", "--verdict", "DONE")
+	env = r.docDone("report", id, "--agent", "documenter", "--verdict", "DONE")
 	expectNext(t, env, "ask", "questions")
 	if env.Next.Skill != "walkthrough" || !strings.Contains(env.Next.Display, "¿El borrador consume folio?") || strings.Contains(env.Next.Display, "el código responde") {
 		t.Errorf("preguntas sin las respuestas del código: %+v", env.Next)
@@ -344,7 +345,7 @@ func TestHotfixWithLocalTracker(t *testing.T) {
 	spawned(t, env, "reviewer")
 	env = r.ok("report", "--agent", "reviewer", "--verdict", "APPROVED")
 	spawned(t, env, "documenter")
-	env = r.ok("report", "--agent", "documenter", "--verdict", "DONE")
+	env = r.docDone("report", "--agent", "documenter", "--verdict", "DONE")
 	expectNext(t, env, "ask", "questions")
 	env = r.ok(option(t, env, "approve", nil)...) // saltar las preguntas
 	expectNext(t, env, "ask", "walkthrough")
@@ -355,7 +356,7 @@ func TestHotfixWithLocalTracker(t *testing.T) {
 	}
 	env = r.ok(option(t, env, "approve", nil)...)
 	expectNext(t, env, "wait", "")
-	if _, err := os.Stat(filepath.Join(r.dir, "specs")); !os.IsNotExist(err) {
+	if m, _ := filepath.Glob(filepath.Join(r.dir, "specs", "*", "spec.md")); len(m) > 0 {
 		t.Error("hotfix no debe crear spec")
 	}
 }
@@ -407,4 +408,32 @@ func TestRejectBackToImplementingWithoutGate(t *testing.T) {
 	if st.Data["task"].(map[string]any)["phase"] != "implementing" {
 		t.Errorf("status: %v", st.Data)
 	}
+}
+
+var memoryPathRe = regexp.MustCompile(`specs/[^\s]+/memory\.md`)
+
+// docDone reporta el DONE del documenter; si pide el fragmento de memoria lo
+// escribe (vacío y válido), lo commitea en repos git y reporta otra vez.
+func (r *repo) docDone(args ...string) envelope {
+	r.t.Helper()
+	env := r.run(args...)
+	if env.exit == 0 {
+		return env
+	}
+	p := memoryPathRe.FindString(fmt.Sprint(env.Data))
+	if p == "" {
+		r.t.Fatalf("bflow %s falló (exit %d): %v", strings.Join(args, " "), env.exit, env.Data)
+	}
+	full := filepath.Join(r.dir, filepath.FromSlash(p))
+	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+		r.t.Fatal(err)
+	}
+	if err := os.WriteFile(full, []byte("## Trampas\n"), 0o644); err != nil {
+		r.t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(r.dir, ".git")); err == nil {
+		git(r.t, r.dir, "add", p)
+		git(r.t, r.dir, "commit", "-m", "memoria", "--", p)
+	}
+	return r.ok(args...)
 }
