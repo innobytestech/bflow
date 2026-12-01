@@ -55,7 +55,7 @@ func (e *Engine) contractCheck(ctx context.Context, id string) (verified bool, r
 				s.Name, strings.Join(failLines(s.Fails, s.Tail, contractFailLines), "\n"), id)}
 		}
 	}
-	t1 := contractTestNames(e.Cfg.Root, files)
+	t1 := contractTestNames(e.Cfg.Root, files, e.Cfg.Guard.TestPatterns)
 	names := t1.names()
 	for _, s := range res.Steps {
 		if s.Name != testStep || s.Status != "fail" {
@@ -104,11 +104,14 @@ type contractT1 struct {
 }
 
 // contractTestNames separa los archivos del contrato en funciones Test* (Go) y rutas.
-func contractTestNames(root string, files []string) contractT1 {
+func contractTestNames(root string, files []string, patterns []string) contractT1 {
 	var out contractT1
 	for _, f := range files {
 		f = strings.ReplaceAll(f, `\`, "/")
 		if !strings.HasSuffix(f, ".go") {
+			if dataFile(patterns, f) {
+				continue
+			}
 			if !slices.Contains(out.Paths, f) {
 				out.Paths = append(out.Paths, f)
 			}
@@ -129,6 +132,24 @@ func contractTestNames(root string, files []string) contractT1 {
 		}
 	}
 	return out
+}
+
+// dataFile dice si f solo cae bajo un patrón dir/** (datos como testdata) y no
+// bajo un patrón de archivo: no es una prueba que pueda fallar por nombre.
+func dataFile(patterns []string, f string) bool {
+	data := false
+	for _, p := range patterns {
+		if dir, ok := strings.CutSuffix(p, "/**"); ok {
+			if strings.HasPrefix(f, dir+"/") || strings.Contains(f, "/"+dir+"/") {
+				data = true
+			}
+			continue
+		}
+		if ok, _ := path.Match(p, path.Base(f)); ok {
+			return false
+		}
+	}
+	return data
 }
 
 // names son Funcs y luego Paths, para el mensaje contract_green.

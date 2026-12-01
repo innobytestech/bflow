@@ -138,7 +138,7 @@ func TestContractTestNames(t *testing.T) {
 	v := newEnv(t, "")
 	put(t, v, t1File, []byte(t1Src))
 	put(t, v, "web/a.spec.ts", []byte("it('x', () => {})"))
-	got := contractTestNames(v.e.Cfg.Root, []string{t1File, "web/a.spec.ts", "falta_test.go"})
+	got := contractTestNames(v.e.Cfg.Root, []string{t1File, "web/a.spec.ts", "falta_test.go"}, []string{"*.spec.ts"})
 	if !slices.Equal(got.Funcs, []string{"TestSuma", "TestResta"}) {
 		t.Errorf("Funcs: %v", got.Funcs)
 	}
@@ -251,5 +251,13 @@ func TestContractGreenMentionsPatterns(t *testing.T) {
 	rj := rejectionOf(t, err)
 	if rj.Code != "contract_green" || !strings.Contains(rj.Reason, "guard.test_patterns") || !strings.Contains(rj.Reason, "_test.go") {
 		t.Fatalf("%s %q", rj.Code, rj.Reason)
+	}
+}
+
+func TestContractTestNamesSkipsDataDirs(t *testing.T) {
+	v := newEnv(t, "")
+	got := contractTestNames(v.e.Cfg.Root, []string{"web/testdata/caso.json", "web/a.spec.ts"}, []string{"*.spec.ts", "testdata/**"})
+	if !slices.Equal(got.Paths, []string{"web/a.spec.ts"}) || !slices.Equal(got.Stems, []string{"a.spec"}) {
+		t.Errorf("los datos bajo dir/** no son T1: %v %v", got.Paths, got.Stems)
 	}
 }

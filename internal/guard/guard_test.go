@@ -732,3 +732,13 @@ func TestMatchesTestPathPattern(t *testing.T) {
 		}
 	}
 }
+
+func TestStripRootFoldsCaseOnWindows(t *testing.T) {
+	cmd := `sed -i s/a/b/ c:/Mi Repo/internal/a_test.go`
+	if got := stripRoot(cmd, `C:\Mi Repo`, true); got != `sed -i s/a/b/ internal/a_test.go` {
+		t.Errorf("con fold: %q", got)
+	}
+	if got := stripRoot(cmd, `C:\Mi Repo`, false); got != cmd[:0]+strings.ReplaceAll(cmd, `\`, "/") {
+		t.Errorf("sin fold no debe tocar c:/ vs C:/: %q", got)
+	}
+}

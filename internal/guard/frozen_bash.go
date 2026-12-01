@@ -7,6 +7,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -121,15 +122,41 @@ func readPatch(c Context, p string) []byte {
 
 var redirPrefixes = []string{"&>>", "&>", ">>", ">|", "1>", "2>", ">"}
 
+// stripRoot quita de s las rutas absolutas bajo root: con espacios sin comillas se
+// partirían en varios tokens. En Windows la letra de unidad no distingue mayúsculas.
+func stripRoot(s, root string, fold bool) string {
+	r := strings.TrimRight(strings.ReplaceAll(root, `\`, "/"), "/")
+	if r == "" {
+		return s
+	}
+	n := strings.ReplaceAll(s, `\`, "/")
+	hay, needle := n, r+"/"
+	if fold {
+		hay, needle = strings.ToLower(n), strings.ToLower(needle)
+	}
+	if !strings.Contains(hay, needle) {
+		return s
+	}
+	if !fold {
+		return strings.ReplaceAll(n, needle, "")
+	}
+	var b strings.Builder
+	for {
+		i := strings.Index(hay, needle)
+		if i < 0 {
+			break
+		}
+		b.WriteString(n[:i])
+		n, hay = n[i+len(needle):], hay[i+len(needle):]
+	}
+	b.WriteString(n)
+	return b.String()
+}
+
 // frozenWrite evalúa un segmento: devuelve la prueba congelada que escribe.
 // read=true si el motivo debe sugerir cat o grep (intérpretes, R6).
 func frozenWrite(s string, c Context) (string, bool) {
-	if r := strings.TrimRight(strings.ReplaceAll(c.Root, `\`, "/"), "/"); r != "" {
-		// Una ruta absoluta bajo Root con espacios sin comillas se partiría en varios tokens.
-		if n := strings.ReplaceAll(s, `\`, "/"); strings.Contains(n, r+"/") {
-			s = strings.ReplaceAll(n, r+"/", "")
-		}
-	}
+	s = stripRoot(s, c.Root, runtime.GOOS == "windows")
 	raw := quotedFields(s)
 	for i, w := range raw {
 		for _, pre := range redirPrefixes {
