@@ -255,7 +255,7 @@ func (e *Engine) applyWith(ctx context.Context, id string, ev flow.Event, slug s
 				}
 			}
 		}
-		if len(existingLines) > 0 && res.State.Phase != flow.Contract {
+		if len(existingLines) > 0 {
 			out.Warnings = append(out.Warnings, "pruebas existentes modificadas (se congelan): "+strings.Join(existingLines, "; "))
 		}
 		rec.Flow = res.State
