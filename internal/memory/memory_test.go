@@ -259,14 +259,43 @@ func TestPrune_KeepsWithoutPaths(t *testing.T) {
 
 func TestDroppedText_FiltersSection(t *testing.T) {
 	d := []Dropped{{"A-1", "mapa", []string{"a/b.go"}}, {"A-2", "trampas", []string{"c/d.go", "e/f.go"}}}
-	if DroppedText(nil, "") != "" || DroppedText(d, "decisiones") != "" {
+	if DroppedText(nil, "", 150) != "" || DroppedText(d, "decisiones", 150) != "" {
 		t.Fatal("debía ser vacío")
 	}
 	want := "Descartadas por rutas que ya no existen:\n- A-2: c/d.go, e/f.go\n"
-	if got := DroppedText(d, "trampas"); got != want {
+	if got := DroppedText(d, "trampas", 150); got != want {
 		t.Fatalf("%q", got)
 	}
-	if got := DroppedText(d, ""); !strings.Contains(got, "- A-1: a/b.go\n") || !strings.Contains(got, "- A-2:") {
+	if got := DroppedText(d, "", 150); !strings.Contains(got, "- A-1: a/b.go\n") || !strings.Contains(got, "- A-2:") {
 		t.Fatalf("%q", got)
+	}
+}
+
+func TestDroppedText_GroupsEqual(t *testing.T) {
+	d := []Dropped{{"A-1", "mapa", []string{"a.go", "b.go"}}, {"A-2", "mapa", []string{"a.go", "b.go"}}, {"A-3", "trampas", []string{"a.go", "b.go"}}, {"A-4", "mapa", []string{"a.go"}}}
+	want := "Descartadas por rutas que ya no existen:\n- A-1, A-2: a.go, b.go\n- A-3: a.go, b.go\n- A-4: a.go\n"
+	if got := DroppedText(d, "", 150); got != want {
+		t.Fatalf("%q", got)
+	}
+}
+
+func TestDroppedText_Cap(t *testing.T) {
+	var d []Dropped
+	for i := 0; i < 5; i++ {
+		d = append(d, Dropped{"A-" + string(rune('1'+i)), "mapa", []string{"f" + string(rune('a'+i)) + ".go"}})
+	}
+	got := DroppedText(d, "", 4)
+	want := "Descartadas por rutas que ya no existen:\n- A-1: fa.go\n- A-2: fb.go\n... y 3 más\n"
+	if got != want || strings.Count(got, "\n") != 4 {
+		t.Fatalf("%q", got)
+	}
+	if got := DroppedText(d, "", 6); strings.Contains(got, "más") || strings.Count(got, "\n") != 6 {
+		t.Fatalf("%q", got)
+	}
+	if got := DroppedText(d, "", 1); got != "... y 5 más\n" {
+		t.Fatalf("%q", got)
+	}
+	if DroppedText(d, "", 0) != "" {
+		t.Fatal("sin espacio debía ser vacío")
 	}
 }

@@ -96,7 +96,7 @@ func (e *Engine) Memory(ctx context.Context, section string) (text string, lines
 	}
 	frags, dropped := memory.Prune(frags, e.regularFile)
 	text, lines = memory.Assemble(frags, section, memory.MaxLines)
-	if d := memory.DroppedText(dropped, section); d != "" {
+	if d := memory.DroppedText(dropped, section, memory.MaxLines-lines); d != "" {
 		text = strings.TrimRight(text, "\n") + "\n\n" + d
 	}
 	return text, lines, nil

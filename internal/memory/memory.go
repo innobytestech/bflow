@@ -236,17 +236,51 @@ func Prune(frags []Fragment, exists func(rel string) bool) ([]Fragment, []Droppe
 	return out, dropped
 }
 
-// DroppedText lista las descartadas de la sección (todas si section es "").
-func DroppedText(d []Dropped, section string) string {
-	var b strings.Builder
+// DroppedText lista las descartadas de la sección (todas si section es ""),
+// agrupando las que tienen la misma sección y las mismas rutas faltantes. Usa a
+// lo más max líneas; si no caben, cierra con "... y N más" (N son grupos).
+func DroppedText(d []Dropped, section string, max int) string {
+	type group struct {
+		key, paths string
+		ids        []string
+	}
+	var groups []*group
 	for _, x := range d {
 		if section != "" && x.Key != section {
 			continue
 		}
-		if b.Len() == 0 {
-			b.WriteString("Descartadas por rutas que ya no existen:\n")
+		paths := strings.Join(x.Missing, ", ")
+		var g *group
+		for _, c := range groups {
+			if c.key == x.Key && c.paths == paths {
+				g = c
+				break
+			}
 		}
-		b.WriteString("- " + x.ID + ": " + strings.Join(x.Missing, ", ") + "\n")
+		if g == nil {
+			g = &group{key: x.Key, paths: paths}
+			groups = append(groups, g)
+		}
+		g.ids = append(g.ids, x.ID)
+	}
+	if len(groups) == 0 || max <= 0 {
+		return ""
+	}
+	more := func(n int) string { return fmt.Sprintf("... y %d más\n", n) }
+	if max == 1 {
+		return more(len(groups))
+	}
+	show := len(groups)
+	if show+1 > max {
+		show = max - 2
+	}
+	var b strings.Builder
+	b.WriteString("Descartadas por rutas que ya no existen:\n")
+	for _, g := range groups[:show] {
+		b.WriteString("- " + strings.Join(g.ids, ", ") + ": " + g.paths + "\n")
+	}
+	if show < len(groups) {
+		b.WriteString(more(len(groups) - show))
 	}
 	return b.String()
 }
