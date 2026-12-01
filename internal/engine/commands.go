@@ -163,8 +163,7 @@ func (e *Engine) Reject(ctx context.Context, id string, o RejectOpts) (Outcome, 
 	return out, nil
 }
 
-// closeHandoff cierra la gate handoff: marca la spec (suffix; solo si la
-// salida la cambia) y deja la línea en decisions.md. Los fallos son avisos.
+// Un fallo al escribir la spec o decisions.md no revierte la transición.
 func (e *Engine) closeHandoff(id, suffix, what, note string, out *Outcome) {
 	if what != "relanzar implementer" {
 		if rec, err := e.Store.Load(id); err == nil {
