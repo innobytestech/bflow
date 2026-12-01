@@ -354,3 +354,16 @@ func TestEvalReviewerSpec(t *testing.T) {
 		t.Errorf("sin ajustes toma el catálogo del reviewer: %q %q", def.Model, def.Effort)
 	}
 }
+
+func TestImplementerCraftExistingTests(t *testing.T) {
+	specs, err := Build(flow.DefaultConfig(), nil, testutil.TempDir(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := byName(t, specs)["implementer"].Body
+	for _, want := range []string{"Pruebas existentes modificadas", "estado final (rojo)", "solo compatibilidad", "estado intermedio"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("el oficio del implementer no dice %q", want)
+		}
+	}
+}

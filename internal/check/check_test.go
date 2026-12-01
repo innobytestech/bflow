@@ -52,6 +52,9 @@ func (g *fakeGit) DiffNames(context.Context, string) ([]string, error) { return 
 func (g *fakeGit) DiffKept(context.Context, string, []string) ([]string, error) {
 	return nil, nil
 }
+func (g *fakeGit) DiffModified(context.Context, string) ([]string, error) {
+	return nil, nil
+}
 func (g *fakeGit) ChangedSince(context.Context, string, []string) ([]string, error) {
 	return g.changed, nil
 }
