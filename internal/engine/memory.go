@@ -35,7 +35,9 @@ func (e *Engine) regularFile(rel string) bool {
 }
 
 // Memory arma la memoria del repo con los fragmentos specs/*/memory.md. section
-// "" son todas; si no es una clave válida falla listando las válidas.
+// "" son todas; si no es una clave válida falla listando las válidas. Las
+// viñetas cuyas rutas ya no existen se descartan y se listan después del
+// envoltorio; las que tienen algunas rutas inexistentes se marcan.
 func (e *Engine) Memory(ctx context.Context, section string) (text string, lines int, err error) {
 	if section != "" {
 		ok := false

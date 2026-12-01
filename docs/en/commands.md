@@ -20,7 +20,7 @@
 | `drop <ID> --note "reason"` | Drops a task without finishing it. |
 | `freeze [ID] [--allow <file>]` | Re-freezes contract tests as they currently are; `--allow` lets you modify one once. Human only. |
 | `show [ID] task\|brief\|spec\|contract\|review-map\|questions\|decisions\|discovery\|check\|scout [--section s]` | Shows an artifact. |
-| `show memory [--section mapa\|convenciones\|trampas\|decisiones]` | Shows the repo memory, assembled from `specs/*/memory.md` (150 lines at most). Works without an active task. |
+| `show memory [--section mapa\|convenciones\|trampas\|decisiones]` | Shows the repo memory, assembled from `specs/*/memory.md` (150 lines at most). Drops bullets whose cited paths no longer exist and lists them apart; marks bullets that cite some missing paths. Works without an active task. |
 | `task add "title" [--description t]` | Creates a task (trackers that support it, such as local). |
 | `task list` | Lists open tasks in the tracker. |
 | `sync [ID]` | Retries pending changes with tracker. |
