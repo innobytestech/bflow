@@ -181,7 +181,10 @@ func (g *Git) RemoveWorktree(ctx context.Context, dir string) error {
 
 // WorktreeDirty lista lo modificado o sin seguimiento del worktree dir.
 func (g *Git) WorktreeDirty(ctx context.Context, dir string) ([]string, error) {
-	return nil, nil
+	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+		return nil, fmt.Errorf("el worktree %s no existe", dir)
+	}
+	return (&Git{Dir: dir}).Dirty(ctx, nil)
 }
 
 // Tracked dice si path está versionado.

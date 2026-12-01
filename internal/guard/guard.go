@@ -581,6 +581,10 @@ func edit(a Action, c Context) Decision {
 	if (base == ".env" || strings.HasPrefix(base, ".env.")) && base != ".env.example" {
 		return deny("env_file", "%s puede tener secretos: no se edita desde un agente.", p)
 	}
+	if c.StateRoot != "" && !sameDir(c.Root, c.StateRoot) && strings.HasPrefix(p, ".bflow/tasks/") {
+		good := strings.TrimSuffix(strings.ReplaceAll(c.StateRoot, `\`, "/"), "/") + "/" + p
+		return deny("bflow_in_worktree", "%s está en el .bflow del worktree: bflow no lo lee. Escríbelo en %s (arg task_dir).", p, good)
+	}
 	if (p == ".bflow" || strings.HasPrefix(p, ".bflow/")) && !agentArtifact(p) && !evalOutArtifact(p) {
 		return deny("bflow_state", "%s es estado de bflow: cámbialo con sus comandos (report, approve, block…), no a mano. Los agentes solo escriben %s en .bflow/tasks/<ID>/.",
 			p, strings.Join(flow.AgentArtifacts, ", "))

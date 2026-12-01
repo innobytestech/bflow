@@ -182,6 +182,9 @@ func interleave(fs *flag.FlagSet, args []string) []string {
 }
 
 func emit(env *Env, asJSON bool, e output.Envelope) int {
+	if !asJSON && e.Tag != "" {
+		e.Text = tagLines(bannerForWriter(env.Stdout, asJSON), e.Tag, e.Text)
+	}
 	if err := output.Write(env.Stdout, e, asJSON); err != nil {
 		fmt.Fprintln(env.Stderr, err)
 		return output.ExitError

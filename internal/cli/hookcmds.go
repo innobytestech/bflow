@@ -306,7 +306,7 @@ func recordReads(c *Ctx, cfg *config.Config, acts []guard.Action, cwd string, re
 
 // guardContext arma lo que el guard sabe del repo, sin la fase de la tarea.
 func guardContext(cfg *config.Config) guard.Context {
-	gc := guard.Context{Root: cfg.Root, Protected: cfg.VCS.ProtectedBranches, ProtectedPaths: cfg.Guard.ProtectedPaths,
+	gc := guard.Context{Root: cfg.Root, StateRoot: config.MainRoot(cfg.Root), Protected: cfg.VCS.ProtectedBranches, ProtectedPaths: cfg.Guard.ProtectedPaths,
 		TestPatterns: cfg.Guard.TestPatterns, ForbidCoauthor: cfg.Guard.ForbidCoauthor, StrictLeader: cfg.Guard.StrictLeader,
 		MaxDiffLines: cfg.Guard.MaxDiffLines, DiffLines: func() (int, error) { return diffLines(cfg) }}
 	for _, st := range cfg.Check.Steps {

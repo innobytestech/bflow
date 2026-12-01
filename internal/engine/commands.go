@@ -240,7 +240,12 @@ func (e *Engine) Report(ctx context.Context, id string, o ReportOpts) (Outcome, 
 			return nil
 		}
 	}
+	var rescued []string
+	if rec, lerr := e.Store.Load(id); lerr == nil {
+		rescued = e.rescueArtifacts(rec)
+	}
 	out, err := e.applyWith(ctx, id, ev, "", after)
+	out.Warnings = append(rescued, out.Warnings...)
 	if err == nil && o.File != "" {
 		_ = e.Store.Append(store.Entry{TS: e.now(), ID: id, Event: "report_file", Agent: o.Agent, By: e.User, Data: map[string]any{"file": o.File}})
 	}
@@ -275,6 +280,7 @@ func (e *Engine) Drop(ctx context.Context, id, note string) (Outcome, error) {
 	if pr := out.Record.PR; pr != nil && !pr.Merged {
 		out.Warnings = append(out.Warnings, "el PR "+pr.URL+" sigue abierto; ciérralo a mano si ya no sirve")
 	}
+	out.Warnings = append(out.Warnings, e.dropWorktree(ctx, *out.Record)...)
 	return out, nil
 }
 
@@ -364,6 +370,12 @@ func (e *Engine) view(rec store.Record) View {
 	if rec.Flow.Block != nil {
 		v.Blocked = rec.Flow.Block.Reason
 		v.BlockedFrom = rec.Flow.Block.From
+	}
+	v.Worktree = rec.Worktree
+	var since time.Time
+	v.Turn, v.Waiting, since = waitingFor(v)
+	if !since.IsZero() {
+		v.WaitingSince = &since
 	}
 	return v
 }

@@ -171,7 +171,8 @@ func (e *Engine) carrySpec(ctx context.Context, wt vcs.Worktrees, s flow.State, 
 	return moved, nil
 }
 
-// dropWorktree quita el worktree de una tarea terminada si no tiene cambios.
+// dropWorktree quita el worktree de una tarea terminada si no tiene cambios y
+// borra la carpeta que git deje. Nunca falla: todo problema vuelve como aviso.
 func (e *Engine) dropWorktree(ctx context.Context, rec store.Record) []string {
 	wt, ok := e.Git.(vcs.Worktrees)
 	if !ok || rec.Worktree == "" {
@@ -180,25 +181,121 @@ func (e *Engine) dropWorktree(ctx context.Context, rec store.Record) []string {
 	if _, err := os.Stat(rec.Worktree); err != nil {
 		return nil
 	}
-	if sameDir(rec.Worktree, e.Cfg.Root) {
+	if sameDir(rec.Worktree, e.here()) {
 		return []string{"el worktree " + rec.Worktree + " sigue: bflow corre dentro de él; quítalo con git worktree remove"}
 	}
-	if err := wt.RemoveWorktree(ctx, rec.Worktree); err != nil {
-		return []string{"el worktree " + rec.Worktree + " no se quitó (" + err.Error() + "); revísalo y quítalo con git worktree remove"}
+	warns := e.rescueArtifacts(rec)
+	dirty, err := wt.WorktreeDirty(ctx, rec.Worktree)
+	if err != nil {
+		return append(warns, "el worktree "+rec.Worktree+" no se borró: no se pudo saber si tiene cambios ("+err.Error()+")")
 	}
-	return []string{"worktree quitado: " + rec.Worktree}
+	if len(dirty) > 0 {
+		shown := dirty[:min(len(dirty), 5)]
+		list := strings.Join(shown, ", ")
+		if len(dirty) > len(shown) {
+			list += fmt.Sprintf(" y %d más", len(dirty)-len(shown))
+		}
+		return append(warns, "el worktree "+rec.Worktree+" tiene cambios sin commitear ("+list+"); no se borró")
+	}
+	if err := wt.RemoveWorktree(ctx, rec.Worktree); err != nil {
+		return append(warns, "el worktree "+rec.Worktree+" no se quitó ("+err.Error()+"); revísalo y quítalo con git worktree remove")
+	}
+	if _, err := os.Stat(rec.Worktree); err == nil && e.safeToRemove(rec.Worktree) {
+		if err := os.RemoveAll(rec.Worktree); err != nil {
+			return append(warns, "git quitó el worktree pero la carpeta "+rec.Worktree+" quedó ("+err.Error()+"); bórrala a mano")
+		}
+	}
+	if _, err := os.Stat(rec.Worktree); err == nil {
+		return append(warns, "git quitó el worktree pero la carpeta "+rec.Worktree+" quedó; bórrala a mano")
+	}
+	return append(warns, "worktree quitado: "+rec.Worktree)
 }
 
 // rescueArtifacts mueve al .bflow principal los artefactos de agente que el
 // agente dejó en el .bflow del worktree, y devuelve un aviso por cada uno.
+// Gana el más nuevo por fecha de modificación; con empate manda el principal.
+// La copia del worktree se borra siempre.
 func (e *Engine) rescueArtifacts(rec store.Record) []string {
-	return nil
+	if rec.Worktree == "" || e.Store == nil {
+		return nil
+	}
+	id := rec.Flow.ID
+	mainDir, err := e.Store.Path(id, "")
+	if err != nil {
+		return nil
+	}
+	wtDir := filepath.Join(rec.Worktree, ".bflow", "tasks", id)
+	if sameDir(wtDir, mainDir) {
+		return nil
+	}
+	var warns []string
+	_ = filepath.WalkDir(wtDir, func(p string, d os.DirEntry, err error) error {
+		if err != nil || !d.Type().IsRegular() {
+			return nil
+		}
+		r, err := filepath.Rel(wtDir, p)
+		if err != nil {
+			return nil
+		}
+		rel := filepath.ToSlash(r)
+		if !flow.IsAgentArtifact(rel) {
+			return nil
+		}
+		info, err := d.Info()
+		if err != nil {
+			return nil
+		}
+		dst, err := e.Store.Path(id, rel)
+		if err != nil {
+			return nil
+		}
+		if mi, err := os.Stat(dst); err == nil && !info.ModTime().After(mi.ModTime()) {
+			_ = os.Remove(p)
+			return nil
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return nil
+		}
+		if err := e.Store.WriteFile(id, rel, b); err != nil {
+			warns = append(warns, "no se pudo mover "+rel+" al .bflow principal: "+err.Error())
+			return nil
+		}
+		_ = os.Chtimes(dst, info.ModTime(), info.ModTime())
+		_ = os.Remove(p)
+		warns = append(warns, "movido al .bflow principal: "+rel+" (el agente lo escribió en el worktree)")
+		return nil
+	})
+	return warns
 }
 
 // safeToRemove dice si dir se puede borrar sin llevarse el árbol principal, el
 // árbol desde donde corre bflow, un ancestro de ellos o la raíz de un volumen.
 func (e *Engine) safeToRemove(dir string) bool {
+	if dir == "" || filepath.Dir(filepath.Clean(dir)) == filepath.Clean(dir) {
+		return false
+	}
+	for _, keep := range []string{e.stateRoot(), e.here(), e.Cfg.Root} {
+		if keep == "" {
+			continue
+		}
+		if sameDir(dir, keep) || isAncestor(dir, keep) {
+			return false
+		}
+	}
 	return true
+}
+
+// isAncestor dice si anc contiene a p, sin distinguir mayúsculas.
+func isAncestor(anc, p string) bool {
+	n := func(s string) string {
+		if abs, err := filepath.Abs(s); err == nil {
+			s = abs
+		}
+		return strings.ToLower(filepath.Clean(s))
+	}
+	rel, err := filepath.Rel(n(anc), n(p))
+	return err == nil && rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 // Trees son los árboles que el guard protege además del actual: el principal,
@@ -227,16 +324,16 @@ func (e *Engine) Trees() []guard.Tree {
 // subagente hereda la carpeta de la sesión principal, así que sin esto editaría
 // y commitearía en la rama equivocada.
 func withTaskArgs(rec store.Record, taskDir string, n output.Next) output.Next {
-	if rec.Worktree == "" {
-		return n
-	}
 	agents := make([]output.AgentCall, len(n.Agents))
 	for i, a := range n.Agents {
 		args := make(map[string]string, len(a.Args)+1)
 		for k, v := range a.Args {
 			args[k] = v
 		}
-		args["worktree"] = rec.Worktree
+		args["task_dir"] = taskDir
+		if rec.Worktree != "" {
+			args["worktree"] = rec.Worktree
+		}
 		a.Args = args
 		agents[i] = a
 	}

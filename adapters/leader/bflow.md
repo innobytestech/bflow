@@ -20,6 +20,11 @@ Si el `next` trae `clear: true`, la gate acaba de avanzar la fase: el estado ya 
 
 Si un comando sale con código 2, muestra `data.reason` y pregunta cómo seguir; repetirlo igual dará el mismo rechazo.
 
+Si el `next` trae `task`, empieza cada mensaje al humano sobre ese paso con `[<task>]`.
+
+## sessions
+Escribe `display` tal cual; pregunta con {{ask_tool}} y corre el `command` elegido.
+
 ## discovery
 Pregunta hasta 3 cosas por tanda (alcance, datos clave, errores, restricciones), cada una con tu recomendación. Lee primero `bflow show <id> scout`; pregunta solo lo que el reporte y el repo no contestan. Al cerrar, pasa el discovery completo por stdin al comando de la opción; no lo guardes en un archivo.
 

@@ -165,7 +165,7 @@ El documenter actualiza `docs/es/comandos.md`, `docs/en/commands.md` (status sin
 
 ## Tasks
 
-- [ ] T1 Contrato (R1-R20):
+- [x] T1 Contrato (R1-R20):
   - Firmas: `withTaskArgs`, `rescueArtifacts`, `dropWorktree` → `[]string`, `safeToRemove`, `Worktrees.WorktreeDirty` (git y fakes), `View.{Turn,Waiting,WaitingSince,Worktree}`, `output.Next.Task`, `output.Envelope.Tag`, `engine.SessionsNext`, `Engine.OpenCount`, `guard.Context.StateRoot`, `taskColor`, `paintTask`, `tagLines`, `renderSessions` y `renderPanel(rep, m)`. Todas como stubs.
   - Pruebas en rojo:
     - `internal/engine/worktree_test.go`: `TestNextArgsTaskDir`, `TestReportRescuesWorktreeArtifacts`, `TestRescueKeepsNewerMain`, `TestDropWorktreeDirtyKeeps`, `TestDropWorktreeRemovesLeftoverDir`, `TestDropWorktreeRefusesStateRoot`, `TestCloseOutsideDropsWorktree` y `TestDropTaskDropsWorktree`.
@@ -177,19 +177,19 @@ El documenter actualiza `docs/es/comandos.md`, `docs/en/commands.md` (status sin
     - `internal/adapters/vcs/git/git_test.go`: `TestWorktreeDirty`.
     - `cmd/bflow/e2e_worktree_cleanup_test.go`: `TestE2EWorktreeCleanupOnClose`.
   - Ajustes a las pruebas existentes de "Pruebas existentes que cambian".
-- [ ] T2 Artefactos (R1, R3-R5, R12):
+- [x] T2 Artefactos (R1, R3-R5, R12):
   - `withTaskArgs` en `withDisplay`.
   - `rescueArtifacts` y su llamada en `Report`.
   - Quitar el respaldo de `existingTestsCheck`.
-- [ ] T3 Contrato de agentes y guard (R2, R6):
+- [x] T3 Contrato de agentes y guard (R2, R6):
   - Texto de `contract()`, `craft/documenter.md` y `universal_tail.md`.
   - Regla `bflow_in_worktree` y `StateRoot` en el `Context` del hook.
   - Correr `bflow render`.
-- [ ] T4 Limpieza (R7-R11): `WorktreeDirty` en git, `dropWorktree` nuevo con `safeToRemove`, y las llamadas desde `closeOutside` y `Drop`.
-- [ ] T5 Panel de sesiones (R13-R16):
+- [x] T4 Limpieza (R7-R11): `WorktreeDirty` en git, `dropWorktree` nuevo con `safeToRemove`, y las llamadas desde `closeOutside` y `Drop`.
+- [x] T5 Panel de sesiones (R13-R16):
   - Campos de `View` y `waitingFor`.
   - `renderSessions` y `SessionsNext` en `runStatus`.
   - `Next.Task` en `withDisplay`.
   - Sección `sessions` y regla `[<task>]` en `adapters/leader/bflow.md`.
-- [ ] T6 Color (R17-R20): `taskcolor.go`, `Envelope.Tag` en los envelopes de tarea y en `emit`, y `renderPanel` sin emojis.
-- [ ] T7 Check completo en verde; el e2e con worktree real cubre merge y drop en Windows con una ruta con espacios (R7-R10).
+- [x] T6 Color (R17-R20): `taskcolor.go`, `Envelope.Tag` en los envelopes de tarea y en `emit`, y `renderPanel` sin emojis.
+- [x] T7 Check completo en verde; el e2e con worktree real cubre merge y drop en Windows con una ruta con espacios (R7-R10).
