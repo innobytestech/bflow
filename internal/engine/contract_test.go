@@ -226,19 +226,19 @@ func TestContractNoT1FilesOpensGate(t *testing.T) {
 func TestContractStemMatch(t *testing.T) {
 	const bas = "src/tests/modTestOrderQuote.bas"
 	yaml := "stack: go\nguard:\n  test_patterns: [\"modTest*.bas\"]\ncheck:\n  steps:\n    - { name: vet, run: \"x\" }\n    - { name: test, run: \"y\" }\n"
-	run := func(line string) (Outcome, error, *env, string) {
+	run := func(line string) (*env, string, Outcome, error) {
 		res := &check.Result{SHA: "abc", Result: "FAIL", Steps: steps("pass", "fail", "pass", line)}
 		v, id := contractEnv(t, yaml, &fakeContract{res: res, fresh: true})
 		v.e.Git = &fakeGit{branch: "feature/T-1", diff: []string{bas}}
 		put(t, v, bas, []byte("Sub Test_X()\nEnd Sub\n"))
 		o, err := contractReady(v, id)
-		return o, err, v, id
+		return v, id, o, err
 	}
-	o, err, v, id := run("--- FAIL: modTestOrderQuote.Test_CreateQuoteForOrder_LigaAmbosLados")
+	v, id, o, err := run("--- FAIL: modTestOrderQuote.Test_CreateQuoteForOrder_LigaAmbosLados")
 	if err != nil || o.To != flow.Implementing || !slices.Contains(v.e.Frozen(id), bas) {
 		t.Fatalf("la raíz debe contar: %v %+v", err, o)
 	}
-	_, err, _, _ = run("--- FAIL: modTestOrderQuoteX.Y")
+	_, _, _, err = run("--- FAIL: modTestOrderQuoteX.Y")
 	if rj := rejectionOf(t, err); rj.Code != "contract_green" {
 		t.Fatalf("raíz distinta no cuenta: %s", rj.Code)
 	}
