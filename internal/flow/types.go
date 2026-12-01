@@ -58,6 +58,7 @@ const (
 	GateQuestions   Gate = "questions"   // preguntas de producto, antes de ver el código
 	GateWalkthrough Gate = "walkthrough" // aprobar el PR
 	GateRepro       Gate = "repro"       // hotfix sin prueba de reproducción
+	GateHandoff     Gate = "handoff"     // tareas que el agente entrega a la sesión principal o a una persona
 	// GateBudget no es un gate pendiente normal: no pasa por pendingGate ni
 	// pisa el gate que ya estuviera abierto (GH-16).
 	GateBudget Gate = "budget"
@@ -194,6 +195,8 @@ type Event struct {
 	Options    []string `json:"options,omitempty"`     // report NEEDS_DECISION
 	ContractOK bool     `json:"contract_ok,omitempty"` // report CONTRACT_READY: el engine validó el contrato
 	CheckOK    bool     `json:"check_ok,omitempty"`    // report DONE en implementing: check verificado en HEAD
+
+	Handoff []string `json:"handoff,omitempty"` // report DONE en implementing: tareas con la marca (requiere: ...)
 
 	NoRepro string `json:"no_repro,omitempty"` // report DONE en hotfix: motivo para cerrar sin prueba de reproducción
 

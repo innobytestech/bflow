@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -115,4 +116,27 @@ func openTasks(e *Engine, rec store.Record) []string {
 		}
 	}
 	return open
+}
+
+// HandoffRe reconoce la marca de una tarea que el agente no puede hacer.
+var HandoffRe = regexp.MustCompile(`(?i)\(requiere:\s*[^)\s][^)]*\)`)
+
+// classifyTasks separa las líneas "- [ ]" de Tasks: con la marca de handoff o sin ella.
+func classifyTasks(tasks string) (open, handoff []string) {
+	return nil, nil
+}
+
+// handoffTasks devuelve todas las tareas abiertas con la marca de handoff.
+func handoffTasks(e *Engine, rec store.Record) []string {
+	return nil
+}
+
+// flipHandoff marca [x] las tareas con la marca dentro de Tasks y les agrega suffix.
+func flipHandoff(spec, suffix string) (string, int) {
+	return spec, 0
+}
+
+// markHandoff reescribe la spec de rec con flipHandoff.
+func (e *Engine) markHandoff(rec store.Record, suffix string) (int, error) {
+	return 0, nil
 }
