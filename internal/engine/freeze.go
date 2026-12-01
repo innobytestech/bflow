@@ -118,7 +118,7 @@ type AllowOpts struct {
 }
 
 // Allow deja cambiar una vez las pruebas congeladas pedidas y, si hay una gate
-// decision pendiente, la aprueba con la opción que las pedía.
+// de decisión pendiente, la aprueba con la opción que las pedía.
 func (e *Engine) Allow(ctx context.Context, id string, o AllowOpts) (Outcome, error) {
 	return Outcome{}, errors.New("Allow: sin implementar")
 }
