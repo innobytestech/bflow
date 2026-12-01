@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -100,20 +101,15 @@ func (e *Engine) nudgeReason(rec store.Record, agent string, n int) string {
 	return b.String()
 }
 
-// openTasks devuelve hasta 5 tareas sin marcar de la spec.
+// openTasks devuelve hasta 5 tareas abiertas sin la marca de handoff.
 func openTasks(e *Engine, rec store.Record) []string {
 	tasks, err := e.specSection(rec, "tasks")
 	if err != nil {
 		return nil
 	}
-	var open []string
-	for _, l := range strings.Split(tasks, "\n") {
-		if t := strings.TrimSpace(l); strings.HasPrefix(t, "- [ ]") {
-			open = append(open, t)
-			if len(open) == 5 {
-				break
-			}
-		}
+	open, _ := classifyTasks(tasks)
+	if len(open) > 5 {
+		open = open[:5]
 	}
 	return open
 }
@@ -123,20 +119,59 @@ var HandoffRe = regexp.MustCompile(`(?i)\(requiere:\s*[^)\s][^)]*\)`)
 
 // classifyTasks separa las líneas "- [ ]" de Tasks: con la marca de handoff o sin ella.
 func classifyTasks(tasks string) (open, handoff []string) {
-	return nil, nil
+	for _, l := range strings.Split(tasks, "\n") {
+		t := strings.TrimSpace(l)
+		if !strings.HasPrefix(t, "- [ ]") {
+			continue
+		}
+		if HandoffRe.MatchString(t) {
+			handoff = append(handoff, t)
+		} else {
+			open = append(open, t)
+		}
+	}
+	return open, handoff
 }
 
 // handoffTasks devuelve todas las tareas abiertas con la marca de handoff.
 func handoffTasks(e *Engine, rec store.Record) []string {
-	return nil
+	tasks, err := e.specSection(rec, "tasks")
+	if err != nil {
+		return nil
+	}
+	_, h := classifyTasks(tasks)
+	return h
 }
 
 // flipHandoff marca [x] las tareas con la marca dentro de Tasks y les agrega suffix.
 func flipHandoff(spec, suffix string) (string, int) {
-	return spec, 0
+	lines := strings.Split(strings.ReplaceAll(spec, "\r\n", "\n"), "\n")
+	in, n := false, 0
+	for i, l := range lines {
+		if strings.HasPrefix(l, "## ") {
+			in = strings.EqualFold(strings.TrimSpace(l), "## Tasks")
+			continue
+		}
+		t := strings.TrimSpace(l)
+		if in && strings.HasPrefix(t, "- [ ]") && HandoffRe.MatchString(t) {
+			lead := l[:strings.Index(l, "- [ ]")]
+			lines[i] = lead + "- [x]" + strings.TrimRight(strings.TrimPrefix(t, "- [ ]"), " 	") + suffix
+			n++
+		}
+	}
+	return strings.Join(lines, "\n"), n
 }
 
 // markHandoff aplica flipHandoff al archivo de requisitos de rec.
 func (e *Engine) markHandoff(rec store.Record, suffix string) (int, error) {
-	return 0, nil
+	path := e.specAbs(rec.Flow)
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return 0, err
+	}
+	out, n := flipHandoff(string(raw), suffix)
+	if n == 0 {
+		return 0, nil
+	}
+	return n, store.WriteAtomic(path, []byte(out))
 }

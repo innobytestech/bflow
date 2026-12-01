@@ -80,8 +80,8 @@ Una gate es un punto donde el flujo se detiene hasta que una persona decide. Qu�
 
 | Carril | Gates fijas | Gates condicionales |
 |---|---|---|
-| `full` | 5: carril, discovery, spec, preguntas de producto y walkthrough | decisión, rondas, `contract`, `pause`, `budget` |
-| `light` | 4: carril, spec, preguntas de producto y walkthrough | decisión, rondas, `pause`, `budget` |
+| `full` | 5: carril, discovery, spec, preguntas de producto y walkthrough | decisión, rondas, `contract`, `pause`, `budget`, `handoff` |
+| `light` | 4: carril, spec, preguntas de producto y walkthrough | decisión, rondas, `pause`, `budget`, `handoff` |
 | `hotfix` | 3: carril, preguntas de producto y walkthrough | decisión, rondas, `pause`, `budget`, `repro` |
 
 La gate de carril no aparece si la tarea se crea o se arranca con `--lane`. Las condicionales:
@@ -92,6 +92,7 @@ La gate de carril no aparece si la tarea se crea o se arranca con `--lane`. Las 
 - **`pause`:** solo si una persona corrió `bflow pause <ID>` (o si un carril de `bflow.yaml` declara la fase `paused`). Detiene la tarea antes de la revisión de calidad.
 - **`budget`:** solo si `flow.budget` está configurado y una fase lo pasa.
 - **`repro` (solo hotfix):** solo si el implementer reporta `DONE --no-repro "<motivo>"`.
+- **`handoff` (full y light):** el implementer dejó tareas `- [ ] ... (requiere: sesión principal)` que no puede hacer y reportó DONE. Una tarea abierta sin esa marca rechaza el DONE con `tasks_open`. Salidas, todas con `--note`: `approve --gate handoff` (hecha: bflow marca `[x]`), `reject --gate handoff` (relanza al implementer) y `reject --gate handoff --to quality` (descartada: bflow marca `[x] ... (descartada)`). La nota queda en `decisions.md`.
 
 ### Contrato T1: test-first por contrato
 

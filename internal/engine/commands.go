@@ -122,7 +122,10 @@ func (e *Engine) Approve(ctx context.Context, id string, o ApproveOpts) (Outcome
 			out.Warnings = append(out.Warnings, "no se pudo guardar decisions.md: "+err.Error())
 		}
 	}
-	if pending != nil && pending.Name != flow.GateDecision && pending.Name != flow.GateQuestions && strings.TrimSpace(o.Note) != "" {
+	if pending != nil && pending.Name == flow.GateHandoff {
+		e.closeHandoff(id, "", "hecha", o.Note, &out)
+	}
+	if pending != nil && pending.Name != flow.GateDecision && pending.Name != flow.GateQuestions && pending.Name != flow.GateHandoff && strings.TrimSpace(o.Note) != "" {
 		line := fmt.Sprintf("- %s · gate %s: %s (%s)\n", e.now().Format("2006-01-02"), pending.Name, oneLine(o.Note), e.User)
 		if err := e.appendFile(id, "decisions.md", "# Decisiones en vuelo\n\n", line); err != nil {
 			out.Warnings = append(out.Warnings, "no se pudo guardar decisions.md: "+err.Error())
@@ -144,7 +147,36 @@ func (e *Engine) Reject(ctx context.Context, id string, o RejectOpts) (Outcome, 
 	if o.Gate == string(flow.GateBudget) {
 		return e.rejectBudget(id, o.Note)
 	}
-	return e.apply(ctx, id, flow.Event{Kind: flow.EvReject, Gate: flow.Gate(o.Gate), To: flow.Phase(o.To), Note: o.Note}, "")
+	var pending *flow.PendingGate
+	if rec, err := e.Store.Load(id); err == nil {
+		pending = rec.Flow.Gate
+	}
+	out, err := e.apply(ctx, id, flow.Event{Kind: flow.EvReject, Gate: flow.Gate(o.Gate), To: flow.Phase(o.To), Note: o.Note}, "")
+	if err != nil || pending == nil || pending.Name != flow.GateHandoff {
+		return out, err
+	}
+	if o.To == string(flow.Quality) {
+		e.closeHandoff(id, " (descartada)", "descartada", o.Note, &out)
+	} else {
+		e.closeHandoff(id, "", "relanzar implementer", o.Note, &out)
+	}
+	return out, nil
+}
+
+// closeHandoff cierra la gate handoff: marca la spec (suffix; solo si la
+// salida la cambia) y deja la línea en decisions.md. Los fallos son avisos.
+func (e *Engine) closeHandoff(id, suffix, what, note string, out *Outcome) {
+	if what != "relanzar implementer" {
+		if rec, err := e.Store.Load(id); err == nil {
+			if _, err := e.markHandoff(rec, suffix); err != nil {
+				out.Warnings = append(out.Warnings, "no se pudo marcar la spec: "+err.Error())
+			}
+		}
+	}
+	line := fmt.Sprintf("- %s · gate handoff: %s: %s (%s)\n", e.now().Format("2006-01-02"), what, oneLine(note), e.User)
+	if err := e.appendFile(id, "decisions.md", "# Decisiones en vuelo\n\n", line); err != nil {
+		out.Warnings = append(out.Warnings, "no se pudo guardar decisions.md: "+err.Error())
+	}
 }
 
 // ScoutMaxLines es el tope de líneas del reporte del scout.

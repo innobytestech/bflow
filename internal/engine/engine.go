@@ -206,6 +206,7 @@ func (e *Engine) applyWith(ctx context.Context, id string, ev flow.Event, slug s
 					return rej
 				}
 			}
+			ev.Handoff = handoffTasks(e, *rec)
 			ev.CheckOK = true
 			refreeze = true
 		}
