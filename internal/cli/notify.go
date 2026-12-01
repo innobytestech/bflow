@@ -2,13 +2,17 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"time"
 
 	"innobytes.tech/bflow/internal/engine"
 	"innobytes.tech/bflow/internal/flow"
+	"innobytes.tech/bflow/internal/output"
+	"innobytes.tech/bflow/internal/store"
 )
 
 // Aviso al humano cuando una tarea espera su decisión. Corre al terminar el
@@ -29,6 +33,8 @@ var gateAction = map[string]string{
 	string(flow.GateRounds):      "decidir tras varias rondas de calidad rechazadas",
 	string(flow.GateQuestions):   "contestar las preguntas de producto",
 	string(flow.GateWalkthrough): "recorrer el cambio y aprobar el PR",
+	"freeze_allow":               "correr bflow freeze --allow",
+	"budget":                     "decidir sobre el presupuesto",
 }
 
 // humanAction dice qué espera la tarea de la persona ("" si nada).
@@ -37,12 +43,18 @@ func humanAction(v engine.View) string {
 	case v.Blocked != "":
 		return "desbloquear la tarea: " + truncate(v.Blocked, 80)
 	case v.Gate != "":
-		if a, ok := gateAction[v.Gate]; ok {
-			return a
-		}
-		return "decidir la gate " + v.Gate
+		return gateText(v.Gate)
+	case v.Next.Action == output.ActionAsk && v.Next.Gate != "":
+		return gateText(v.Next.Gate)
 	}
 	return ""
+}
+
+func gateText(g string) string {
+	if a, ok := gateAction[g]; ok {
+		return a
+	}
+	return "decidir la gate " + g
 }
 
 // notifyCmd arma el comando que muestra la notificación. El texto va en
@@ -83,9 +95,31 @@ type waiting struct {
 	Since  time.Time // GateSince; si es cero, *v.Since (bloqueo, freeze_allow)
 }
 
+// age es "<pref><dur>" desde que empezó la espera; vacío si no se sabe cuándo.
+func (w waiting) age(now time.Time, pref string) string {
+	if w.Since.IsZero() {
+		return ""
+	}
+	return pref + dur(now.Sub(w.Since))
+}
+
 // waitingFor dice si la tarea espera a una persona y desde cuándo.
 func waitingFor(v engine.View) (waiting, bool) {
-	return waiting{}, false
+	w := waiting{Action: humanAction(v), Since: v.GateSince}
+	switch {
+	case w.Action == "":
+		return waiting{}, false
+	case v.Blocked != "":
+		w.Gate = "blocked"
+	case v.Gate != "":
+		w.Gate = v.Gate
+	default:
+		w.Gate = v.Next.Gate
+	}
+	if w.Since.IsZero() && v.Since != nil {
+		w.Since = *v.Since
+	}
+	return w, true
 }
 
 // notified recuerda, por tarea, la última espera avisada y el último aviso.
@@ -99,7 +133,50 @@ type notified struct {
 // remind <= 0 apaga los recordatorios. Toma el lock notified.json.lock (2 s).
 func notifyViews(storeDir string, views []engine.View, remind time.Duration, now time.Time,
 	send func(title, body string) error) []string {
-	return nil
+	p := filepath.Join(storeDir, "cache", "notified.json")
+	if store.EnsureDirFor(p) != nil {
+		return nil
+	}
+	unlock, err := store.LockFile(p+".lock", 2*time.Second, time.Minute)
+	if err != nil {
+		return nil
+	}
+	defer unlock()
+	// Un formato viejo (un solo objeto) no se lee como mapa: se descarta.
+	old := map[string]notified{}
+	if b, err := os.ReadFile(p); err == nil {
+		_ = json.Unmarshal(b, &old)
+	}
+	next := map[string]notified{}
+	var sent []string
+	for _, v := range views {
+		w, ok := waitingFor(v)
+		if !ok {
+			continue
+		}
+		cur := notified{What: w.Gate + "|" + v.Blocked, Since: w.Since}
+		prev, had := old[v.ID]
+		body := ""
+		switch {
+		case !had || prev.What != cur.What || !prev.Since.Equal(cur.Since) || prev.Last.IsZero():
+			body = "Espera tu decisión: " + w.Action
+		case remind > 0 && now.Sub(prev.Last) >= remind:
+			body = "Sigue esperando (hace " + dur(now.Sub(w.Since).Round(time.Minute)) + "): " + w.Action
+		}
+		if body == "" {
+			cur.Last = prev.Last
+		} else if send("bflow · "+v.ID, body) == nil {
+			cur.Last = now
+			sent = append(sent, body)
+		} else if had && prev.What == cur.What && prev.Since.Equal(cur.Since) {
+			cur.Last = prev.Last
+		}
+		next[v.ID] = cur
+	}
+	if b, err := json.Marshal(next); err == nil {
+		_ = store.WriteAtomic(p, b)
+	}
+	return sent
 }
 
 // sendNotification muestra la notificación. Espera a que termine (con tope):
@@ -125,4 +202,24 @@ const watchNotifyEvery = 30 * time.Second
 
 // notifyAll avisa de todas las tareas que esperan a una persona si ui.notify no
 // está apagado. Es variable para que las pruebas vean cuándo se llama.
-var notifyAll = func(e *engine.Engine) {}
+var notifyAll = func(e *engine.Engine) {
+	if n := e.Cfg.UI.Notify; n != nil && !*n {
+		return
+	}
+	remind, err := e.Cfg.UI.RemindEvery()
+	if err != nil {
+		return
+	}
+	ctx := context.Background()
+	views, err := e.Views(ctx)
+	if err != nil {
+		return
+	}
+	// Views no trae las pseudo-gates (freeze_allow, budget): Status sí.
+	for i, v := range views {
+		if full, err := e.Status(ctx, v.ID); err == nil {
+			views[i] = full
+		}
+	}
+	notifyViews(e.Store.Dir(), views, remind, time.Now(), notifySend)
+}

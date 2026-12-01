@@ -15,6 +15,7 @@ import (
 	"innobytes.tech/bflow/internal/engine"
 	"innobytes.tech/bflow/internal/flow"
 	"innobytes.tech/bflow/internal/output"
+	"time"
 )
 
 // multi es una bandera repetible (--option a --option b).
@@ -492,8 +493,8 @@ func runStatus(c *Ctx) output.Envelope {
 	var lines []string
 	for _, v := range views {
 		l := fmt.Sprintf("%s · %s", v.ID, v.Phase)
-		if v.Gate != "" {
-			l += " · gate " + v.Gate
+		if w, ok := waitingFor(v); ok {
+			l += " · espera " + w.Gate + w.age(time.Now(), " hace ")
 		}
 		if !brief {
 			l += " · " + v.Title

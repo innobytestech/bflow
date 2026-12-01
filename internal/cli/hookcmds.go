@@ -610,5 +610,11 @@ func compactNext(n output.Next) string {
 
 // runHookNotify nunca falla ni imprime: solo avisa.
 func runHookNotify(c *Ctx) output.Envelope {
+	if c.Stdin != nil {
+		_, _ = io.Copy(io.Discard, c.Stdin)
+	}
+	if e, err := engineFor(c); err == nil {
+		notifyAll(e)
+	}
 	return output.Envelope{OK: true, Code: "notify", Quiet: true}
 }

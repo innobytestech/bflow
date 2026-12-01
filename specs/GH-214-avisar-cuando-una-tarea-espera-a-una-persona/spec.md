@@ -150,12 +150,12 @@ func (u UI) RemindEvery() (time.Duration, error) // "" -> 30m; "0" -> 0; resto P
 
 ## Tasks
 
-- [ ] **T1 Contrato** (R1–R13): firmas `waitingFor`, `notifyViews`, `notifyAll`, `UI.RemindEvery`, `DefaultNotifyRemind`, `watchNotifyEvery` y el registro de `hook notify`. Pruebas nuevas, que fallan:
+- [x] **T1 Contrato** (R1–R13): firmas `waitingFor`, `notifyViews`, `notifyAll`, `UI.RemindEvery`, `DefaultNotifyRemind`, `watchNotifyEvery` y el registro de `hook notify`. Pruebas nuevas, que fallan:
   - internal/cli/notify_test.go: `TestWaitingFor` (gate, blocked, freeze_allow por `next`, nada), `TestNotifyViewsEveryWaitingTask` (dos tareas, avisa las dos), `TestNotifyViewsOncePerWait` (reemplaza `TestNotifyWaitingOncePerWait`), `TestNotifyViewsRemind` (reloj inyectado: recuerda a los 30m y no antes; con remind 0 no recuerda), `TestNotifyViewsForgetsResolved`, `TestNotifyViewsSendFails` (no anota `Last`), `TestNotifyViewsLockBusy`, `TestNotifyViewsOldFormat`.
   - internal/config: `TestUIRemindEvery` (vacío da 30m, "0" da 0, "1h" da 1h; "x" y "-5m" los rechaza `Validate`).
   - internal/cli: `TestHookNotifyQuiet` (código 0, sin salida, llama a `notifyAll`; con `ui.notify: false` no avisa), `TestWatchOthersWaiting`, `TestStatusListWaitingSince`.
   - adapters: `TestClaudeSettingsNotifyHooks` (PreToolUse `AskUserQuestion` y `Notification` con `bflow hook notify`) y `TestOpencodePluginNotifiesOnQuestion` (plugin.js y plugin2).
-- [ ] **T2 Núcleo** (R1–R5, R9, R10): `waitingFor`, `humanAction` ampliado, `notified` como mapa con lock, `notifyViews`, `notifyAll`. `notifyActive` se quita y `countNotify` (calls_test, opencode_hooks_test) pasa a `notifyAll`. Config `notify_remind` con validación.
-- [ ] **T3 Disparadores** (R6, R7, R8, R13): `runHookTokens` llama a `notifyAll`; comando `hook notify`; settings.json de Claude; plugin.js y plugin2 de OpenCode; throttle en `runWatch`. `TestHookTokensMidTurnNoNotify` (e2e) sigue en verde.
-- [ ] **T4 Vistas** (R11, R12): "otras" en `watchOthers` y la lista de `runStatus` sin ID con `waitingFor`.
-- [ ] **T5 Docs** (R14): docs/es/configuracion.md y docs/en/configuration.md (Paneles y notificaciones: todas las tareas, `ui.notify_remind`, disparadores, sin recordatorio si no hay sesión ni watch) y el README de los adapters de Claude y OpenCode. CHANGELOG con el aviso de correr `bflow install` para los hooks nuevos.
+- [x] **T2 Núcleo** (R1–R5, R9, R10): `waitingFor`, `humanAction` ampliado, `notified` como mapa con lock, `notifyViews`, `notifyAll`. `notifyActive` se quita y `countNotify` (calls_test, opencode_hooks_test) pasa a `notifyAll`. Config `notify_remind` con validación.
+- [x] **T3 Disparadores** (R6, R7, R8, R13): `runHookTokens` llama a `notifyAll`; comando `hook notify`; settings.json de Claude; plugin.js y plugin2 de OpenCode; throttle en `runWatch`. `TestHookTokensMidTurnNoNotify` (e2e) sigue en verde.
+- [x] **T4 Vistas** (R11, R12): "otras" en `watchOthers` y la lista de `runStatus` sin ID con `waitingFor`.
+- [x] **T5 Docs** (R14): docs/es/configuracion.md y docs/en/configuration.md (Paneles y notificaciones: todas las tareas, `ui.notify_remind`, disparadores, sin recordatorio si no hay sesión ni watch) y el README de los adapters de Claude y OpenCode. CHANGELOG con el aviso de correr `bflow install` para los hooks nuevos. El CHANGELOG lo escribe el documenter.

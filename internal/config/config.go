@@ -142,7 +142,17 @@ const DefaultNotifyRemind = 30 * time.Minute
 
 // RemindEvery devuelve el intervalo de recordatorio ("" da 30m, "0" lo apaga).
 func (u UI) RemindEvery() (time.Duration, error) {
-	return 0, nil
+	switch u.NotifyRemind {
+	case "":
+		return DefaultNotifyRemind, nil
+	case "0":
+		return 0, nil
+	}
+	d, err := time.ParseDuration(u.NotifyRemind)
+	if err != nil || d <= 0 {
+		return 0, fmt.Errorf("ui.notify_remind: %q no es una duración válida (p. ej. 30m, 1h, o 0 para apagarlo)", u.NotifyRemind)
+	}
+	return d, nil
 }
 
 // Share ajusta lo que bflow share publica en refs/bflow/<persona>. La lista
@@ -720,6 +730,9 @@ func (c *Config) Validate() error {
 		if cp := filepath.ToSlash(filepath.Clean(p)); filepath.IsAbs(p) || filepath.VolumeName(p) != "" || strings.HasPrefix(cp, "/") || cp == ".." || strings.HasPrefix(cp, "../") {
 			add("vcs.worktree_copy %q debe ser una ruta dentro del repo", p)
 		}
+	}
+	if _, err := c.UI.RemindEvery(); err != nil {
+		p = append(p, err.Error())
 	}
 	for _, r := range c.Share.Redact {
 		if _, err := regexp.Compile(r); err != nil {
