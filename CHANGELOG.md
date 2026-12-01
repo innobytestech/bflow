@@ -10,6 +10,7 @@ Los cambios de bflow que ve quien lo usa. Las versiones siguen [semver](https://
 
 ### Cambiado
 
+- **`bflow freeze --allow` libera y aprueba en un paso.** Acepta `--allow` repetido y `--choice n`: con una gate `decision` pendiente libera todas las pruebas de la opción elegida, aprueba la decisión y devuelve el `next` (el implementer). Las opciones del `next` traen el comando exacto con `human: true`: la sesión principal no lo corre, se lo muestra a la persona (`! <comando>`). El gate `freeze_allow` ya no ofrece "Ya lo corrí". Corre `bflow render` (y `bflow install`) para actualizar los agentes y el adapter.
 - **`DONE` con tareas abiertas sin marca.** El motivo `tasks_open` ahora indica dejar la tarea como `- [ ] ... (requiere: sesión principal)` y no marcarla `[x]` con una nota.
 - **El contrato declara el estado de las pruebas existentes que modifica.** Si `CONTRACT_READY` toca una prueba que ya existía en la base, `contract.md` debe tener la sección `## Pruebas existentes modificadas` con una línea por archivo: `estado final (rojo)` o `solo compatibilidad`. Si falta, bflow rechaza con `contract_existing_tests`. Al aceptarlo, el report lista esas pruebas con su estado en `warnings`. Ver [conceptos](docs/es/conceptos.md).
 
@@ -31,6 +32,7 @@ Los cambios de bflow que ve quien lo usa. Las versiones siguen [semver](https://
 
 ### Cambiado
 
+- **`bflow freeze --allow` libera y aprueba en un paso.** Acepta `--allow` repetido y `--choice n`: con una gate `decision` pendiente libera todas las pruebas de la opción elegida, aprueba la decisión y devuelve el `next` (el implementer). Las opciones del `next` traen el comando exacto con `human: true`: la sesión principal no lo corre, se lo muestra a la persona (`! <comando>`). El gate `freeze_allow` ya no ofrece "Ya lo corrí". Corre `bflow render` (y `bflow install`) para actualizar los agentes y el adapter.
 - **La rama de la tarea ya no sigue a la base.** Se crea con `--no-track`: un "sync" del editor empujaba la feature directo a `dev` sin PR. El primer `bflow pr` le pone su upstream como antes.
 
 - **El check es más rápido sin aflojar la compuerta.** Medido en dos repos reales (65 y 39 tareas), el check completo se corría 5-7 veces por tarea y tardaba 7.5 min de mediana; las pruebas eran el 85%.
@@ -57,6 +59,7 @@ Los cambios de bflow que ve quien lo usa. Las versiones siguen [semver](https://
 
 ### Cambiado
 
+- **`bflow freeze --allow` libera y aprueba en un paso.** Acepta `--allow` repetido y `--choice n`: con una gate `decision` pendiente libera todas las pruebas de la opción elegida, aprueba la decisión y devuelve el `next` (el implementer). Las opciones del `next` traen el comando exacto con `human: true`: la sesión principal no lo corre, se lo muestra a la persona (`! <comando>`). El gate `freeze_allow` ya no ofrece "Ya lo corrí". Corre `bflow render` (y `bflow install`) para actualizar los agentes y el adapter.
 - **La validación del contrato T1 es exacta y abre la gate cuando no puede decidir (GH-173).** Una prueba T1 cuenta como roja solo si su nombre exacto aparece en la salida: en Go, `--- FAIL: <Func>` (`TestSum` ya no coincide con `TestSuma`; una subprueba `TestSuma/caso` sí cuenta); en otros stacks, la ruta completa del archivo (`a_test.go` ya no coincide con `ba_test.go`). Un error de compilación o de setup en el paso de pruebas (`[build failed]`, `[setup failed]`) abre la gate `contract` en vez de rechazar. Sin checker o sin `check.test_step` en `check.steps`, la gate `contract` se abre al reportar CONTRACT_READY, y `bflow watch` y `bflow ui` lo anuncian antes de llegar a ella. Un `pause` sobre una tarea bloqueada nombra la fase donde se bloqueó. Pausar una tarea retirada responde `task_dropped`, como dice la spec. El congelado de las pruebas pasa después de la transición: si falla, el contrato queda en la gate `contract`; si falla un efecto, las pruebas congeladas vuelven a su estado previo. Sin cambios de comandos ni de configuración.
 
 - **Una cita del eval del reviewer cuenta solo si su archivo existe en el worktree del caso (GH-177).** `Makefile:3`, `Brewfile:3` y `cmd/tool:4` cuentan si el archivo existe y no cuentan si no; un directorio no cuenta. `localhost:8080`, `paso:2` y `10:30` ya no se descartan por forma sino porque no son archivos. `bflow eval reviewer` rechaza con `worktree_missing` si el worktree del caso ya no está en disco; el caso sigue en curso hasta que se aborte la corrida con `--abort`. Sin cambios de comandos ni de configuración.

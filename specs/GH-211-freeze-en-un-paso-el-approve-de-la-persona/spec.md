@@ -111,14 +111,14 @@ Regla de redacción (R11): "una línea por archivo" es solo el formato en que el
 
 ## Tasks
 
-- [ ] T1 Contrato: `Option.Human`, `flow.AllowCommand`, `engine.AllowOpts`, `(*Engine).Allow` (stub), errores `ErrNotFrozen`/`ErrAllowNotInOption`/`ErrAllowAmbiguous`/`ErrChoiceWithoutDecision`, flags `--allow` repetible y `--choice`. Pruebas en rojo:
+- [x] T1 Contrato: `Option.Human`, `flow.AllowCommand`, `engine.AllowOpts`, `(*Engine).Allow` (stub), errores `ErrNotFrozen`/`ErrAllowNotInOption`/`ErrAllowAmbiguous`/`ErrChoiceWithoutDecision`, flags `--allow` repetible y `--choice`. Pruebas en rojo:
   - `internal/engine/freeze_test.go`: `TestAllowApprovesDecisionAndSpawns` (R1, R9), `TestAllowSeveralFilesOneCommand` (R2), `TestAllowSubsetHoldsRest` (R2), `TestAllowInfersChoice` (R3), `TestAllowRejectsNotInOption` (R4), `TestAllowRejectsAmbiguous` (R4), `TestAllowRejectsNotFrozenNoChange` (R4), `TestAllowWithoutDecisionOnlyGrants` (R5), `TestAllowChoiceWithoutDecision` (R5), `TestHoldForAllowShowsCommand` (R7).
   - `internal/flow/next_test.go`: `TestDecisionOptionFreezeCommandHuman` (R6), `TestAllowCommand` (R6).
   - `internal/cli`: `TestFreezeAllowRepeatedFlag` (R1, R5).
   - `cmd/bflow/e2e_hook_test.go`: la prueba existente de que el guard bloquea `bflow freeze` sigue en verde (R8).
-- [ ] T2 `NextFor` caso `GateDecision`: opción con `AllowCommand`, `Human` y la nueva `description` (R6).
-- [ ] T3 `(*Engine).Allow` con validación atómica y aprobación de la gate `decision`; `AllowFrozen` delega (R1-R5, R9).
-- [ ] T4 Comando `freeze` en el CLI: `--allow` repetible, `--choice`, mapeo de errores y `outcomeEnvelope` (R1, R4, R5).
-- [ ] T5 `holdForAllow`: comando exacto, opción `freeze` `human` y quitar "Ya lo corrí". Ajustar `TestDecisionHoldsUntilFreezeAllow` (cuenta de opciones) y `TestDecisionOptionWarnsFreezeAllow` en esta rama (R6, R7).
-- [ ] T6 Textos: contrato del implementer, `frozenReason`, deny del guard, `frozenRejection`, `FrozenRestoreReason`, `adapters/leader/bflow.md` (regla `human`); `bflow render`. Al implementer se le pide una línea `bflow freeze --allow <archivo>` por prueba dentro de la opción de NEEDS_DECISION (formato que lee `AllowFiles`); a la persona, un solo comando con `--allow` repetido. Ningún texto sugiere correr un comando por archivo (R8, R10, R11).
-- [ ] T7 Docs es/en (guía y comandos) y CHANGELOG con aviso de correr `bflow render`/`install` (R11).
+- [x] T2 `NextFor` caso `GateDecision`: opción con `AllowCommand`, `Human` y la nueva `description` (R6).
+- [x] T3 `(*Engine).Allow` con validación atómica y aprobación de la gate `decision`; `AllowFrozen` delega (R1-R5, R9).
+- [x] T4 Comando `freeze` en el CLI: `--allow` repetible, `--choice`, mapeo de errores y `outcomeEnvelope` (R1, R4, R5).
+- [x] T5 `holdForAllow`: comando exacto, opción `freeze` `human` y quitar "Ya lo corrí". Ajustar `TestDecisionHoldsUntilFreezeAllow` (cuenta de opciones) y `TestDecisionOptionWarnsFreezeAllow` en esta rama (R6, R7).
+- [x] T6 Textos: contrato del implementer, `frozenReason`, deny del guard, `frozenRejection`, `FrozenRestoreReason`, `adapters/leader/bflow.md` (regla `human`); `bflow render`. Al implementer se le pide una línea `bflow freeze --allow <archivo>` por prueba dentro de la opción de NEEDS_DECISION (formato que lee `AllowFiles`); a la persona, un solo comando con `--allow` repetido. Ningún texto sugiere correr un comando por archivo (R8, R10, R11).
+- [x] T7 Docs es/en (guía y comandos) y CHANGELOG con aviso de correr `bflow render`/`install` (R11).
