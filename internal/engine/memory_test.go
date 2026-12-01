@@ -111,13 +111,13 @@ func TestDocumenterDone_MemoryMissing(t *testing.T) {
 }
 
 func TestDocumenterDone_HotfixExemptFromMemory(t *testing.T) {
-	v, id, path := memoryTaskLane(t, flow.Hotfix)
+	v, id, _ := memoryTaskLane(t, flow.Hotfix)
 	if err := docsDone(v, id); err != nil {
 		t.Fatalf("el hotfix no exige el fragmento: %v", err)
 	}
-	v, id, path = memoryTaskLane(t, flow.Hotfix)
+	v, id, path := memoryTaskLane(t, flow.Hotfix)
 	writeFragment(t, v, path, "## Mapa del repo\n- ok\n## Otra cosa\n- b\n")
-	rejection(t, docsDone(v, id), "memory_invalid")
+	_ = rejection(t, docsDone(v, id), "memory_invalid")
 }
 
 func TestDocumenterDone_MemoryInvalid(t *testing.T) {
