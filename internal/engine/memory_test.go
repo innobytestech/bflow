@@ -221,3 +221,60 @@ func TestScoutReport_LogsScoutMemory(t *testing.T) {
 		}
 	})
 }
+
+func TestMemory_DropsMissingPaths(t *testing.T) {
+	v := newEnv(t, "")
+	writeFragment(t, v, "specs/A-1-x/memory.md", "## Trampas\n- vive en gone/old.go\n- sigue: here/ok.go\n")
+	writeFragment(t, v, "here/ok.go", "package x\n")
+	text, lines, err := v.e.Memory(context.Background(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	head, tail, _ := strings.Cut(text, "</bflow-memory>")
+	if strings.Contains(head, "gone/old.go") || !strings.Contains(head, "here/ok.go") || lines != 3 {
+		t.Fatalf("%d %q", lines, text)
+	}
+	if !strings.Contains(tail, "Descartadas por rutas que ya no existen:\n- A-1: gone/old.go") {
+		t.Fatalf("%q", tail)
+	}
+}
+
+func TestMemory_AllDroppedShowsEmptyAndList(t *testing.T) {
+	v := newEnv(t, "")
+	writeFragment(t, v, "specs/A-1-x/memory.md", "## Trampas\n- gone/old.go\n")
+	text, lines, _ := v.e.Memory(context.Background(), "")
+	if lines != 0 || !strings.HasPrefix(text, memory.Empty) || !strings.Contains(text, "- A-1: gone/old.go") {
+		t.Fatalf("%q", text)
+	}
+}
+
+func TestMemory_MarksPartialPaths(t *testing.T) {
+	v := newEnv(t, "")
+	writeFragment(t, v, "specs/A-1-x/memory.md", "## Mapa del repo\n- here/ok.go y gone/old.go\n")
+	writeFragment(t, v, "here/ok.go", "package x\n")
+	text, _, _ := v.e.Memory(context.Background(), "")
+	if !strings.Contains(text, "- here/ok.go y gone/old.go [no existe: gone/old.go] (A-1)") {
+		t.Fatalf("%q", text)
+	}
+}
+
+func TestMemory_DirectoryIsNotAFile(t *testing.T) {
+	v := newEnv(t, "")
+	writeFragment(t, v, "specs/A-1-x/memory.md", "## Trampas\n- mira dir/sub.d/x.go\n")
+	if err := os.MkdirAll(filepath.Join(v.e.Cfg.Root, "dir", "sub.d", "x.go"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	text, _, _ := v.e.Memory(context.Background(), "")
+	if strings.HasPrefix(text, "<bflow-memory") || !strings.Contains(text, "- A-1: dir/sub.d/x.go") {
+		t.Fatalf("%q", text)
+	}
+}
+
+func TestMemory_DroppedRespectsSection(t *testing.T) {
+	v := newEnv(t, "")
+	writeFragment(t, v, "specs/A-1-x/memory.md", "## Mapa del repo\n- gone/a.go\n## Trampas\n- gone/b.go\n")
+	text, _, _ := v.e.Memory(context.Background(), "trampas")
+	if strings.Contains(text, "gone/a.go") || !strings.Contains(text, "gone/b.go") {
+		t.Fatalf("%q", text)
+	}
+}

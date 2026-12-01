@@ -199,3 +199,74 @@ func TestAssemble_DropsPastedContentClose(t *testing.T) {
 		t.Errorf("las demás viñetas se conservan:\n%s", text)
 	}
 }
+
+func TestPaths_Extracts(t *testing.T) {
+	got := Paths("ver `internal/memory/memory.go:12`, también (cmd/x/main.go) y internal/memory/memory.go de nuevo.")
+	want := []string{"internal/memory/memory.go", "cmd/x/main.go"}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("got %v want %v", got, want)
+	}
+}
+
+func TestPaths_IgnoresNonPaths(t *testing.T) {
+	for _, s := range []string{"/x/y.go", "C:/x.go", "../a/b.go", "a/../b.go", "https://host/a/b.go", "internal/agents/craft/", "specs/<ID>-<slug>/memory.md", "go.mod v0.1.0 y/o"} {
+		if got := Paths(s); len(got) != 0 {
+			t.Errorf("%q: %v", s, got)
+		}
+	}
+}
+
+func exists(set ...string) func(string) bool {
+	return func(r string) bool {
+		for _, s := range set {
+			if s == r {
+				return true
+			}
+		}
+		return false
+	}
+}
+
+func TestPrune_DropsWhenAllMissing(t *testing.T) {
+	in := []Fragment{{ID: "A-1", Bullets: map[string][]string{"trampas": {"usa a/b.go y c/d.go", "otra"}}}}
+	out, d := Prune(in, exists())
+	if got := out[0].Bullets["trampas"]; len(got) != 1 || got[0] != "otra" {
+		t.Fatalf("out %v", got)
+	}
+	if len(d) != 1 || d[0].ID != "A-1" || d[0].Key != "trampas" || strings.Join(d[0].Missing, ",") != "a/b.go,c/d.go" {
+		t.Fatalf("dropped %+v", d)
+	}
+	if len(in[0].Bullets["trampas"]) != 2 {
+		t.Fatal("modificó la entrada")
+	}
+}
+
+func TestPrune_MarksPartial(t *testing.T) {
+	in := []Fragment{{ID: "A-1", Bullets: map[string][]string{"mapa": {"a/b.go y c/d.go y e/f.go"}}}}
+	out, d := Prune(in, exists("c/d.go"))
+	if len(d) != 0 || out[0].Bullets["mapa"][0] != "a/b.go y c/d.go y e/f.go [no existe: a/b.go, e/f.go]" {
+		t.Fatalf("%v %v", out, d)
+	}
+}
+
+func TestPrune_KeepsWithoutPaths(t *testing.T) {
+	in := []Fragment{{ID: "A-1", Bullets: map[string][]string{"mapa": {"sin rutas", "a/b.go"}}}}
+	out, d := Prune(in, exists("a/b.go"))
+	if len(d) != 0 || strings.Join(out[0].Bullets["mapa"], "|") != "sin rutas|a/b.go" {
+		t.Fatalf("%v %v", out, d)
+	}
+}
+
+func TestDroppedText_FiltersSection(t *testing.T) {
+	d := []Dropped{{"A-1", "mapa", []string{"a/b.go"}}, {"A-2", "trampas", []string{"c/d.go", "e/f.go"}}}
+	if DroppedText(nil, "") != "" || DroppedText(d, "decisiones") != "" {
+		t.Fatal("debía ser vacío")
+	}
+	want := "Descartadas por rutas que ya no existen:\n- A-2: c/d.go, e/f.go\n"
+	if got := DroppedText(d, "trampas"); got != want {
+		t.Fatalf("%q", got)
+	}
+	if got := DroppedText(d, ""); !strings.Contains(got, "- A-1: a/b.go\n") || !strings.Contains(got, "- A-2:") {
+		t.Fatalf("%q", got)
+	}
+}

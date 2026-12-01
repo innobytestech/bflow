@@ -25,6 +25,15 @@ func (e *Engine) fileExists(rel string) bool {
 	return err == nil
 }
 
+// regularFile cuenta solo un archivo regular dentro del repo.
+func (e *Engine) regularFile(rel string) bool {
+	if rel == "" || strings.Contains(rel, "..") {
+		return false
+	}
+	fi, err := os.Stat(e.abs(rel))
+	return err == nil && fi.Mode().IsRegular()
+}
+
 // Memory arma la memoria del repo con los fragmentos specs/*/memory.md. section
 // "" son todas; si no es una clave válida falla listando las válidas.
 func (e *Engine) Memory(ctx context.Context, section string) (text string, lines int, err error) {
@@ -83,7 +92,11 @@ func (e *Engine) Memory(ctx context.Context, section string) (text string, lines
 		}
 		frags = append(frags, memory.Parse(id, b))
 	}
+	frags, dropped := memory.Prune(frags, e.regularFile)
 	text, lines = memory.Assemble(frags, section, memory.MaxLines)
+	if d := memory.DroppedText(dropped, section); d != "" {
+		text = strings.TrimRight(text, "\n") + "\n\n" + d
+	}
 	return text, lines, nil
 }
 

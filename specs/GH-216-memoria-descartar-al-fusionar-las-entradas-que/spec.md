@@ -41,15 +41,15 @@
 
 ## Tasks
 
-- [ ] T1 · `internal/memory/memory.go`: agregar `func Paths(text string) []string`, que devuelve las rutas citadas sin repetir y en orden de aparición, con la regla de ruta del Brief. Agregar también `type Dropped struct{ ID, Key string; Missing []string }` y `func Prune(frags []Fragment, exists func(rel string) bool) ([]Fragment, []Dropped)`, que es pura y no modifica `frags`.
+- [x] T1 · `internal/memory/memory.go`: agregar `func Paths(text string) []string`, que devuelve las rutas citadas sin repetir y en orden de aparición, con la regla de ruta del Brief. Agregar también `type Dropped struct{ ID, Key string; Missing []string }` y `func Prune(frags []Fragment, exists func(rel string) bool) ([]Fragment, []Dropped)`, que es pura y no modifica `frags`.
   - CUANDO una viñeta cita una o más rutas y `exists` es falso para todas, Prune DEBE quitarla del fragmento devuelto y agregar un `Dropped{ID, Key, Missing}`.
   - CUANDO cita varias rutas y solo algunas faltan, DEBE conservarla con el texto `<texto> [no existe: <r1>, <r2>]`, con las rutas en orden de aparición.
   - CUANDO no cita ninguna ruta, o todas existen, DEBE conservarla sin cambios.
   - Paths NO DEBE devolver rutas absolutas (`/x/y.go`, `C:/x.go`), rutas con un segmento `..`, partes de una URL (`https://host/a/b.go`), tokens que terminan en `/` ni rutas con plantilla (`specs/<ID>-<slug>/memory.md`).
   - Pruebas nuevas en `internal/memory/memory_test.go`: `TestPaths_Extracts`, `TestPaths_IgnoresNonPaths`, `TestPrune_DropsWhenAllMissing`, `TestPrune_MarksPartial` y `TestPrune_KeepsWithoutPaths`.
-- [ ] T2 · `internal/memory/memory.go`: agregar `func DroppedText(d []Dropped, section string) string`. Si no hay descartadas en la sección pedida devuelve `""`. Si las hay devuelve `Descartadas por rutas que ya no existen:` y luego una línea `- <ID>: <r1>, <r2>` por cada una, filtradas por `Key` cuando `section != ""`.
+- [x] T2 · `internal/memory/memory.go`: agregar `func DroppedText(d []Dropped, section string) string`. Si no hay descartadas en la sección pedida devuelve `""`. Si las hay devuelve `Descartadas por rutas que ya no existen:` y luego una línea `- <ID>: <r1>, <r2>` por cada una, filtradas por `Key` cuando `section != ""`.
   - Prueba nueva: `TestDroppedText_FiltersSection`.
-- [ ] T3 · `internal/engine/memory.go`: en `Engine.Memory`, después de `Parse` y antes de `Assemble`, llamar a `memory.Prune` con un `exists` que sea archivo regular bajo `e.Cfg.Root`. Para eso, cambiar `fileExists` o agregar `regularFile(rel)` con `os.Stat` + `Mode().IsRegular()`, y rechazar `rel` vacía o con `..`. Si `DroppedText` no es vacío, añadirlo a `text` después del envoltorio, separado por una línea en blanco. `lines` sigue siendo lo que devuelve `Assemble`.
+- [x] T3 · `internal/engine/memory.go`: en `Engine.Memory`, después de `Parse` y antes de `Assemble`, llamar a `memory.Prune` con un `exists` que sea archivo regular bajo `e.Cfg.Root`. Para eso, cambiar `fileExists` o agregar `regularFile(rel)` con `os.Stat` + `Mode().IsRegular()`, y rechazar `rel` vacía o con `..`. Si `DroppedText` no es vacío, añadirlo a `text` después del envoltorio, separado por una línea en blanco. `lines` sigue siendo lo que devuelve `Assemble`.
   - CUANDO el humano corre `bflow show memory` y una viñeta cita solo rutas inexistentes, la salida NO DEBE mostrarla dentro de `<bflow-memory>` y DEBE listarla en `Descartadas...`.
   - CUANDO la memoria queda vacía porque se descartó todo, DEBE mostrar `memory.Empty` y también el listado.
   - El evento `scout_memory` sigue midiendo solo `lines`, así que las descartadas no cuentan.
