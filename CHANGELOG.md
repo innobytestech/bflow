@@ -4,6 +4,11 @@ Los cambios de bflow que ve quien lo usa. Las versiones siguen [semver](https://
 
 ## Sin publicar
 
+### Corregido
+
+- **`bflow install claude` ya no duplica hooks.** En una entrada de hook que mezclaba un comando propio con uno de bflow, el de bflow se quedaba y además llegaba en la entrada nueva: `bflow hook tokens` corría dos veces y contaba doble, y `session-start` salía repetido. Ahora la entrada mixta conserva solo lo tuyo. Vuelve a correr `bflow install claude` (o `bflow setup`) para limpiar un `settings.json` ya duplicado.
+- **`bflow setup` lista bien qué commitear.** El primer archivo modificado salía sin su primer carácter (`claude/agents/…` en vez de `.claude/agents/…`).
+
 ## v0.2.0 (2026-11-30)
 
 ### Agregado

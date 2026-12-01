@@ -112,7 +112,9 @@ func TestMergeSettingsReplacesBflowHooks(t *testing.T) {
 ]}}`
 	m, out, _, _ := merge(t, cur)
 	got := commands(t, m, "SubagentStop")
-	want := [][]string{{"mine-before"}, {"mine-mixed", "bflow hook tokens"}, {"mine-after"}, {"bflow hook tokens"}, {"bflow hook subagent-stop"}}
+	// De una entrada mixta sale solo el comando de bflow: si se quedara, correría dos
+	// veces junto con la entrada nueva (tokens contados doble).
+	want := [][]string{{"mine-before"}, {"mine-mixed"}, {"mine-after"}, {"bflow hook tokens"}, {"bflow hook subagent-stop"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("SubagentStop = %v, quiero %v", got, want)
 	}

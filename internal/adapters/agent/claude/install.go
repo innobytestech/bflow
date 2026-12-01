@@ -257,6 +257,24 @@ func onlyBflow(e *node) bool {
 	return true
 }
 
+// dropBflow quita los comandos de bflow de una entrada de hook.
+func dropBflow(e *node) {
+	if e.kind != 'o' {
+		return
+	}
+	hs := e.get("hooks")
+	if hs == nil || hs.kind != 'a' {
+		return
+	}
+	mine := hs.arr[:0:0]
+	for _, h := range hs.arr {
+		if h.kind != 'o' || !strings.HasPrefix(h.get("command").str(), "bflow ") {
+			mine = append(mine, h)
+		}
+	}
+	hs.arr = mine
+}
+
 func obj(n *node, key string) *node {
 	if v := n.get(key); v != nil && v.kind == 'o' {
 		return v
@@ -292,6 +310,9 @@ func mergeSettings(cur, ours []byte) (out []byte, changed bool, warnings []strin
 			kept := arr.arr[:0:0]
 			for _, e := range arr.arr {
 				if !onlyBflow(e) {
+					// Una entrada mixta conserva lo del usuario y suelta lo de bflow, que
+					// llega en la entrada nueva: si no, corre dos veces.
+					dropBflow(e)
 					kept = append(kept, e)
 				}
 			}
