@@ -254,12 +254,25 @@ func setupEnvelope(c *Ctx, steps []setupStep) output.Envelope {
 
 // uncommitted lista los archivos que setup gestiona y tienen cambios sin commitear.
 func uncommitted(root string) []string {
-	args := append([]string{"status", "--porcelain", "--untracked-files=all", "--"}, managedPaths...)
-	out := gitOut(root, args...)
+	// -z y sin recortar: gitOut quita el espacio inicial de " M ruta" y el
+	// primer archivo perdía un carácter.
+	args := append([]string{"status", "--porcelain", "-z", "--untracked-files=all", "--"}, managedPaths...)
+	cmd := exec.Command("git", args...)
+	cmd.Dir = root
+	out, err := cmd.Output()
+	if err != nil {
+		return nil
+	}
 	var files []string
-	for _, l := range strings.Split(out, "\n") {
-		if len(l) > 3 {
-			files = append(files, strings.TrimSpace(l[3:]))
+	recs := strings.Split(string(out), "\x00")
+	for i := 0; i < len(recs); i++ {
+		r := recs[i]
+		if len(r) <= 3 {
+			continue
+		}
+		files = append(files, r[3:])
+		if r[0] == 'R' || r[0] == 'C' {
+			i++ // con -z, el renombre trae la ruta de origen en el registro siguiente
 		}
 	}
 	return files
