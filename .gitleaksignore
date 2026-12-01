@@ -1,0 +1,4 @@
+# Fixtures de prueba de redacción (no son credenciales reales)
+fda07f46db0612424934d90664a9cbae5d83ddb1:internal/share/redact_test.go:generic-api-key:22
+fda07f46db0612424934d90664a9cbae5d83ddb1:internal/share/redact_test.go:generic-api-key:32
+fda07f46db0612424934d90664a9cbae5d83ddb1:internal/share/redact_test.go:jwt:19

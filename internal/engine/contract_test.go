@@ -138,7 +138,7 @@ func TestContractTestNames(t *testing.T) {
 	v := newEnv(t, "")
 	put(t, v, t1File, []byte(t1Src))
 	put(t, v, "web/a.spec.ts", []byte("it('x', () => {})"))
-	got := contractTestNames(v.e.Cfg.Root, []string{t1File, "web/a.spec.ts", "falta_test.go"})
+	got := contractTestNames(v.e.Cfg.Root, []string{t1File, "web/a.spec.ts", "falta_test.go"}, []string{"*.spec.ts"})
 	if !slices.Equal(got.Funcs, []string{"TestSuma", "TestResta"}) {
 		t.Errorf("Funcs: %v", got.Funcs)
 	}
@@ -200,5 +200,88 @@ func TestContractUnverifiableOpensGate(t *testing.T) {
 		if o.To != flow.Implementing || !slices.Contains(v.e.Frozen(id), t1File) {
 			t.Errorf("%s: aprobar congela: %+v %v", name, o, v.e.Frozen(id))
 		}
+	}
+}
+
+func TestContractNoT1FilesOpensGate(t *testing.T) {
+	res := &check.Result{SHA: "abc", Result: "FAIL", Steps: steps("pass", "fail", "pass", "--- FAIL: modTestA.Test_X")}
+	v, id := contractEnv(t, contractYAML, &fakeContract{res: res, fresh: true})
+	v.e.Git = &fakeGit{branch: "feature/T-1", diff: []string{"src/tests/modTestA.bas"}}
+	o, err := contractReady(v, id)
+	if err != nil {
+		t.Fatalf("sin T1 detectables no se rechaza: %v", err)
+	}
+	if o.Phase != flow.Contract || o.Gate != string(flow.GateContract) {
+		t.Fatalf("debe abrir la gate contract: %+v", o)
+	}
+	if len(v.e.Frozen(id)) != 0 {
+		t.Errorf("no se congela nada: %v", v.e.Frozen(id))
+	}
+	o = mustT(t)(v.e.Approve(context.Background(), id, ApproveOpts{Gate: "contract"}))
+	if o.To != flow.Implementing {
+		t.Fatalf("al aprobar debe pasar a implementing: %+v", o)
+	}
+}
+
+func TestContractStemMatch(t *testing.T) {
+	const bas = "src/tests/modTestOrderQuote.bas"
+	yaml := "stack: go\nguard:\n  test_patterns: [\"modTest*.bas\"]\ncheck:\n  steps:\n    - { name: vet, run: \"x\" }\n    - { name: test, run: \"y\" }\n"
+	run := func(line string) (*env, string, Outcome, error) {
+		res := &check.Result{SHA: "abc", Result: "FAIL", Steps: steps("pass", "fail", "pass", line)}
+		v, id := contractEnv(t, yaml, &fakeContract{res: res, fresh: true})
+		v.e.Git = &fakeGit{branch: "feature/T-1", diff: []string{bas}}
+		put(t, v, bas, []byte("Sub Test_X()\nEnd Sub\n"))
+		o, err := contractReady(v, id)
+		return v, id, o, err
+	}
+	v, id, o, err := run("--- FAIL: modTestOrderQuote.Test_CreateQuoteForOrder_LigaAmbosLados")
+	if err != nil || o.To != flow.Implementing || !slices.Contains(v.e.Frozen(id), bas) {
+		t.Fatalf("la raíz debe contar: %v %+v", err, o)
+	}
+	_, _, _, err = run("--- FAIL: modTestOrderQuoteX.Y")
+	if rj := rejectionOf(t, err); rj.Code != "contract_green" {
+		t.Fatalf("raíz distinta no cuenta: %s", rj.Code)
+	}
+}
+
+func TestContractGreenMentionsPatterns(t *testing.T) {
+	res := &check.Result{SHA: "abc", Result: "PASS", Steps: steps("pass", "pass", "pass")}
+	v, id := contractEnv(t, contractYAML, &fakeContract{res: res, fresh: true})
+	_, err := contractReady(v, id)
+	rj := rejectionOf(t, err)
+	if rj.Code != "contract_green" || !strings.Contains(rj.Reason, "guard.test_patterns") || !strings.Contains(rj.Reason, "_test.go") {
+		t.Fatalf("%s %q", rj.Code, rj.Reason)
+	}
+}
+
+func TestContractTestNamesSkipsDataDirs(t *testing.T) {
+	v := newEnv(t, "")
+	got := contractTestNames(v.e.Cfg.Root, []string{"web/testdata/caso.json", "web/a.spec.ts"}, []string{"*.spec.ts", "testdata/**"})
+	if !slices.Equal(got.Paths, []string{"web/a.spec.ts"}) || !slices.Equal(got.Stems, []string{"a.spec"}) {
+		t.Errorf("los datos bajo dir/** no son T1: %v %v", got.Paths, got.Stems)
+	}
+}
+
+func TestContractOnlyDataDirOpensGate(t *testing.T) {
+	yaml := "stack: go\nguard:\n  test_patterns: [\"src/tests/**\"]\ncheck:\n  steps:\n    - { name: vet, run: \"x\" }\n    - { name: test, run: \"y\" }\n"
+	res := &check.Result{SHA: "abc", Result: "FAIL", Steps: steps("pass", "fail", "pass", "--- FAIL: modTestA.Test_X")}
+	v, id := contractEnv(t, yaml, &fakeContract{res: res, fresh: true})
+	v.e.Git = &fakeGit{branch: "feature/T-1", diff: []string{"src/tests/modTestA.bas"}}
+	o, err := contractReady(v, id)
+	if err != nil {
+		t.Fatalf("sin T1 detectables no se rechaza: %v", err)
+	}
+	if o.Phase != flow.Contract || o.Gate != string(flow.GateContract) {
+		t.Fatalf("debe abrir la gate contract: %+v", o)
+	}
+}
+
+func TestDataFileUsesPathPatterns(t *testing.T) {
+	pats := []string{"src/tests/*.bas", "testdata/**"}
+	if dataFile(pats, "src/tests/modX.bas") {
+		t.Error("un patrón con / que coincide hace T1, no dato")
+	}
+	if !dataFile(pats, "web/testdata/caso.json") {
+		t.Error("bajo dir/** sin patrón de archivo es dato")
 	}
 }

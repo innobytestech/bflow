@@ -66,6 +66,22 @@ Validation aggregates all problems into a single message, indicates line numbers
 - A step with `needs` depends on an external tool: if missing and the step is `optional: true`, it is skipped with a warning; if not optional, it fails.
 - A vulnerability check step marks preexisting vulnerabilities untouched by the task as preexisting (see [guide](guide.md#when-something-gets-stuck)).
 
+## Contract tests (`guard.test_patterns`)
+
+`guard.test_patterns` is the list of globs that says which files are tests. The full lane's contract T1 tests (the task's files that match) and what gets frozen on approval come from it.
+
+- A pattern without `/` is matched against the file name: `test_*.py` matches `pkg/test_a.py`.
+- A pattern with `/` is matched against the full relative path, and `*` does not cross folders: `src/tests/modTest*.bas` matches `src/tests/modTestA.bas` and not `other/modTestA.bas`.
+- `dir/**` is anything under a `dir` folder.
+- If you set it, it **replaces** the stack values (go, angular, node); they are not added.
+
+```yaml
+guard:
+  test_patterns: ["modTest*.bas", "test_*.py", "*Tests.cs", "*.Tests.ps1"]
+```
+
+Outside Go, a failure line counts as T1 if it names the file path or its name without extension (`--- FAIL: modTestOrderQuote.Test_X`), followed by `.`, `:` or a separator. If no file of the task matches, CONTRACT_READY is not rejected: the `contract` gate opens and a person approves it. `bflow doctor` warns (`test-patterns`) when no tracked file matches.
+
 ## Worktrees
 
 With `vcs.worktrees: true`, when the spec is approved bflow checks out the task branch in its own worktree instead of switching the branch of the current tree. Several tasks can run at once, each in its folder.

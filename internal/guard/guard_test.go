@@ -713,3 +713,32 @@ func TestGitAddEvalsAllowed(t *testing.T) {
 		}
 	}
 }
+
+func TestMatchesTestPathPattern(t *testing.T) {
+	cases := []struct {
+		pats []string
+		p    string
+		want bool
+	}{
+		{[]string{"src/tests/modTest*.bas"}, "src/tests/modTestA.bas", true},
+		{[]string{"src/tests/modTest*.bas"}, "otro/modTestA.bas", false},
+		{[]string{"test_*.py"}, "pkg/test_a.py", true},
+		{[]string{"dir/**"}, "x/dir/a.txt", true},
+		{[]string{"dir/**"}, "other/a.txt", false},
+	}
+	for _, c := range cases {
+		if got := MatchesTest(c.pats, c.p); got != c.want {
+			t.Errorf("%v %q: %v", c.pats, c.p, got)
+		}
+	}
+}
+
+func TestStripRootFoldsCaseOnWindows(t *testing.T) {
+	cmd := `sed -i s/a/b/ c:/Mi Repo/internal/a_test.go`
+	if got := stripRoot(cmd, `C:\Mi Repo`, true); got != `sed -i s/a/b/ internal/a_test.go` {
+		t.Errorf("con fold: %q", got)
+	}
+	if got := stripRoot(cmd, `C:\Mi Repo`, false); got != cmd[:0]+strings.ReplaceAll(cmd, `\`, "/") {
+		t.Errorf("sin fold no debe tocar c:/ vs C:/: %q", got)
+	}
+}

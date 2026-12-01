@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -653,6 +654,12 @@ func MatchesTest(patterns []string, p string) bool {
 		if strings.HasSuffix(pat, "/**") {
 			dir := strings.TrimSuffix(pat, "/**")
 			if strings.HasPrefix(p, dir+"/") || strings.Contains(p, "/"+dir+"/") {
+				return true
+			}
+			continue
+		}
+		if strings.Contains(pat, "/") {
+			if ok, _ := path.Match(pat, p); ok {
 				return true
 			}
 			continue
