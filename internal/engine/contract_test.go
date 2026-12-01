@@ -261,3 +261,27 @@ func TestContractTestNamesSkipsDataDirs(t *testing.T) {
 		t.Errorf("los datos bajo dir/** no son T1: %v %v", got.Paths, got.Stems)
 	}
 }
+
+func TestContractOnlyDataDirOpensGate(t *testing.T) {
+	yaml := "stack: go\nguard:\n  test_patterns: [\"src/tests/**\"]\ncheck:\n  steps:\n    - { name: vet, run: \"x\" }\n    - { name: test, run: \"y\" }\n"
+	res := &check.Result{SHA: "abc", Result: "FAIL", Steps: steps("pass", "fail", "pass", "--- FAIL: modTestA.Test_X")}
+	v, id := contractEnv(t, yaml, &fakeContract{res: res, fresh: true})
+	v.e.Git = &fakeGit{branch: "feature/T-1", diff: []string{"src/tests/modTestA.bas"}}
+	o, err := contractReady(v, id)
+	if err != nil {
+		t.Fatalf("sin T1 detectables no se rechaza: %v", err)
+	}
+	if o.Phase != flow.Contract || o.Gate != string(flow.GateContract) {
+		t.Fatalf("debe abrir la gate contract: %+v", o)
+	}
+}
+
+func TestDataFileUsesPathPatterns(t *testing.T) {
+	pats := []string{"src/tests/*.bas", "testdata/**"}
+	if dataFile(pats, "src/tests/modX.bas") {
+		t.Error("un patrón con / que coincide hace T1, no dato")
+	}
+	if !dataFile(pats, "web/testdata/caso.json") {
+		t.Error("bajo dir/** sin patrón de archivo es dato")
+	}
+}

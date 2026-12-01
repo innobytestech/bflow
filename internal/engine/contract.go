@@ -12,6 +12,7 @@ import (
 
 	"innobytes.tech/bflow/internal/config"
 	"innobytes.tech/bflow/internal/flow"
+	"innobytes.tech/bflow/internal/guard"
 )
 
 const contractFailLines = 10
@@ -57,6 +58,9 @@ func (e *Engine) contractCheck(ctx context.Context, id string) (verified bool, r
 	}
 	t1 := contractTestNames(e.Cfg.Root, files, e.Cfg.Guard.TestPatterns)
 	names := t1.names()
+	if len(names) == 0 {
+		return false, nil
+	}
 	for _, s := range res.Steps {
 		if s.Name != testStep || s.Status != "fail" {
 			continue
@@ -138,6 +142,7 @@ func contractTestNames(root string, files []string, patterns []string) contractT
 // bajo un patrón de archivo: no es una prueba que pueda fallar por nombre.
 func dataFile(patterns []string, f string) bool {
 	data := false
+	var others []string
 	for _, p := range patterns {
 		if dir, ok := strings.CutSuffix(p, "/**"); ok {
 			if strings.HasPrefix(f, dir+"/") || strings.Contains(f, "/"+dir+"/") {
@@ -145,11 +150,9 @@ func dataFile(patterns []string, f string) bool {
 			}
 			continue
 		}
-		if ok, _ := path.Match(p, path.Base(f)); ok {
-			return false
-		}
+		others = append(others, p)
 	}
-	return data
+	return data && !guard.MatchesTest(others, f)
 }
 
 // names son Funcs y luego Paths, para el mensaje contract_green.
