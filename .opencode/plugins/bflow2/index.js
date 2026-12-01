@@ -37,6 +37,9 @@ export default {
     }
 
     ctx.tool.hook("execute.before", async (x) => {
+      if (x.tool === "question") { // la persona va a contestar: se avisa sin esperar al proceso
+        try { if (Bun.which("bflow")) run(["hook", "notify", "--tool", "opencode"], { sessionID: x.sessionID, cwd: dir }, false) } catch {}
+      }
       if (!GUARDED.has(x.tool)) return
       if (!Bun.which("bflow")) return warn("no esta en el PATH: el guard no esta activo")
       let code = -1, err = "", timer
