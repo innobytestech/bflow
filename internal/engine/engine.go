@@ -171,6 +171,9 @@ func (e *Engine) applyWith(ctx context.Context, id string, ev flow.Event, slug s
 			if rej := e.changelogRequired(ctx, rec); rej != nil {
 				return rej
 			}
+			if rej := e.memoryInvalid(rec); rej != nil {
+				return rej
+			}
 		}
 		if ev.Kind == flow.EvReport && ev.Agent != flow.ScoutAgent && ev.Verdict == flow.DoneV && rec.Flow.Phase == flow.Implementing {
 			ok, detail, err := e.verify(ctx, id)
@@ -517,6 +520,9 @@ func (e *Engine) specFiles(s flow.State) []string {
 	cl := e.flowCfg().ChangelogPath(s.ID, s.Slug)
 	if _, err := os.Stat(filepath.Join(e.Cfg.Root, filepath.FromSlash(cl))); err == nil {
 		paths = append(paths, cl)
+	}
+	if mp := flow.MemoryPath(s.ID, s.Slug); e.fileExists(mp) {
+		paths = append(paths, mp)
 	}
 	return paths
 }

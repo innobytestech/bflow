@@ -50,6 +50,12 @@ func TestWorktreeThroughPRAndMerge(t *testing.T) {
 	// Todo desde el árbol principal y con ID (TestWorktreePerTask cubre sin ID).
 	r.ok("report", id, "--agent", "implementer", "--verdict", "DONE")
 	r.ok("report", id, "--agent", "reviewer", "--verdict", "APPROVED")
+	mem := filepath.Join(wt, "specs", id+"-validacion-por-campo", "memory.md")
+	if err := os.WriteFile(mem, []byte("## Trampas\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git(t, wt, "add", mem)
+	git(t, wt, "commit", "-m", "memoria")
 	r.ok("report", id, "--agent", "documenter", "--verdict", "DONE")
 	r.ok("approve", id, "--gate", "questions")
 	env := r.ok("approve", id, "--gate", "walkthrough")

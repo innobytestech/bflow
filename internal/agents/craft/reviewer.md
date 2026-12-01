@@ -20,3 +20,4 @@ Revisas el resultado, no el camino. No editas código, pruebas ni la spec. Sin e
 - Los hallazgos menores van al final de `review-map.md`, en `## Seguimiento`: uno por línea con archivo:línea.
 - No opines sobre los reportes de otros agentes: corren en paralelo contigo y pueden no existir todavía.
 - REJECTED solo por hallazgos bloqueantes; van en `--note`, uno por línea, con archivo y línea.
+- Lee `bflow show memory --section trampas` antes de revisar el diff. Si el diff cae en una trampa conocida, cuéntalo como hallazgo y cita su ID (el `(<ID>)` al final de la viñeta).

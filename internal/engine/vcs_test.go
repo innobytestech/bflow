@@ -43,6 +43,9 @@ type fakeGit struct {
 	mergeBase    string
 	mergeBaseErr error
 	how          string // EnsureBranch; vacío: "created"
+	// FileTimes: la fecha del último commit por ruta y si falla.
+	times    map[string]time.Time
+	timesErr error
 }
 
 func (g *fakeGit) CurrentBranch(context.Context) (string, error) { return g.branch, nil }
@@ -110,6 +113,9 @@ func (g *fakeGit) Commit(_ context.Context, paths []string, msg string) (bool, e
 func (g *fakeGit) Push(_ context.Context, b string) error {
 	g.calls = append(g.calls, "push "+b)
 	return nil
+}
+func (g *fakeGit) FileTimes(context.Context, string) (map[string]time.Time, error) {
+	return g.times, g.timesErr
 }
 func (g *fakeGit) RemoteURL(context.Context) (string, error) {
 	return "https://github.com/o/r.git", nil
@@ -185,6 +191,7 @@ func toWalkthrough(t *testing.T, v *env, id string) {
 	m(v.e.Start(ctx, id, flow.Hotfix, "", ""))
 	m(v.e.Report(ctx, id, ReportOpts{Agent: "implementer", Verdict: flow.DoneV}))
 	m(v.e.Report(ctx, id, ReportOpts{Agent: "reviewer", Verdict: flow.Approved}))
+	okMemory(t, v, id)
 	m(v.e.Report(ctx, id, ReportOpts{Agent: "documenter", Verdict: flow.DoneV}))
 	m(v.e.Approve(ctx, id, ApproveOpts{Gate: "questions"})) // saltar las preguntas de producto
 }
@@ -302,6 +309,7 @@ func TestUncommittedOutsideCodePathsBlocksDocsAndPR(t *testing.T) {
 		t.Errorf("el rechazo lista lo que no entraría al PR, sin .bflow/:\n%s", rj.Reason)
 	}
 	g.dirty = nil
+	okMemory(t, v, id)
 	m(v.e.Report(ctx, id, ReportOpts{Agent: "documenter", Verdict: flow.DoneV}))
 	m(v.e.Approve(ctx, id, ApproveOpts{Gate: "questions"}))
 

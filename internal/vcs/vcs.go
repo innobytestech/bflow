@@ -7,6 +7,7 @@ import (
 	"errors"
 	"regexp"
 	"strings"
+	"time"
 )
 
 var (
@@ -58,6 +59,9 @@ type Git interface {
 	Push(ctx context.Context, branch string) error
 	// RemoteURL devuelve la URL del remoto.
 	RemoteURL(ctx context.Context) (string, error)
+	// FileTimes devuelve, por ruta (con "/"), la fecha del último commit que
+	// tocó cada archivo que calza con pathspec. Los archivos sin commit no aparecen.
+	FileTimes(ctx context.Context, pathspec string) (map[string]time.Time, error)
 }
 
 // Worktrees es lo que hace falta para sacar cada tarea en su propio worktree. Es
