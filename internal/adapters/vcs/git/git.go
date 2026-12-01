@@ -233,6 +233,10 @@ func (g *Git) DiffKept(ctx context.Context, base string, paths []string) ([]stri
 	return lines(out), err
 }
 
+func (g *Git) DiffModified(ctx context.Context, base string) ([]string, error) {
+	return nil, nil
+}
+
 // Commits lista los commits sin merges de base..HEAD, del más viejo al más nuevo.
 func (g *Git) Commits(ctx context.Context, base string) ([]string, error) {
 	out, err := g.run(ctx, "rev-list", "--no-merges", "--topo-order", "--reverse", base+"..HEAD")

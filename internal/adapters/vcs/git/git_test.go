@@ -525,3 +525,25 @@ func sameFile(a, b string) bool {
 	sb, errB := os.Stat(b)
 	return errA == nil && errB == nil && os.SameFile(sa, sb)
 }
+
+func TestDiffModified(t *testing.T) {
+	work, _ := fixture(t)
+	ctx := context.Background()
+	g := &Git{Dir: work, Remote: "origin"}
+	write(t, work, "gone.txt", "uno\ndos\ntres\n")
+	write(t, work, "moved.txt", "alfa\nbeta\ngamma\ndelta\n")
+	sh(t, work, "add", ".")
+	sh(t, work, "commit", "-m", "base")
+	sh(t, work, "push", "origin", "HEAD:dev")
+
+	write(t, work, "README.md", "cambio\n")
+	write(t, work, "added.txt", "nuevo\n")
+	sh(t, work, "rm", "gone.txt")
+	sh(t, work, "mv", "moved.txt", "moved2.txt")
+	sh(t, work, "add", ".")
+	sh(t, work, "commit", "-m", "x")
+	got, err := g.DiffModified(ctx, "origin/dev")
+	if err != nil || !slices.Equal(got, []string{"README.md"}) {
+		t.Errorf("DiffModified = %v, %v; quiero solo README.md (ni agregado, ni borrado, ni renombrado)", got, err)
+	}
+}

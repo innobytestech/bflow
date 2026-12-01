@@ -36,6 +36,9 @@ type Git interface {
 	DiffNames(ctx context.Context, base string) ([]string, error)
 	// DiffKept lista archivos agregados o modificados (no borrados) entre base y HEAD bajo paths.
 	DiffKept(ctx context.Context, base string, paths []string) ([]string, error)
+	// DiffModified lista los archivos que ya existían en base y que HEAD modificó
+	// (triple punto): ni agregados, ni borrados, ni renombrados.
+	DiffModified(ctx context.Context, base string) ([]string, error)
 	// DiffLines suma las líneas agregadas y borradas entre base y HEAD (triple
 	// punto); los archivos binarios cuentan 0.
 	DiffLines(ctx context.Context, base string) (int, error)
