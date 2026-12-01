@@ -164,14 +164,14 @@ func (e *Engine) pendingAllow(rec store.Record) []string {
 // holdForAllow retiene el spawn: el guard no deja que un agente corra
 // `freeze --allow`, así que lo corre una persona antes de relanzarlo.
 func holdForAllow(id string, files []string) output.Next {
-	list := strings.Join(files, " ")
+	cmd := flow.AllowCommand(id, files, 0)
 	return output.Next{
 		Action: output.ActionAsk,
 		Gate:   "freeze_allow",
-		Question: "La decisión pide cambiar una prueba congelada. El guard no deja que un agente corra `bflow freeze --allow`: " +
-			"corre tú en tu terminal `bflow freeze --allow <archivo>` para: " + list + ". Luego se relanza al implementer.",
+		Question: "La decisión pide cambiar una prueba congelada y el guard no deja que un agente corra `bflow freeze`. " +
+			"Corre tú este comando en tu terminal, o en el chat con `! " + cmd + "`; luego `bflow status " + id + "` relanza al implementer: " + cmd,
 		Options: []output.Option{
-			{ID: "done", Label: "Ya lo corrí", Command: "bflow status " + id},
+			{ID: "freeze", Label: "Liberar las pruebas (lo corre una persona)", Command: cmd, Human: true},
 			{ID: "block", Label: "Dejarlo para después", Command: "bflow block " + id + ` --reason "falta bflow freeze --allow ` + files[0] + `"`},
 		},
 	}

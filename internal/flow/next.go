@@ -186,11 +186,11 @@ func gateNext(cfg Config, s State) output.Next {
 		for i, o := range g.Options {
 			opt := output.Option{ID: "opt" + strconv.Itoa(i+1), Label: o,
 				Command: cmd("approve", id, "--gate", "decision", "--choice", strconv.Itoa(i+1))}
-			var lines []string
-			for _, f := range AllowFiles(o) {
-				lines = append(lines, "Antes de relanzar al agente, una persona corre en su terminal: bflow freeze --allow "+f)
+			if files := AllowFiles(o); len(files) > 0 {
+				opt.Command = AllowCommand(id, files, i+1)
+				opt.Human = true
+				opt.Description = "Lo corre una persona en su terminal, o en el chat con `! " + opt.Command + "`: libera las pruebas, aprueba esta opción y relanza al implementer."
 			}
-			opt.Description = strings.Join(lines, "\n")
 			n.Options = append(n.Options, opt)
 		}
 		n.Options = append(n.Options, output.Option{ID: "manual", Label: "La hace la sesión principal (lanzar otro agente o verificar a mano), no el agente", NeedsNote: true,
@@ -396,5 +396,13 @@ func SuggestClear(to Phase, n output.Next) bool {
 // AllowCommand arma el comando con que una persona libera las pruebas
 // congeladas de una opción; sin --choice si choice es 0.
 func AllowCommand(id string, files []string, choice int) string {
-	return ""
+	var b strings.Builder
+	b.WriteString("bflow freeze " + id)
+	for _, f := range files {
+		b.WriteString(" --allow " + f)
+	}
+	if choice > 0 {
+		b.WriteString(" --choice " + strconv.Itoa(choice))
+	}
+	return b.String()
 }

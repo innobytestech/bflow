@@ -7,6 +7,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -120,7 +122,89 @@ type AllowOpts struct {
 // Allow libera, para un solo cambio, las pruebas congeladas pedidas y cierra la
 // gate pendiente con la opción que las listaba.
 func (e *Engine) Allow(ctx context.Context, id string, o AllowOpts) (Outcome, error) {
-	return Outcome{}, errors.New("Allow: sin implementar")
+	rec, err := e.Store.Load(id)
+	if err != nil {
+		return Outcome{}, err
+	}
+	decision := rec.Flow.Gate != nil && rec.Flow.Gate.Name == flow.GateDecision
+	if o.Choice != 0 && !decision {
+		return Outcome{ID: id}, ErrChoiceWithoutDecision
+	}
+	m := e.readFrozen(id)
+	var files []string
+	for _, f := range o.Files {
+		f = strings.ReplaceAll(filepath.ToSlash(filepath.Clean(f)), `\`, "/")
+		if _, ok := m[f]; !ok {
+			return Outcome{ID: id}, fmt.Errorf("%s %w de %s (bflow status %s --json las lista)", f, ErrNotFrozen, id, id)
+		}
+		if !slices.Contains(files, f) {
+			files = append(files, f)
+		}
+	}
+	choice := 0
+	if decision {
+		if choice, err = pickAllowOption(rec.Flow.Gate.Options, files, o.Choice); err != nil {
+			return Outcome{ID: id}, err
+		}
+	}
+	prev := maps.Clone(m)
+	for _, f := range files {
+		m[f] = allowed
+	}
+	if err := e.saveFrozen(id, m); err != nil {
+		return Outcome{ID: id}, err
+	}
+	for _, f := range files {
+		_ = e.Store.Append(store.Entry{TS: e.now(), ID: id, Event: "freeze_allow", By: e.User, Data: map[string]any{"file": f}})
+	}
+	if decision {
+		out, err := e.Approve(ctx, id, ApproveOpts{Gate: string(flow.GateDecision), Choice: choice})
+		if err != nil {
+			_ = e.saveFrozen(id, prev)
+		}
+		return out, err
+	}
+	rec, err = e.Store.Load(id)
+	if err != nil {
+		return Outcome{ID: id}, err
+	}
+	out := Outcome{ID: id}
+	e.fill(&out, rec)
+	return out, nil
+}
+
+// pickAllowOption elige la opción (1-based) cuyos `freeze --allow` incluyen
+// todos los archivos; con choice la fija y solo la valida.
+func pickAllowOption(options []string, files []string, choice int) (int, error) {
+	lists := func(opt string) bool {
+		got := flow.AllowFiles(opt)
+		for _, f := range files {
+			if !slices.Contains(got, f) {
+				return false
+			}
+		}
+		return true
+	}
+	if choice != 0 {
+		if choice < 0 || choice > len(options) || !lists(options[choice-1]) {
+			return 0, fmt.Errorf("%w (opción %d)", ErrAllowNotInOption, choice)
+		}
+		return choice, nil
+	}
+	found := 0
+	for i, opt := range options {
+		if len(flow.AllowFiles(opt)) == 0 || !lists(opt) {
+			continue
+		}
+		if found != 0 {
+			return 0, ErrAllowAmbiguous
+		}
+		found = i + 1
+	}
+	if found == 0 {
+		return 0, ErrAllowNotInOption
+	}
+	return found, nil
 }
 
 // refreezeAllowed vuelve a congelar, con su contenido actual, las pruebas que
