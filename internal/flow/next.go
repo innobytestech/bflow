@@ -394,7 +394,7 @@ func SuggestClear(to Phase, n output.Next) bool {
 }
 
 // AllowCommand arma el comando con que una persona libera las pruebas
-// congeladas de una opción de decisión; sin --choice si choice es 0.
+// congeladas de una opción; sin --choice si choice es 0.
 func AllowCommand(id string, files []string, choice int) string {
 	return ""
 }

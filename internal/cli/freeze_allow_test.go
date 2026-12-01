@@ -51,7 +51,7 @@ func TestFreezeAllowRepeatedFlag(t *testing.T) {
 	if !strings.Contains(got, "internal/a_test.go") || !strings.Contains(got, "internal/b_test.go") || !strings.Contains(got, `"files"`) || !strings.Contains(got, `"spawn"`) {
 		t.Errorf("ambos archivos y el next: %s", got)
 	}
-	// Sin gate decision pendiente (ya se aprobó), --choice se rechaza.
+	// Ya no queda gate pendiente: --choice no tiene a qué aplicarse.
 	out.Reset()
 	if code := Run([]string{"freeze", task.ID, "--allow", "internal/a_test.go", "--choice", "1", "--json"}, env); code == output.ExitOK || !strings.Contains(out.String(), `"usage"`) {
 		t.Errorf("--choice sin gate decision: exit=%d out=%s", code, out.String())

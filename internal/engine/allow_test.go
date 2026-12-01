@@ -12,8 +12,8 @@ import (
 	"innobytes.tech/bflow/internal/store"
 )
 
-// toPendingDecision deja la tarea en implementing con la gate decision
-// pendiente, las pruebas dadas congeladas y las opciones dadas.
+// toPendingDecision deja la tarea en implementing con una gate pendiente,
+// las pruebas dadas congeladas y las opciones dadas.
 func toPendingDecision(t *testing.T, v *env, id string, frozen []string, options ...string) {
 	t.Helper()
 	toDecision(t, v, id)

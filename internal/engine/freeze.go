@@ -111,14 +111,14 @@ var (
 	ErrChoiceWithoutDecision = errors.New("--choice exige una gate decision pendiente")
 )
 
-// AllowOpts son los archivos a liberar y, opcional, la opción de la gate decision.
+// AllowOpts son los archivos a liberar y, opcional, la opción que los pedía.
 type AllowOpts struct {
 	Files  []string
 	Choice int
 }
 
 // Allow deja cambiar una vez las pruebas congeladas pedidas y, si hay una gate
-// decision pendiente, la aprueba con la opción que las pedía (GH-211).
+// decision pendiente, la aprueba con la opción que las pedía.
 func (e *Engine) Allow(ctx context.Context, id string, o AllowOpts) (Outcome, error) {
 	return Outcome{}, errors.New("Allow: sin implementar")
 }
