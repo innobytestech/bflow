@@ -74,3 +74,22 @@ func TestCommandFromCommonBody(t *testing.T) {
 		}
 	}
 }
+
+func TestOpencodePluginNotifiesOnQuestion(t *testing.T) {
+	for _, f := range []string{"plugin.js", "plugin2/index.js"} {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := string(b)
+		q := strings.Index(s, `"question"`)
+		g := strings.Index(s, "GUARDED.has")
+		if q < 0 || !strings.Contains(s, `"hook", "notify"`) {
+			t.Errorf("%s: la herramienta question debe correr bflow hook notify", f)
+			continue
+		}
+		if q > g {
+			t.Errorf("%s: el aviso corre antes del filtro GUARDED", f)
+		}
+	}
+}

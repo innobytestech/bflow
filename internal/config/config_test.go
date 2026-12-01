@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"gopkg.in/yaml.v3"
 
@@ -636,5 +637,26 @@ func TestCheckTestStepDefault(t *testing.T) {
 	}
 	if c.Check.TestStep != "unit" {
 		t.Errorf("el repo sobrescribe test_step: %q", c.Check.TestStep)
+	}
+}
+
+func TestUIRemindEvery(t *testing.T) {
+	for in, want := range map[string]time.Duration{"": 30 * time.Minute, "0": 0, "1h": time.Hour, "45m": 45 * time.Minute} {
+		got, err := UI{NotifyRemind: in}.RemindEvery()
+		if err != nil || got != want {
+			t.Errorf("%q: %v %v, quería %v", in, got, err, want)
+		}
+	}
+	if DefaultNotifyRemind != 30*time.Minute {
+		t.Errorf("por defecto 30m: %v", DefaultNotifyRemind)
+	}
+	for _, bad := range []string{"x", "-5m"} {
+		_, err := Load(fixture(t, "ui: { notify_remind: \""+bad+"\" }\n", ""))
+		if err == nil || !strings.Contains(err.Error(), "ui.notify_remind") || !strings.Contains(err.Error(), "30m") {
+			t.Errorf("%q debe rechazarse con un ejemplo válido: %v", bad, err)
+		}
+	}
+	if _, err := Load(fixture(t, "ui: { notify_remind: 1h }\n", "")); err != nil {
+		t.Errorf("1h es válido: %v", err)
 	}
 }

@@ -133,6 +133,16 @@ type UI struct {
 	// Notificación del sistema cuando una tarea espera a la persona. Encendida
 	// salvo notify: false; nunca en CI ni sin escritorio.
 	Notify *bool `yaml:"notify,omitempty"`
+	// Cada cuánto se recuerda una espera ya avisada ("30m", "1h"; "0" lo apaga).
+	NotifyRemind string `yaml:"notify_remind,omitempty"`
+}
+
+// DefaultNotifyRemind es el recordatorio si ui.notify_remind está vacío.
+const DefaultNotifyRemind = 30 * time.Minute
+
+// RemindEvery devuelve el intervalo de recordatorio ("" da 30m, "0" lo apaga).
+func (u UI) RemindEvery() (time.Duration, error) {
+	return 0, nil
 }
 
 // Share ajusta lo que bflow share publica en refs/bflow/<persona>. La lista
