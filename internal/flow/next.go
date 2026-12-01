@@ -18,7 +18,7 @@ func SpecPath(id, slug string) string {
 	return "specs/" + id + "-" + slug + "/spec.md"
 }
 
-// MemoryPath es la ruta del fragmento de memoria de una tarea, junto a su spec.
+// MemoryPath es la ruta del fragmento de memoria de una tarea, en su carpeta de specs/.
 func MemoryPath(id, slug string) string { return "" }
 
 // TaskDir es la carpeta de trabajo (ignorada por git) de una tarea.

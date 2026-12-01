@@ -27,7 +27,7 @@ func Validate(b []byte) []string { return []string{"no implementado"} }
 // Parse es tolerante: toma las viñetas bajo secciones válidas.
 func Parse(id string, b []byte) Fragment { return Fragment{ID: id} }
 
-// IDFromDir saca el ID del nombre de la carpeta "GH-156-slug" -> "GH-156"; "" si no calza.
+// IDFromDir saca el ID del nombre de la carpeta "AB-12-slug" -> "AB-12"; "" si no calza.
 func IDFromDir(dir string) string { return "" }
 
 // Assemble arma la memoria; frags va del más nuevo al más viejo. section ""
