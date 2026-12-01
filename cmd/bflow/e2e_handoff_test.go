@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-// handoffRepo deja una tarea light en implementing con un commit y la spec
-// con las tareas dadas; devuelve el id y la ruta de la spec.
+// handoffRepo deja un repo light listo para reportar DONE, con el bloque de
+// tareas dado en el archivo de requisitos; devuelve el id y la ruta del archivo.
 func handoffRepo(t *testing.T, tasks string) (*repo, string, string) {
 	t.Helper()
 	gh := &ghFake{prs: map[int]map[string]any{}}

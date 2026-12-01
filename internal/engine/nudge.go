@@ -136,7 +136,7 @@ func flipHandoff(spec, suffix string) (string, int) {
 	return spec, 0
 }
 
-// markHandoff reescribe la spec de rec con flipHandoff.
+// markHandoff aplica flipHandoff al archivo de requisitos de rec.
 func (e *Engine) markHandoff(rec store.Record, suffix string) (int, error) {
 	return 0, nil
 }
