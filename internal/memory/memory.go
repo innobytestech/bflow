@@ -2,6 +2,13 @@
 // cada tarea (specs/<ID>-<slug>/memory.md). No depende del engine.
 package memory
 
+import (
+	"fmt"
+	"regexp"
+	"strings"
+	"unicode/utf8"
+)
+
 const (
 	MaxLines       = 150 // tope de la memoria armada, con encabezados
 	MaxBullets     = 20  // tope de viñetas por fragmento
@@ -21,15 +28,132 @@ type Fragment struct {
 	Bullets map[string][]string // por Section.Key, texto sin "- "
 }
 
+// scan recorre el fragmento. Llama a bullet con cada viñeta bajo una sección
+// válida y a problem con cada línea que el formato no admite.
+func scan(b []byte, bullet func(key, text string, line int), problem func(line int, msg string)) {
+	seen := map[string]bool{}
+	cur := ""
+	first := true
+	for i, raw := range strings.Split(string(b), "\n") {
+		n := i + 1
+		line := strings.TrimRight(raw, " \t\r")
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		wasFirst := first
+		first = false
+		switch {
+		case strings.HasPrefix(line, "## ") || line == "##":
+			title := strings.TrimSpace(strings.TrimPrefix(line, "##"))
+			key := ""
+			for _, s := range Sections {
+				if strings.EqualFold(title, s.Title) {
+					key = s.Key
+				}
+			}
+			cur = key
+			switch {
+			case key == "":
+				problem(n, fmt.Sprintf("encabezado %q no es una sección válida", title))
+			case seen[key]:
+				problem(n, fmt.Sprintf("la sección %q está repetida", title))
+			}
+			seen[key] = true
+		case wasFirst && strings.HasPrefix(line, "# "):
+		case strings.HasPrefix(line, "- "):
+			if cur == "" {
+				problem(n, "viñeta fuera de una sección válida")
+				continue
+			}
+			bullet(cur, strings.TrimSpace(line[2:]), n)
+		default:
+			problem(n, "se esperaba una viñeta \"- \" o un encabezado de sección")
+		}
+	}
+}
+
 // Validate devuelve los problemas del fragmento, uno por "línea N: ..."; nil si es válido.
-func Validate(b []byte) []string { return []string{"no implementado"} }
+func Validate(b []byte) []string {
+	var out []string
+	total := 0
+	add := func(n int, msg string) { out = append(out, fmt.Sprintf("línea %d: %s", n, msg)) }
+	scan(b, func(_, text string, n int) {
+		total++
+		if total == MaxBullets+1 {
+			add(n, fmt.Sprintf("más de %d viñetas en total", MaxBullets))
+		}
+		if c := utf8.RuneCountInString(text); c > MaxBulletChars {
+			add(n, fmt.Sprintf("la viñeta tiene %d caracteres (máximo %d)", c, MaxBulletChars))
+		}
+	}, add)
+	return out
+}
 
 // Parse es tolerante: toma las viñetas bajo secciones válidas.
-func Parse(id string, b []byte) Fragment { return Fragment{ID: id} }
+func Parse(id string, b []byte) Fragment {
+	f := Fragment{ID: id, Bullets: map[string][]string{}}
+	scan(b, func(key, text string, _ int) {
+		if text != "" {
+			f.Bullets[key] = append(f.Bullets[key], text)
+		}
+	}, func(int, string) {})
+	return f
+}
+
+var idRe = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*-\d+`)
 
 // IDFromDir saca el ID del nombre de la carpeta "AB-12-slug" -> "AB-12"; "" si no calza.
-func IDFromDir(dir string) string { return "" }
+func IDFromDir(dir string) string { return idRe.FindString(dir) }
 
 // Assemble arma la memoria; frags va del más nuevo al más viejo. section ""
 // son todas. Devuelve el texto y las líneas usadas contra max.
-func Assemble(frags []Fragment, section string, max int) (string, int) { return "", 0 }
+func Assemble(frags []Fragment, section string, max int) (string, int) {
+	used := 0
+	got := map[string][]string{}
+	seen := map[string]bool{}
+	full := false
+	for _, f := range frags {
+		for _, s := range Sections {
+			if full || (section != "" && s.Key != section) {
+				continue
+			}
+			for _, raw := range f.Bullets[s.Key] {
+				text := strings.TrimSpace(raw)
+				// Una viñeta no puede cerrar el envoltorio de datos.
+				if text == "" || strings.Contains(text, "</pasted_content") || seen[text] {
+					continue
+				}
+				cost := 1
+				if len(got[s.Key]) == 0 {
+					cost++
+				}
+				if used == 0 {
+					cost++
+				}
+				if used+cost > max {
+					full = true
+					break
+				}
+				used += cost
+				seen[text] = true
+				got[s.Key] = append(got[s.Key], text+" ("+f.ID+")")
+			}
+		}
+	}
+	if used == 0 {
+		return Empty, 0
+	}
+	var b strings.Builder
+	b.WriteString("<pasted_content id=\"memory\">\n# Memoria del repo\n")
+	for _, s := range Sections {
+		if len(got[s.Key]) == 0 {
+			continue
+		}
+		b.WriteString("## " + s.Title + "\n")
+		for _, x := range got[s.Key] {
+			b.WriteString("- " + x + "\n")
+		}
+	}
+	b.WriteString("</pasted_content>\n")
+	return b.String(), used
+}
