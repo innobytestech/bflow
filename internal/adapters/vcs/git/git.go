@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"innobytes.tech/bflow/internal/vcs"
 )
@@ -439,4 +440,9 @@ func (g *Git) IsIgnored(ctx context.Context, path string) (bool, error) {
 		return false, nil
 	}
 	return false, err
+}
+
+// FileTimes devuelve la fecha del último commit que tocó cada archivo bajo pathspec.
+func (g *Git) FileTimes(ctx context.Context, pathspec string) (map[string]time.Time, error) {
+	return nil, errors.New("FileTimes no implementado")
 }

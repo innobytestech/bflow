@@ -520,6 +520,42 @@ func TestEnsureWorktreeLifecycle(t *testing.T) {
 	}
 }
 
+func TestFileTimes(t *testing.T) {
+	work, _ := fixture(t)
+	g := New(work)
+	commit := func(date, msg, file string) {
+		t.Helper()
+		sh(t, work, "add", file)
+		cmd := exec.Command("git", "commit", "-m", msg)
+		cmd.Dir = work
+		cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@t", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@t",
+			"GIT_AUTHOR_DATE="+date, "GIT_COMMITTER_DATE="+date)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("commit: %v\n%s", err, out)
+		}
+	}
+	write(t, work, "specs/A-1-x/memory.md", "## Trampas\n- a\n")
+	commit("2026-01-10T10:00:00Z", "a", "specs/A-1-x/memory.md")
+	write(t, work, "specs/B-2-y/memory.md", "## Trampas\n- b\n")
+	commit("2026-03-20T10:00:00Z", "b", "specs/B-2-y/memory.md")
+	write(t, work, "specs/A-1-x/memory.md", "## Trampas\n- a2\n")
+	commit("2026-05-05T10:00:00Z", "a otra vez", "specs/A-1-x/memory.md")
+	write(t, work, "specs/C-3-z/memory.md", "## Trampas\n- sin commit\n")
+
+	got, err := g.FileTimes(context.Background(), "specs/*/memory.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("solo los archivos con commit, con rutas con /: %v", got)
+	}
+	for path, want := range map[string]string{"specs/A-1-x/memory.md": "2026-05-05T10:00:00Z", "specs/B-2-y/memory.md": "2026-03-20T10:00:00Z"} {
+		if gt := got[path]; gt.UTC().Format("2006-01-02T15:04:05Z") != want {
+			t.Errorf("%s: %v, want %s (gana el último commit)", path, gt, want)
+		}
+	}
+}
+
 func sameFile(a, b string) bool {
 	sa, errA := os.Stat(a)
 	sb, errB := os.Stat(b)
