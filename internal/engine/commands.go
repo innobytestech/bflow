@@ -163,7 +163,7 @@ func (e *Engine) Reject(ctx context.Context, id string, o RejectOpts) (Outcome, 
 	return out, nil
 }
 
-// Un fallo al escribir la spec o decisions.md no revierte la transición.
+// Un fallo al escribir los archivos no revierte la transición.
 func (e *Engine) closeHandoff(id, suffix, what, note string, out *Outcome) {
 	if what != "relanzar implementer" {
 		if rec, err := e.Store.Load(id); err == nil {
