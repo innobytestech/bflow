@@ -444,5 +444,25 @@ func (g *Git) IsIgnored(ctx context.Context, path string) (bool, error) {
 
 // FileTimes devuelve la fecha del último commit que tocó cada archivo bajo pathspec.
 func (g *Git) FileTimes(ctx context.Context, pathspec string) (map[string]time.Time, error) {
-	return nil, errors.New("FileTimes no implementado")
+	out, err := g.run(ctx, "-c", "core.quotepath=off", "log", "--format=%x00%ct", "--name-only", "--", pathspec)
+	if err != nil {
+		return nil, err
+	}
+	times := map[string]time.Time{}
+	for _, chunk := range strings.Split(out, "\x00") {
+		ls := lines(chunk)
+		if len(ls) == 0 {
+			continue
+		}
+		sec, err := strconv.ParseInt(ls[0], 10, 64)
+		if err != nil {
+			continue
+		}
+		for _, f := range ls[1:] {
+			if _, seen := times[f]; !seen {
+				times[f] = time.Unix(sec, 0)
+			}
+		}
+	}
+	return times, nil
 }

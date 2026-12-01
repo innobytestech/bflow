@@ -191,6 +191,7 @@ func toWalkthrough(t *testing.T, v *env, id string) {
 	m(v.e.Start(ctx, id, flow.Hotfix, "", ""))
 	m(v.e.Report(ctx, id, ReportOpts{Agent: "implementer", Verdict: flow.DoneV}))
 	m(v.e.Report(ctx, id, ReportOpts{Agent: "reviewer", Verdict: flow.Approved}))
+	okMemory(t, v, id)
 	m(v.e.Report(ctx, id, ReportOpts{Agent: "documenter", Verdict: flow.DoneV}))
 	m(v.e.Approve(ctx, id, ApproveOpts{Gate: "questions"})) // saltar las preguntas de producto
 }
@@ -308,6 +309,7 @@ func TestUncommittedOutsideCodePathsBlocksDocsAndPR(t *testing.T) {
 		t.Errorf("el rechazo lista lo que no entraría al PR, sin .bflow/:\n%s", rj.Reason)
 	}
 	g.dirty = nil
+	okMemory(t, v, id)
 	m(v.e.Report(ctx, id, ReportOpts{Agent: "documenter", Verdict: flow.DoneV}))
 	m(v.e.Approve(ctx, id, ApproveOpts{Gate: "questions"}))
 

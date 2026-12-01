@@ -39,6 +39,12 @@ func (e *Engine) withDisplay(ctx context.Context, rec store.Record, n output.Nex
 			parts = append(parts, "**Cobertura del reviewer:**\n"+strings.Join(cov.Lines(), "\n"))
 		}
 	}
+	if g := rec.Flow.Gate; g != nil && g.Name == flow.GateWalkthrough {
+		mp := flow.MemoryPath(rec.Flow.ID, rec.Flow.Slug)
+		if b, err := os.ReadFile(e.abs(mp)); err == nil {
+			parts = append(parts, "**Memoria que deja la tarea:**\n"+clip(strings.TrimSpace(string(b)), mp))
+		}
+	}
 	if g := rec.Flow.Gate; g != nil && g.Name == flow.GateWalkthrough && rec.Flow.Note != "" {
 		parts = append(parts, "**Tus respuestas a las preguntas de producto:**\n"+rec.Flow.Note)
 	}
