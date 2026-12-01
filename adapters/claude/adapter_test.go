@@ -103,7 +103,8 @@ func TestSkill(t *testing.T) {
 // skillBefore es el sha256 de la skill de Claude tal como salía antes de que
 // compartiera cuerpo con el comando de OpenCode (git show <antes>:adapters/claude/skills/bflow/SKILL.md).
 // GH-121 cambió a propósito la línea del subagente que falla (mapeo personal y doctor), común a ambas skills.
-const skillBefore = "52a8ad54621f5f6affbf2154916fb0b766a24feeb3f7d47d017f146d42f9a8ba"
+// GH-211 agregó la regla de las opciones `human`, común a ambas skills.
+const skillBefore = "f3aef14c2fdd647f5583c148ec03d187756649f8c7aac2a9812ce077fd2795a3"
 
 func TestSkillFromCommonBody(t *testing.T) {
 	head, err := os.ReadFile("skill_head.md")
