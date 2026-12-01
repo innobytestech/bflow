@@ -323,7 +323,7 @@ func (e *Engine) FrozenChanged(id string) []string {
 
 func frozenRejection(changed []string) *flow.Rejection {
 	return &flow.Rejection{Code: "frozen_changed", Reason: "cambiaron pruebas congeladas al aprobar el contrato: " + strings.Join(changed, ", ") +
-		". Déjalas como estaban; si una prueba está mal, reporta NEEDS_DECISION. Si una persona aprueba el cambio, que corra bflow freeze --allow <archivo> desde su terminal."}
+		". Déjalas como estaban; si una prueba está mal, reporta NEEDS_DECISION. Si una prueba debe cambiar, reporta NEEDS_DECISION con una línea `bflow freeze --allow <archivo>` por prueba en la opción; la persona las libera con un solo comando."}
 }
 
 // testHash normaliza los finales de línea para que un checkout con autocrlf
@@ -394,7 +394,7 @@ func FrozenRestoreReason(r FrozenRestore) string {
 	var parts []string
 	if ch := slices.Concat(r.Restored, r.Deleted); len(ch) > 0 {
 		parts = append(parts, strings.Join(ch, ", ")+" son pruebas congeladas y el último comando las cambió: bflow las restauró (o borró, si no existían al congelar). "+
-			"No las cambies; si una prueba está mal, reporta NEEDS_DECISION. Si una persona aprueba el cambio, que corra bflow freeze --allow <archivo> desde su terminal.")
+			"No las cambies; si una prueba está mal, reporta NEEDS_DECISION. Si debe cambiar, reporta NEEDS_DECISION con una línea `bflow freeze --allow <archivo>` por prueba en la opción; la persona las libera con un solo comando.")
 	}
 	if len(r.Missing) > 0 {
 		parts = append(parts, "no hay copia para restaurar "+strings.Join(r.Missing, ", ")+": déjalos como estaban (git diff) antes de reportar DONE.")

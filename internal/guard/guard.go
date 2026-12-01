@@ -504,7 +504,7 @@ func bash(a Action, c Context) Decision {
 		case restore.MatchString(s) && !strings.Contains(s, "--staged"):
 			return deny("git_destructive", "`%s` descarta cambios del árbol de trabajo. Para quitar algo del stage usa git restore --staged.", s)
 		case sub == "freeze":
-			return deny("human_only", "bflow freeze acepta cambios a pruebas congeladas: lo corre una persona desde su terminal. Si una prueba está mal, reporta NEEDS_DECISION.")
+			return deny("human_only", "bflow freeze acepta cambios a pruebas congeladas: lo corre una persona (en su terminal o con `! <comando>` en el chat), no un agente. Si una prueba está mal, reporta NEEDS_DECISION con una línea `bflow freeze --allow <archivo>` por prueba en la opción.")
 		case a.Subagent && slices.Contains(HumanOnly, sub):
 			return deny("human_only", "`bflow %s` responde una decisión de una persona: lo corre la sesión principal después de preguntarle. Termina tu parte con `bflow report` (o NEEDS_DECISION).", sub)
 		case c.Phase != "" && ghPRCreate.MatchString(s):
