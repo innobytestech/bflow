@@ -143,7 +143,7 @@ func TestAssemble_SectionOrderIsFixed(t *testing.T) {
 	f := Fragment{ID: "A-1", Bullets: map[string][]string{"decisiones": {"d"}, "mapa": {"m"}, "trampas": {"t"}}}
 	text, _ := Assemble([]Fragment{f}, "", MaxLines)
 	im, it, id := strings.Index(text, "## Mapa del repo"), strings.Index(text, "## Trampas"), strings.Index(text, "## Decisiones")
-	if im < 0 || !(im < it && it < id) || strings.Contains(text, "## Convenciones") {
+	if im < 0 || im >= it || it >= id || strings.Contains(text, "## Convenciones") {
 		t.Errorf("orden fijo y sin secciones vacías:\n%s", text)
 	}
 }
