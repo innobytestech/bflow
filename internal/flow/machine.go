@@ -316,6 +316,13 @@ func (t *tx) approve(ev Event) error {
 		s.NoRepro = g.Note
 		t.comments = append(t.comments, "**Hotfix sin prueba de reproducción (aprobado):** "+g.Note)
 		t.afterImplementing()
+	case GateHandoff:
+		note := strings.TrimSpace(ev.Note)
+		if note == "" {
+			return reject("note_required", "aprobar handoff necesita --note con lo que se hizo y cómo se verificó")
+		}
+		t.comments = append(t.comments, "**Tareas de handoff hechas:** "+note)
+		t.afterImplementing()
 	case GateWalkthrough:
 		t.openPR = true
 		t.enter(t.cfg.after(s.Lane, Walkthrough))
@@ -335,6 +342,7 @@ var rejectTargets = map[Gate][]Phase{
 	GateRounds:      {Spec},
 	GateWalkthrough: {Implementing, Spec},
 	GateRepro:       {Implementing},
+	GateHandoff:     {Implementing, Quality},
 }
 
 // RejectTargets devuelve los destinos válidos de un rechazo en el carril.
@@ -405,6 +413,12 @@ func (t *tx) reject(ev Event) error {
 	t.comments = append(t.comments, fmt.Sprintf("**Rechazado en %s:** %s", g.Name, note))
 	if g.Name == GateRepro {
 		s.ReproRejected = true
+	}
+	if g.Name == GateHandoff && to == Quality {
+		t.comments = t.comments[:len(t.comments)-1]
+		t.comments = append(t.comments, "**Tareas de handoff descartadas:** "+note)
+		t.afterImplementing()
+		return nil
 	}
 	switch {
 	case to == s.Phase && g.Name == GateDiscovery:
@@ -548,6 +562,10 @@ func (t *tx) report(ev Event) error {
 		}
 		if ev.NoRepro != "" {
 			s.Gate = &PendingGate{Name: GateRepro, Agent: ev.Agent, Note: ev.NoRepro}
+			return nil
+		}
+		if len(ev.Handoff) > 0 {
+			s.Gate = &PendingGate{Name: GateHandoff, Agent: ev.Agent, Note: strings.Join(ev.Handoff, "\n")}
 			return nil
 		}
 		t.afterImplementing()

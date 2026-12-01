@@ -225,6 +225,15 @@ func gateNext(cfg Config, s State) output.Next {
 			approveOpt(id, g.Name, "Aceptar sin prueba"),
 			rejectOpt(id, g.Name, "test", "Pedir la prueba de reproducción", ""),
 		}
+	case GateHandoff:
+		n.Question = g.Agent + " dejó tareas que un agente no puede hacer:\n" + g.Note + "\nHazlas o decide qué pasa con ellas."
+		n.Options = []output.Option{
+			{ID: "done", Label: "Ya las hice", NeedsNote: true, Command: cmd("approve", id, "--gate", string(g.Name), `--note "<qué se hizo y cómo se verificó>"`)},
+			{ID: "relaunch", Label: "Relanzar el implementer", NeedsNote: true, Command: cmd("reject", id, "--gate", string(g.Name), `--note "<qué falló>"`)},
+		}
+		if cfg.has(s.Lane, Quality) {
+			n.Options = append(n.Options, output.Option{ID: "discard", Label: "Descartarlas", NeedsNote: true, Command: cmd("reject", id, "--gate", string(g.Name), `--to quality --note "<motivo>"`)})
+		}
 	case GateQuestions:
 		n.Skill = "walkthrough"
 		n.Show = []string{cmd("show", id, "questions")}

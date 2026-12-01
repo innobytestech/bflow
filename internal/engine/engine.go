@@ -200,7 +200,7 @@ func (e *Engine) applyWith(ctx context.Context, id string, ev flow.Event, slug s
 			}
 			if open := openTasks(e, *rec); len(open) > 0 {
 				return &flow.Rejection{Code: "tasks_open", Reason: "DONE exige todas las tareas de la spec marcadas [x]; faltan:\n" + strings.Join(open, "\n") +
-					"\nMárcalas al terminarlas; si una ya no aplica, anótalo en Design y márcala con el motivo."}
+					"\nMárcalas al terminarlas; si una no puedes hacerla tú, déjala '- [ ] ... (requiere: sesión principal)' y no la marques [x]."}
 			}
 			if files := e.uncommitted(ctx, rec.Flow); len(files) > 0 {
 				return uncommittedRejection(files, "reporta DONE otra vez")
@@ -216,6 +216,7 @@ func (e *Engine) applyWith(ctx context.Context, id string, ev flow.Event, slug s
 					return rej
 				}
 			}
+			ev.Handoff = handoffTasks(e, *rec)
 			ev.CheckOK = true
 			refreeze = true
 		}

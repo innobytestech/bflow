@@ -80,8 +80,8 @@ A gate is a checkpoint where the flow pauses until a human decides. What is disp
 
 | Lane | Fixed gates | Conditional gates |
 |---|---|---|
-| `full` | 5: lane, discovery, spec, product questions, and walkthrough | decision, rounds, `contract`, `pause`, `budget` |
-| `light` | 4: lane, spec, product questions, and walkthrough | decision, rounds, `pause`, `budget` |
+| `full` | 5: lane, discovery, spec, product questions, and walkthrough | decision, rounds, `contract`, `pause`, `budget`, `handoff` |
+| `light` | 4: lane, spec, product questions, and walkthrough | decision, rounds, `pause`, `budget`, `handoff` |
 | `hotfix` | 3: lane, product questions, and walkthrough | decision, rounds, `pause`, `budget`, `repro` |
 
 The lane gate is skipped if the task is created or started with `--lane`. Conditional gates:
@@ -92,6 +92,7 @@ The lane gate is skipped if the task is created or started with `--lane`. Condit
 - **`pause`:** only if a human ran `bflow pause <ID>` (or if a lane in `bflow.yaml` declares the `paused` phase). Pauses the task before quality review.
 - **`budget`:** only if `flow.budget` is configured and a phase exceeds it.
 - **`repro` (hotfix only):** only if implementer reports `DONE --no-repro "<reason>"`.
+- **`handoff` (full and light):** the implementer left tasks `- [ ] ... (requiere: sesión principal)` that it cannot do and reported DONE. An open task without that mark rejects DONE with `tasks_open`. Exits, all with `--note`: `approve --gate handoff` (done: bflow marks `[x]`), `reject --gate handoff` (relaunches the implementer) and `reject --gate handoff --to quality` (discarded: bflow marks `[x] ... (descartada)`). The note goes to `decisions.md`.
 
 ### T1 Contract: test-first by contract
 
