@@ -19,6 +19,7 @@ import (
 	"innobytes.tech/bflow/internal/agents"
 	"innobytes.tech/bflow/internal/config"
 	"innobytes.tech/bflow/internal/envcheck"
+	"innobytes.tech/bflow/internal/guard"
 	"innobytes.tech/bflow/internal/metrics"
 	"innobytes.tech/bflow/internal/output"
 	"innobytes.tech/bflow/internal/setup"
@@ -512,6 +513,25 @@ func runDoctor(c *Ctx) output.Envelope {
 		add("git", "warn", "sin remoto %s: no hay push ni PR", cfg.VCS.Remote)
 	} else {
 		add("git", "ok", "remoto %s · base %s", r, orDash(cfg.VCS.BaseBranch))
+	}
+
+	if tf, ok := e.Git.(interface {
+		TrackedFiles(context.Context) ([]string, error)
+	}); ok && e.Git != nil {
+		if files, err := tf.TrackedFiles(ctx); err == nil {
+			n := 0
+			for _, f := range files {
+				if guard.MatchesTest(cfg.Guard.TestPatterns, f) {
+					n++
+				}
+			}
+			pats := strings.Join(cfg.Guard.TestPatterns, ", ")
+			if n == 0 {
+				add("test-patterns", "warn", "ningún archivo coincide con guard.test_patterns (%s): el contrato no podrá validar T1; configúralo en bflow.yaml", pats)
+			} else {
+				add("test-patterns", "ok", "%d archivos coinciden con guard.test_patterns (%s)", n, pats)
+			}
+		}
 	}
 
 	if log, err := e.Store.Log(""); err != nil {

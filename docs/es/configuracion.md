@@ -66,6 +66,22 @@ La validación junta todos los problemas en un solo mensaje, indica la línea de
 - Un paso con `needs` depende de una herramienta: si falta y el paso es `optional: true`, se omite con aviso; si no es opcional, falla.
 - Un paso de vulnerabilidades marca como preexistentes las que la tarea no tocó (ver la [guía](guia.md#cuando-algo-se-atora)).
 
+## Pruebas del contrato (`guard.test_patterns`)
+
+`guard.test_patterns` es la lista de globs que dice qué archivos son pruebas. De ahí salen las T1 del contrato del carril full (los archivos de la tarea que coinciden) y lo que se congela al aprobarlo.
+
+- Un patrón sin `/` se compara con el nombre del archivo: `test_*.py` coincide con `pkg/test_a.py`.
+- Un patrón con `/` se compara con la ruta relativa completa, y `*` no cruza carpetas: `src/tests/modTest*.bas` coincide con `src/tests/modTestA.bas` y no con `otro/modTestA.bas`.
+- `dir/**` es cualquier cosa bajo una carpeta `dir`.
+- Si lo defines, **reemplaza** los valores del stack (go, angular, node); no se suman.
+
+```yaml
+guard:
+  test_patterns: ["modTest*.bas", "test_*.py", "*Tests.cs", "*.Tests.ps1"]
+```
+
+Fuera de Go, una línea de fallo cuenta como T1 si nombra la ruta del archivo o su nombre sin extensión (`--- FAIL: modTestOrderQuote.Test_X`), seguido de `.`, `:` o un separador. Si ningún archivo de la tarea coincide, CONTRACT_READY no se rechaza: se abre la gate `contract` y la aprueba una persona. `bflow doctor` avisa (`test-patterns`) cuando ningún archivo versionado coincide.
+
 ## Worktrees
 
 Con `vcs.worktrees: true`, al aprobar la spec bflow saca la rama de la tarea en su propio worktree en vez de cambiar la rama del árbol actual. Así corren varias tareas a la vez, cada una en su carpeta.

@@ -713,3 +713,22 @@ func TestGitAddEvalsAllowed(t *testing.T) {
 		}
 	}
 }
+
+func TestMatchesTestPathPattern(t *testing.T) {
+	cases := []struct {
+		pats []string
+		p    string
+		want bool
+	}{
+		{[]string{"src/tests/modTest*.bas"}, "src/tests/modTestA.bas", true},
+		{[]string{"src/tests/modTest*.bas"}, "otro/modTestA.bas", false},
+		{[]string{"test_*.py"}, "pkg/test_a.py", true},
+		{[]string{"dir/**"}, "x/dir/a.txt", true},
+		{[]string{"dir/**"}, "other/a.txt", false},
+	}
+	for _, c := range cases {
+		if got := MatchesTest(c.pats, c.p); got != c.want {
+			t.Errorf("%v %q: %v", c.pats, c.p, got)
+		}
+	}
+}

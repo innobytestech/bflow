@@ -202,3 +202,54 @@ func TestContractUnverifiableOpensGate(t *testing.T) {
 		}
 	}
 }
+
+func TestContractNoT1FilesOpensGate(t *testing.T) {
+	res := &check.Result{SHA: "abc", Result: "FAIL", Steps: steps("pass", "fail", "pass", "--- FAIL: modTestA.Test_X")}
+	v, id := contractEnv(t, contractYAML, &fakeContract{res: res, fresh: true})
+	v.e.Git = &fakeGit{branch: "feature/T-1", diff: []string{"src/tests/modTestA.bas"}}
+	o, err := contractReady(v, id)
+	if err != nil {
+		t.Fatalf("sin T1 detectables no se rechaza: %v", err)
+	}
+	if o.Phase != flow.Contract || o.Gate != string(flow.GateContract) {
+		t.Fatalf("debe abrir la gate contract: %+v", o)
+	}
+	if len(v.e.Frozen(id)) != 0 {
+		t.Errorf("no se congela nada: %v", v.e.Frozen(id))
+	}
+	o = mustT(t)(v.e.Approve(context.Background(), id, ApproveOpts{Gate: "contract"}))
+	if o.To != flow.Implementing {
+		t.Fatalf("al aprobar debe pasar a implementing: %+v", o)
+	}
+}
+
+func TestContractStemMatch(t *testing.T) {
+	const bas = "src/tests/modTestOrderQuote.bas"
+	yaml := "stack: go\nguard:\n  test_patterns: [\"modTest*.bas\"]\ncheck:\n  steps:\n    - { name: vet, run: \"x\" }\n    - { name: test, run: \"y\" }\n"
+	run := func(line string) (Outcome, error, *env, string) {
+		res := &check.Result{SHA: "abc", Result: "FAIL", Steps: steps("pass", "fail", "pass", line)}
+		v, id := contractEnv(t, yaml, &fakeContract{res: res, fresh: true})
+		v.e.Git = &fakeGit{branch: "feature/T-1", diff: []string{bas}}
+		put(t, v, bas, []byte("Sub Test_X()\nEnd Sub\n"))
+		o, err := contractReady(v, id)
+		return o, err, v, id
+	}
+	o, err, v, id := run("--- FAIL: modTestOrderQuote.Test_CreateQuoteForOrder_LigaAmbosLados")
+	if err != nil || o.To != flow.Implementing || !slices.Contains(v.e.Frozen(id), bas) {
+		t.Fatalf("la raíz debe contar: %v %+v", err, o)
+	}
+	_, err, _, _ = run("--- FAIL: modTestOrderQuoteX.Y")
+	if rj := rejectionOf(t, err); rj.Code != "contract_green" {
+		t.Fatalf("raíz distinta no cuenta: %s", rj.Code)
+	}
+}
+
+func TestContractGreenMentionsPatterns(t *testing.T) {
+	res := &check.Result{SHA: "abc", Result: "PASS", Steps: steps("pass", "pass", "pass")}
+	v, id := contractEnv(t, contractYAML, &fakeContract{res: res, fresh: true})
+	_, err := contractReady(v, id)
+	rj := rejectionOf(t, err)
+	if rj.Code != "contract_green" || !strings.Contains(rj.Reason, "guard.test_patterns") || !strings.Contains(rj.Reason, "_test.go") {
+		t.Fatalf("%s %q", rj.Code, rj.Reason)
+	}
+}

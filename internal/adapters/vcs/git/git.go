@@ -245,6 +245,12 @@ func (g *Git) CommitKept(ctx context.Context, sha string) ([]string, error) {
 	return lines(out), err
 }
 
+// TrackedFiles lista los archivos versionados en el árbol actual.
+func (g *Git) TrackedFiles(ctx context.Context) ([]string, error) {
+	out, err := g.run(ctx, "-c", "core.quotepath=off", "ls-files")
+	return lines(out), err
+}
+
 // MergeBase devuelve el ancestro común de HEAD con la rama principal.
 func (g *Git) MergeBase(ctx context.Context, base string) (string, error) {
 	var cands []string
