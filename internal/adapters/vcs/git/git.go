@@ -126,6 +126,8 @@ func (g *Git) startPoint(ctx context.Context, base string, remote bool) (string,
 // EnsureWorktree deja la rama name en un worktree: si ya está en uno, lo retoma
 // donde esté; si no, lo crea en dir desde la rama local, la del remoto o base.
 func (g *Git) EnsureWorktree(ctx context.Context, dir, name, base string) (string, string, error) {
+	// Un worktree borrado a mano sigue registrado y git creería la rama ocupada.
+	_, _ = g.run(ctx, "worktree", "prune")
 	if path := g.worktreeOf(ctx, name); path != "" {
 		return "resumed", path, nil
 	}
