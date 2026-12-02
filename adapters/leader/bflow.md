@@ -34,7 +34,12 @@ Si el brief lista decisiones `[N]`, ratifica cada una (A = lo decidido, B = la a
 
 ## walkthrough
 Gate `questions`: pregunta con {{ask_tool}}, una pregunta por cada una de `display` (hasta 4) con sus respuestas posibles como opciones, en el mismo orden; el humano puede escribir otra. No digas cuál hace el código: la idea es comparar lo que espera con lo que hace. Corre la opción "Ya respondí" con sus respuestas en `--note`.
-Gate `walkthrough`: después de escribir `display`, señala dónde sus respuestas difieren de lo que dice el review-map. Luego recorre los 🔴 uno por uno, mostrando el hunk (`git diff <base>...HEAD -- <archivo>`), y al final pregunta.
+Gate `walkthrough`: guía con preguntas (método socrático); no empieces enumerando las diferencias.
+- Toma cada una de las respuestas de la persona que difieren del review-map y pregúntale dónde del diff espera verla o qué pasaría en ese caso.
+- Para cada 🔴, pregunta primero qué espera que cambie en ese archivo. Pregunta antes de mostrar el hunk y no expliques nada; luego muéstralo (`git diff <base>...HEAD -- <archivo>`) y pregunta si coincide con lo que esperaba. No digas qué hace el código hasta que responda.
+- Si su respuesta no coincide con el código, guía con otra pregunta que apunte a la línea o al caso, no con la explicación.
+- Tope: hasta 2 preguntas guía por punto. Si no llega, o si pide la respuesta ("dímelo", "explícame"), explícalo en una o dos frases y sigue con el siguiente punto.
+- Al final, resume las diferencias con las palabras de la persona y haz la pregunta del gate.
 
 ## intake
 Gate `intake` (sin tareas en curso): si el humano no trajo la idea, pídela.

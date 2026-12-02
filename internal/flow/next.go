@@ -289,7 +289,7 @@ func gateNext(cfg Config, s State) output.Next {
 	case GateWalkthrough:
 		n.Skill = "walkthrough"
 		n.Show = []string{cmd("show", id, "review-map")}
-		n.Question = "Recorre el diff con el review-map. ¿Apruebas el PR?"
+		n.Question = "Recorre el diff contestando lo que esperas de cada cambio. ¿Apruebas el PR?"
 		n.Options = []output.Option{
 			approveOpt(id, g.Name, "Aprobar y abrir PR"),
 			rejectOpt(id, g.Name, "fix", "No me convence (volver a implementar)", ""),
