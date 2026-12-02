@@ -50,7 +50,6 @@ func TestCustomLaneNoHotfixRules(t *testing.T) {
 	if res.State.Lane == Hotfix {
 		t.Error("el carril propio no es hotfix")
 	}
-	// Un carril propio sin spec tampoco hereda la prueba de repro de hotfix.
 	cfg.Lanes["fast"] = []Phase{Implementing, Quality, Walkthrough, InReview, Done}
 	s := apply(t, cfg, New("T-2", "demo"), start("fast"))
 	if s.Phase != Implementing || s.Gate != nil {
