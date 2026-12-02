@@ -112,3 +112,11 @@ Los instala `bflow install`; no se corren a mano.
 | `update [--check] [--force]` | Actualiza bflow a la última versión publicada. |
 | `version` | Versión de bflow. |
 | `help` | Lista los comandos. |
+
+## Worktrees
+
+Con `vcs.worktrees: true` y varias tareas en curso:
+
+- Cada línea de texto de bflow y del leader empieza con `[ID]` en un color fijo por tarea. Sin color con `NO_COLOR`, `TERM=dumb` o `--json`. Con una sola tarea no hay prefijo.
+- `bflow status` sin ID y con 2 o más tareas (ninguna en la rama actual) muestra una tabla: tarea, carril, fase, turno (`TÚ` o `AGENTE`), espera, desde y worktree. `--json` trae `turn`, `waiting`, `waiting_since` y `worktree` en cada `View`, y `next` pide elegir con qué tarea seguir.
+- `drop <ID>`, el merge y el cierre del PR fuera de bflow quitan el worktree y su carpeta. Si tiene cambios sin commitear, no lo tocan y avisan con la ruta. Ver [configuración](configuracion.md#worktrees).

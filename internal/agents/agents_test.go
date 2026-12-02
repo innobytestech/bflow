@@ -42,7 +42,7 @@ func TestBuildDefaultFlow(t *testing.T) {
 		"DONE exige `bflow check <id>`",
 		"quedan congeladas",
 		"una línea `bflow freeze --allow <archivo>` por cada prueba",
-		"`.bflow/tasks/<id>/contract.md` y `.bflow/tasks/<id>/reports/impl.md`",
+		"`<task_dir>/contract.md` y `<task_dir>/reports/impl.md`",
 		"Tu respuesta final es solo la salida de `bflow report`",
 		"## Oficio\n",
 	} {
@@ -106,7 +106,7 @@ func TestBuildRepoCraftAndCustomAgent(t *testing.T) {
 		t.Error("omit_claude_md: false manda sobre el default de read")
 	}
 	perf := m["perf-auditor"]
-	if !strings.Contains(perf.Body, "`.bflow/tasks/<id>/reports/perf-auditor.md`") || !strings.Contains(perf.Body, "Mide p95") ||
+	if !strings.Contains(perf.Body, "`<task_dir>/reports/perf-auditor.md`") || !strings.Contains(perf.Body, "Mide p95") ||
 		strings.Contains(perf.Body, "## Oficio\n") {
 		t.Errorf("agente propio: contrato de bflow + su oficio, sin oficio por defecto:\n%s", perf.Body)
 	}
@@ -187,7 +187,7 @@ func TestDocumenterWritesDocsReport(t *testing.T) {
 		t.Fatal(err)
 	}
 	doc := byName(t, specs)["documenter"].Body
-	want := "- Escribes `.bflow/tasks/<id>/walkthrough.md` y `.bflow/tasks/<id>/reports/docs.md`. En `.bflow/` no tocas nada más."
+	want := "- Escribes `<task_dir>/walkthrough.md` y `<task_dir>/reports/docs.md`"
 	if !strings.Contains(doc, want) {
 		t.Errorf("el contrato del documenter no lista reports/docs.md:\n%s", doc)
 	}
@@ -365,5 +365,27 @@ func TestImplementerCraftExistingTests(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Errorf("el oficio del implementer no dice %q", want)
 		}
+	}
+}
+
+// Los artefactos se escriben bajo task_dir (el .bflow del árbol principal), no
+// en un .bflow/tasks/<id>/ relativo que con un worktree caería en el equivocado.
+func TestContractWritesTaskDir(t *testing.T) {
+	specs, err := Build(allCatalogConfig(), nil, testutil.TempDir(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := byName(t, specs)
+	for _, name := range []string{"implementer", "documenter", "reviewer", "security-auditor"} {
+		body := m[name].Body
+		if !strings.Contains(body, "`task_dir`") || !strings.Contains(body, "- Escribes `<task_dir>/") {
+			t.Errorf("%s: debe escribir bajo `<task_dir>/`: %s", name, body)
+		}
+		if strings.Contains(body, ".bflow/tasks/<id>/") {
+			t.Errorf("%s: no debe nombrar .bflow/tasks/<id>/ relativo: %s", name, body)
+		}
+	}
+	if !strings.Contains(m["implementer"].Body, "`task_dir`") || !strings.Contains(m["documenter"].Body, "`<task_dir>`") {
+		t.Error("el implementer recibe task_dir y el oficio del documenter lo nombra")
 	}
 }

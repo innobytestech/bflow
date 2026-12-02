@@ -24,11 +24,15 @@ const maxDisplayLines = 150
 // sesión corría `bflow show` pero no copiaba la salida al chat, y el humano
 // aprobaba sin ver nada: con el texto en `next`, solo tiene que repetirlo.
 func (e *Engine) withDisplay(ctx context.Context, rec store.Record, n output.Next) output.Next {
+	if e.OpenCount() >= 2 {
+		n.Task = rec.Flow.ID
+	}
 	if n.Action == output.ActionSpawn {
 		if files := e.pendingAllow(rec); len(files) > 0 {
 			return holdForAllow(rec.Flow.ID, files)
 		}
-		n = withWorktree(rec, n)
+		taskDir, _ := e.Store.Path(rec.Flow.ID, "")
+		n = withTaskArgs(rec, taskDir, n)
 	}
 	n = e.guardAllowOptions(rec, n)
 	if n.Action != output.ActionAsk || len(n.Show) == 0 {

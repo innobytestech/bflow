@@ -141,7 +141,7 @@ func (e *Engine) applyWith(ctx context.Context, id string, ev flow.Event, slug s
 		froze := false
 		if ev.Kind == flow.EvReport && ev.Verdict == flow.ContractReady && rec.Flow.Phase == flow.Contract {
 			var rej *flow.Rejection
-			existingLines, existingWarns, rej = e.existingTestsCheck(ctx, id, rec.Worktree)
+			existingLines, existingWarns, rej = e.existingTestsCheck(ctx, id)
 			if rej != nil {
 				return rej
 			}

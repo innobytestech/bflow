@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -58,7 +59,16 @@ func TestFreezeAllowFilesNormalized(t *testing.T) {
 	if code := Run([]string{"freeze", id, "--allow", `internal\a_test.go`, "--allow", "internal/a_test.go", "--json"}, env); code != output.ExitOK {
 		t.Fatalf("exit=%d out=%s", code, out.String())
 	}
-	if got := out.String(); strings.Contains(got, `\\`) || strings.Count(got, `"internal/a_test.go"`) != 1 {
-		t.Errorf("files con barras y sin duplicados: %s", got)
+	// Solo data.files: otros campos (task_dir) llevan rutas del sistema.
+	var resp struct {
+		Data struct {
+			Files []string `json:"files"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &resp); err != nil {
+		t.Fatalf("salida no es JSON: %v: %s", err, out.String())
+	}
+	if f := resp.Data.Files; len(f) != 1 || f[0] != "internal/a_test.go" {
+		t.Errorf("files con barras y sin duplicados: %v", f)
 	}
 }
