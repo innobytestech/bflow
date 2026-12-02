@@ -72,10 +72,8 @@ func TestGuardPostRestoresInWorktree(t *testing.T) {
 func frozenWorktree(t *testing.T) (r *repo, id, wt, test string) {
 	t.Helper()
 	wtBase := testutil.TempDir(t)
-	yaml := "vcs: { base_branch: dev, worktrees: true, worktree_dir: \"" + filepath.ToSlash(wtBase) + "/{id_lower}\" }
-" +
-		"guard: { test_patterns: [\"*_test.go\"] }
-"
+	yaml := "vcs: { base_branch: dev, worktrees: true, worktree_dir: \"" + filepath.ToSlash(wtBase) + "/{id_lower}\" }\n" +
+		"guard: { test_patterns: [\"*_test.go\"] }\n"
 	r, _ = gitRepo(t, yaml)
 	id = r.ok("task", "add", "Demo").Data["id"].(string)
 	r.ok("start", id, "--lane", "full")
@@ -89,8 +87,7 @@ func frozenWorktree(t *testing.T) (r *repo, id, wt, test string) {
 	r.ok("approve", id)
 	wt = filepath.Join(wtBase, strings.ToLower(id))
 	test = filepath.Join(wt, "internal", "cas_test.go")
-	if err := os.WriteFile(test, []byte("package a
-"), 0o644); err != nil {
+	if err := os.WriteFile(test, []byte("package a\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	r.ok("report", id, "--agent", "implementer", "--verdict", "CONTRACT_READY")
@@ -106,8 +103,7 @@ func TestGuardPostWorktreeMissing(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(mainTest), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(mainTest, []byte("package a // principal
-"), 0o644); err != nil {
+	if err := os.WriteFile(mainTest, []byte("package a // principal\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	before := git(t, r.dir, "status", "--porcelain")
@@ -118,16 +114,11 @@ func TestGuardPostWorktreeMissing(t *testing.T) {
 	if code != 2 || !strings.Contains(errOut, "no existe") {
 		t.Fatalf("debe avisar (exit 2, 'no existe'): %d %q", code, errOut)
 	}
-	if b, _ := os.ReadFile(mainTest); string(b) != "package a // principal
-" {
+	if b, _ := os.ReadFile(mainTest); string(b) != "package a // principal\n" {
 		t.Errorf("el archivo del principal cambió: %q", b)
 	}
 	if after := git(t, r.dir, "status", "--porcelain"); after != before {
-		t.Errorf("el árbol principal cambió:
-antes:
-%s
-después:
-%s", before, after)
+		t.Errorf("el árbol principal cambió:\nantes:\n%sdespués:\n%s", before, after)
 	}
 }
 
@@ -148,8 +139,7 @@ func TestGuardBlocksFrozenEditInWorktree(t *testing.T) {
 func TestGuardRecordsReadInWorktree(t *testing.T) {
 	r, id, wt, _ := frozenWorktree(t)
 	f := filepath.Join(wt, "internal", "a.go")
-	if err := os.WriteFile(f, []byte("package a
-"), 0o644); err != nil {
+	if err := os.WriteFile(f, []byte("package a\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if _, errOut, code := r.hook(preToolUse(r.dir, "Read", map[string]any{"file_path": f}), "guard", "--reads"); code != 0 {
