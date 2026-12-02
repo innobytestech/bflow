@@ -95,18 +95,25 @@ func TestStatusListWaitingSince(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "2 tareas en curso") {
 		t.Fatalf("lista de varias tareas: %d %q", code, out)
 	}
-	var mine, theirs string
+	// Con 2+ tareas, status muestra la tabla de sesiones (GH-212):
+	// ID CARRIL FASE TURNO ESPERA DESDE WORKTREE.
+	var mine, theirs []string
 	for _, l := range strings.Split(out, "\n") {
-		if strings.Contains(l, id+" ·") {
-			mine = l
-		} else if strings.Contains(l, other.ID+" ·") {
-			theirs = l
+		f := strings.Fields(l)
+		if len(f) == 0 {
+			continue
+		}
+		switch f[0] {
+		case id:
+			mine = f
+		case other.ID:
+			theirs = f
 		}
 	}
-	if !strings.Contains(mine, "· espera blocked hace ") || strings.Contains(mine, "· gate ") {
-		t.Errorf("la que espera lleva espera <motivo> hace <dur>: %q", mine)
+	if len(mine) < 7 || mine[3] != "TÚ" || mine[len(mine)-2] == "-" {
+		t.Errorf("la que espera lleva turno TÚ, qué espera y desde cuándo: %q", mine)
 	}
-	if theirs == "" || strings.Contains(theirs, "espera") {
-		t.Errorf("la que no espera no lleva espera: %q", theirs)
+	if len(theirs) < 7 || theirs[3] != "AGENTE" {
+		t.Errorf("la que no espera a la persona va con turno AGENTE: %q", theirs)
 	}
 }

@@ -742,3 +742,35 @@ func TestStripRootFoldsCaseOnWindows(t *testing.T) {
 		t.Errorf("sin fold no debe tocar c:/ vs C:/: %q", got)
 	}
 }
+
+// Un artefacto en el .bflow de un worktree no lo lee bflow: se niega y se
+// nombra la ruta equivalente en el .bflow principal.
+func TestGuardDeniesBflowTasksInWorktree(t *testing.T) {
+	main, wt := "/repo/app", "/repo/app-x1"
+	inWT := wt + "/.bflow/tasks/X-1/contract.md"
+	cases := []struct {
+		name  string
+		a     Action
+		mod   func(*Context)
+		allow bool
+	}{
+		{"desde el worktree, ruta absoluta", Action{Tool: Write, Path: inWT, Subagent: true}, func(c *Context) { c.Root, c.StateRoot = wt, main }, false},
+		{"desde el worktree, ruta relativa", Action{Tool: Write, Path: ".bflow/tasks/X-1/reports/impl.md", Subagent: true}, func(c *Context) { c.Root, c.StateRoot = wt, main }, false},
+		{"desde el principal apuntando al worktree", Action{Tool: Edit, Path: inWT, Subagent: true},
+			func(c *Context) { c.Root, c.StateRoot, c.Trees = main, main, []Tree{{Root: wt}} }, false},
+		{"en el principal se permite", Action{Tool: Write, Path: main + "/.bflow/tasks/X-1/contract.md", Subagent: true}, func(c *Context) { c.Root, c.StateRoot = main, main }, true},
+		{"sin StateRoot no cambia nada", Action{Tool: Write, Path: inWT, Subagent: true}, func(c *Context) { c.Root = wt }, true},
+		{"código del worktree se permite", Action{Tool: Write, Path: wt + "/internal/a.go", Subagent: true}, func(c *Context) { c.Root, c.StateRoot = wt, main }, true},
+	}
+	for _, tc := range cases {
+		cc := ctx()
+		tc.mod(&cc)
+		d := Evaluate(tc.a, cc)
+		if d.Allow != tc.allow || (!tc.allow && d.Rule != "bflow_in_worktree") {
+			t.Errorf("%s → allow=%v rule=%q (%s)", tc.name, d.Allow, d.Rule, d.Reason)
+		}
+		if !tc.allow && !strings.Contains(d.Reason, main+"/.bflow/tasks/X-1/") {
+			t.Errorf("%s: el mensaje debe nombrar la ruta del .bflow principal: %q", tc.name, d.Reason)
+		}
+	}
+}

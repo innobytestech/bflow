@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -101,6 +102,107 @@ func (e *Engine) AllowFrozen(id, file string) error {
 	}
 	_ = e.Store.Append(store.Entry{TS: e.now(), ID: id, Event: "freeze_allow", By: e.User, Data: map[string]any{"file": file}})
 	return nil
+}
+
+// Errores de Allow que el CLI traduce a códigos.
+var (
+	ErrNotFrozen             = errors.New("no es una prueba congelada de la tarea")
+	ErrAllowNotInOption      = errors.New("la opción no lista esos archivos con freeze --allow")
+	ErrAllowAmbiguous        = errors.New("más de una opción lista esos archivos: indica --choice")
+	ErrAllowNoFiles          = errors.New("falta al menos un archivo para --allow")
+	ErrChoiceWithoutDecision = errors.New("--choice exige una gate decision pendiente")
+)
+
+// AllowOpts son los archivos a liberar y, opcional, la opción que los pedía.
+type AllowOpts struct {
+	Files  []string
+	Choice int
+}
+
+// Allow libera, para un solo cambio, las pruebas congeladas pedidas y cierra la
+// gate pendiente con la opción que las listaba.
+func (e *Engine) Allow(ctx context.Context, id string, o AllowOpts) (Outcome, error) {
+	rec, err := e.Store.Load(id)
+	if err != nil {
+		return Outcome{}, err
+	}
+	if len(o.Files) == 0 {
+		return Outcome{ID: id}, ErrAllowNoFiles
+	}
+	decision := rec.Flow.Gate != nil && rec.Flow.Gate.Name == flow.GateDecision
+	if o.Choice != 0 && !decision {
+		return Outcome{ID: id}, ErrChoiceWithoutDecision
+	}
+	m := e.readFrozen(id)
+	var files []string
+	for _, f := range o.Files {
+		f = strings.ReplaceAll(filepath.ToSlash(filepath.Clean(f)), `\`, "/")
+		if _, ok := m[f]; !ok {
+			return Outcome{ID: id}, fmt.Errorf("%s %w de %s (bflow status %s --json las lista)", f, ErrNotFrozen, id, id)
+		}
+		if !slices.Contains(files, f) {
+			files = append(files, f)
+		}
+	}
+	choice := 0
+	if decision {
+		if choice, err = pickAllowOption(rec.Flow.Gate.Options, files, o.Choice); err != nil {
+			return Outcome{ID: id}, err
+		}
+	}
+	for _, f := range files {
+		m[f] = allowed
+	}
+	if err := e.saveFrozen(id, m); err != nil {
+		return Outcome{ID: id}, err
+	}
+	for _, f := range files {
+		_ = e.Store.Append(store.Entry{TS: e.now(), ID: id, Event: "freeze_allow", By: e.User, Data: map[string]any{"file": f}})
+	}
+	if decision {
+		return e.Approve(ctx, id, ApproveOpts{Gate: string(flow.GateDecision), Choice: choice})
+	}
+	rec, err = e.Store.Load(id)
+	if err != nil {
+		return Outcome{ID: id}, err
+	}
+	out := Outcome{ID: id}
+	e.fill(&out, rec)
+	return out, nil
+}
+
+// pickAllowOption elige la opción (1-based) cuyos `freeze --allow` incluyen
+// todos los archivos; con choice la fija y solo la valida.
+func pickAllowOption(options []string, files []string, choice int) (int, error) {
+	lists := func(opt string) bool {
+		got := flow.AllowFiles(opt)
+		for _, f := range files {
+			if !slices.Contains(got, f) {
+				return false
+			}
+		}
+		return true
+	}
+	if choice != 0 {
+		if choice < 0 || choice > len(options) || !lists(options[choice-1]) {
+			return 0, fmt.Errorf("%w (opción %d)", ErrAllowNotInOption, choice)
+		}
+		return choice, nil
+	}
+	found := 0
+	for i, opt := range options {
+		if len(flow.AllowFiles(opt)) == 0 || !lists(opt) {
+			continue
+		}
+		if found != 0 {
+			return 0, ErrAllowAmbiguous
+		}
+		found = i + 1
+	}
+	if found == 0 {
+		return 0, ErrAllowNotInOption
+	}
+	return found, nil
 }
 
 // refreezeAllowed vuelve a congelar, con su contenido actual, las pruebas que
@@ -219,7 +321,7 @@ func (e *Engine) FrozenChanged(id string) []string {
 
 func frozenRejection(changed []string) *flow.Rejection {
 	return &flow.Rejection{Code: "frozen_changed", Reason: "cambiaron pruebas congeladas al aprobar el contrato: " + strings.Join(changed, ", ") +
-		". Déjalas como estaban; si una prueba está mal, reporta NEEDS_DECISION. Si una persona aprueba el cambio, que corra bflow freeze --allow <archivo> desde su terminal."}
+		". Déjalas como estaban; si una prueba está mal, reporta NEEDS_DECISION. Si una prueba debe cambiar, reporta NEEDS_DECISION con una línea `bflow freeze --allow <archivo>` por prueba en la opción; la persona las libera con un solo comando."}
 }
 
 // testHash normaliza los finales de línea para que un checkout con autocrlf
@@ -290,7 +392,7 @@ func FrozenRestoreReason(r FrozenRestore) string {
 	var parts []string
 	if ch := slices.Concat(r.Restored, r.Deleted); len(ch) > 0 {
 		parts = append(parts, strings.Join(ch, ", ")+" son pruebas congeladas y el último comando las cambió: bflow las restauró (o borró, si no existían al congelar). "+
-			"No las cambies; si una prueba está mal, reporta NEEDS_DECISION. Si una persona aprueba el cambio, que corra bflow freeze --allow <archivo> desde su terminal.")
+			"No las cambies; si una prueba está mal, reporta NEEDS_DECISION. Si debe cambiar, reporta NEEDS_DECISION con una línea `bflow freeze --allow <archivo>` por prueba en la opción; la persona las libera con un solo comando.")
 	}
 	if len(r.Missing) > 0 {
 		parts = append(parts, "no hay copia para restaurar "+strings.Join(r.Missing, ", ")+": déjalos como estaban (git diff) antes de reportar DONE.")

@@ -102,7 +102,8 @@ check:
 - Los comandos con un ID (o sin ID, si hay una sola tarea en curso) trabajan sobre el worktree de esa tarea desde cualquier árbol: git, el check y las pruebas congeladas van a su carpeta.
 - Los agentes reciben `worktree` en sus argumentos: leen y editan con rutas absolutas bajo esa carpeta y empiezan cada comando con `cd <worktree> &&`.
 - El guard protege las pruebas congeladas de cada tarea en su worktree y el `.bflow/` del árbol principal, aunque la acción venga de otro árbol.
-- Al mergear, bflow quita el worktree si está limpio (sin `--force`); si tiene cambios, lo deja y avisa.
+- Al cerrar la tarea (merge, PR cerrado fuera de bflow o `drop`), bflow quita el worktree y su carpeta. Si tiene cambios sin commitear (sin contar lo ignorado), lo deja, avisa con la ruta y hasta 5 archivos, y no borra nada. Nunca borra el árbol principal ni el árbol desde el que corre bflow.
+- Los agentes escriben sus artefactos en el `.bflow/` principal: `task_dir` en sus `args`. Si uno deja `contract.md`, `walkthrough.md` o `reports/*.md` en el worktree, `bflow report` los mueve al principal (gana el más nuevo) y avisa. El guard niega editar `.bflow/tasks/` desde un worktree (`bflow_in_worktree`).
 - Lo sin commitear en el árbol principal no impide crear el worktree.
 - Git no trae lo que no está versionado. `worktree_copy` (rutas relativas, con comodines) copia del árbol principal lo que falte sin pisar nada; `worktree_setup` corre una vez, al crear el worktree (15 min máximo). Si falla, avisa y el worktree queda: córrelo a mano ahí. Sin configurarlos, bflow avisa si nota que faltan `.env*` o `node_modules`.
 - La rama nueva no sigue a la base (`--no-track`), con o sin worktrees: un "sync" del editor ya no la empuja a `dev`.

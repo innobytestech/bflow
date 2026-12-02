@@ -16,7 +16,7 @@ import (
 
 // Escrituras a pruebas congeladas desde Bash (GH-86).
 
-const frozenReason = "%s quedó congelada al aprobar el contrato. Si la prueba está mal, reporta NEEDS_DECISION con el cambio que necesitas; si una persona lo aprueba y corre `bflow freeze --allow %s`, podrás cambiarla una vez."
+const frozenReason = "%s quedó congelada al aprobar el contrato. Si la prueba está mal, reporta NEEDS_DECISION con el cambio que necesitas; en esa opción escribe una línea `bflow freeze --allow %s` por cada prueba a liberar; la persona las libera todas con un solo comando y podrás cambiarlas una vez."
 
 func frozenBashReason(p string, read bool) string {
 	r := fmt.Sprintf(frozenReason, p, p)

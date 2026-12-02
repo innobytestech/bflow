@@ -330,7 +330,7 @@ func TestDecisionOptionWarnsFreezeAllow(t *testing.T) {
 	s := stateFor(row{lane: Light, from: Implementing, gate: GateDecision})
 	s.Gate.Options = []string{"Aprobar el cambio con `bflow freeze --allow internal/x_test.go`", "Dejarlo así"}
 	n := NextFor(testConfig(), s)
-	if d := n.Options[0].Description; !strings.Contains(d, "internal/x_test.go") || !strings.Contains(d, "bflow freeze --allow") {
+	if d := n.Options[0].Description; !strings.Contains(d, "internal/x_test.go") || !strings.Contains(d, "bflow freeze T-1 --allow") {
 		t.Errorf("description: %q", d)
 	}
 	if d := n.Options[1].Description; d != "" {

@@ -179,6 +179,14 @@ func (g *Git) RemoveWorktree(ctx context.Context, dir string) error {
 	return err
 }
 
+// WorktreeDirty lista lo modificado o sin seguimiento del worktree dir.
+func (g *Git) WorktreeDirty(ctx context.Context, dir string) ([]string, error) {
+	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+		return nil, fmt.Errorf("el worktree %s no existe", dir)
+	}
+	return (&Git{Dir: dir}).Dirty(ctx, nil)
+}
+
 // Tracked dice si path está versionado.
 func (g *Git) Tracked(ctx context.Context, path string) bool {
 	return g.ok(ctx, "ls-files", "--error-unmatch", "--", path)

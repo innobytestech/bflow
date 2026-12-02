@@ -18,7 +18,7 @@
 | `unblock [ID] [--note t] [--no-changelog]` | Desbloquea la tarea y vuelve a su fase. Con `--no-changelog` (exige `--note`) exime al documenter del changelog cuando el diff toca `flow.public_paths`; el motivo queda en la bitácora. Solo una persona. |
 | `pause [ID]` | Pide parar antes de quality: al terminar implementing se abre la gate `pause` para que pruebes. Se puede repetir; en quality o después sale `pause_late`. Solo una persona. |
 | `drop <ID> --note "motivo"` | Retira una tarea sin terminarla. |
-| `freeze [ID] [--allow <archivo>]` | Vuelve a congelar las pruebas del contrato tal como están; con `--allow` deja cambiar una una vez. Solo una persona. |
+| `freeze [ID] [--allow <archivo>]... [--choice n]` | Vuelve a congelar las pruebas del contrato tal como están; con `--allow` (repetible) deja cambiar esas pruebas una vez y, si hay una gate `decision` pendiente, aprueba la opción que las listaba (`--choice n` la fija) y relanza al implementer. Solo una persona. |
 | `show [ID] task\|brief\|spec\|contract\|review-map\|questions\|decisions\|discovery\|check\|scout [--section s]` | Muestra un artefacto. |
 | `show memory [--section mapa\|convenciones\|trampas\|decisiones]` | Muestra la memoria del repo, armada de `specs/*/memory.md` (150 líneas como máximo). Funciona sin tarea activa. |
 | `task add "título" [--description t]` | Crea una tarea (trackers que lo permiten, como local). |
@@ -112,3 +112,11 @@ Los instala `bflow install`; no se corren a mano.
 | `update [--check] [--force]` | Actualiza bflow a la última versión publicada. |
 | `version` | Versión de bflow. |
 | `help` | Lista los comandos. |
+
+## Worktrees
+
+Con `vcs.worktrees: true` y varias tareas en curso:
+
+- Cada línea de texto de bflow y del leader empieza con `[ID]` en un color fijo por tarea. Sin color con `NO_COLOR`, `TERM=dumb` o `--json`. Con una sola tarea no hay prefijo.
+- `bflow status` sin ID y con 2 o más tareas (ninguna en la rama actual) muestra una tabla: tarea, carril, fase, turno (`TÚ` o `AGENTE`), espera, desde y worktree. `--json` trae `turn`, `waiting`, `waiting_since` y `worktree` en cada `View`, y `next` pide elegir con qué tarea seguir.
+- `drop <ID>`, el merge y el cierre del PR fuera de bflow quitan el worktree y su carpeta. Si tiene cambios sin commitear, no lo tocan y avisan con la ruta. Ver [configuración](configuracion.md#worktrees).
