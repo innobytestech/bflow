@@ -28,7 +28,6 @@ func (m *multi) Set(v string) error { *m = append(*m, v); return nil }
 
 var looksLikeID = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*-\d+$`)
 
-// engineFor construye el engine del repo actual.
 // lanesHint es el sufijo con los carriles configurados; vacío si no se conocen.
 func lanesHint(lanes []string) string {
 	if len(lanes) == 0 {
@@ -45,6 +44,7 @@ func lanesHintFor(c *Ctx) string {
 	return ""
 }
 
+// engineFor construye el engine del repo actual.
 func engineFor(c *Ctx) (*engine.Engine, error) {
 	if c.Build == nil {
 		return nil, errors.New("bflow se compiló sin adaptadores")
