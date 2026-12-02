@@ -9,9 +9,9 @@
 | Comando | Qué hace |
 |---|---|
 | `status [ID] [--brief]` | Estado y siguiente paso. |
-| `new --lane full\|light\|hotfix --title "t" [--file idea.md] [--slug s]` | Crea una tarea y la arranca. |
-| `start <ID> --lane full\|light\|hotfix [--slug s] [--fixes ID]` | Empieza una tarea en un carril; `--fixes` liga un hotfix a la feature que corrige. |
-| `approve [ID] [--gate g] [--choice n] [--note t] [--file f \| --stdin]` | Aprueba el gate pendiente. Con `--gate budget`, "Sí" sigue la fase. `--stdin` (solo gate discovery) recibe el discovery completo por stdin, hasta 64 KiB; bflow lo escribe en `## Discovery` de la spec. `--file` sigue funcionando. |
+| `new --lane <carril> --title "t" [--file idea.md] [--slug s]` | Crea una tarea y la arranca. |
+| `start <ID> --lane <carril> [--slug s] [--fixes ID]` | Empieza una tarea en un carril; `--fixes` liga un hotfix a la feature que corrige. |
+| `approve [ID] [--gate g] [--choice n] [--note t] [--file f \| --stdin]` | Aprueba el gate pendiente. Con `--gate budget`, "Sí" sigue la fase. `--stdin` (solo gates discovery y plan) recibe el texto completo por stdin, hasta 64 KiB: el discovery va a `## Discovery` de la spec y, con `--gate plan`, el plan a `specs/<ID>-<slug>/plan.md` (no puede ir vacío). `--file` sigue funcionando. |
 | `reject [ID] --note "motivo" [--gate g] [--to fase]` | Rechaza el gate pendiente. Con `--gate budget`, "No" bloquea la tarea con la nota y no avanza la fase. En `quality` y `documenting`, sin gate pendiente, regresa la tarea a `implementing` (`--note` obligatorio). Con `--gate handoff` (tareas `(requiere: ...)`): `approve` las marca hechas, `reject` relanza al implementer y `reject --to quality` las descarta; `--note` obligatorio. |
 | `report [ID] --agent a --verdict V [--note] [--file] [--option o]... [--stdin] [--no-repro "motivo"]` | Un agente reporta su veredicto (`--stdin`: reporte del scout). `--no-repro`: solo `DONE` del implementer en hotfix; cierra sin prueba de reproducción y abre el gate humano `repro` (`approve --gate repro` acepta; `reject --gate repro --note` pide la prueba). |
 | `block [ID] --reason "motivo"` | Bloquea la tarea. |
@@ -19,7 +19,7 @@
 | `pause [ID]` | Pide parar antes de quality: al terminar implementing se abre la gate `pause` para que pruebes. Se puede repetir; en quality o después sale `pause_late`. Solo una persona. |
 | `drop <ID> --note "motivo"` | Retira una tarea sin terminarla. |
 | `freeze [ID] [--allow <archivo>]... [--choice n]` | Vuelve a congelar las pruebas del contrato tal como están; con `--allow` (repetible) deja cambiar esas pruebas una vez y, si hay una gate `decision` pendiente, aprueba la opción que las listaba (`--choice n` la fija) y relanza al implementer. Solo una persona. |
-| `show [ID] task\|brief\|spec\|contract\|review-map\|questions\|decisions\|discovery\|check\|scout [--section s]` | Muestra un artefacto. |
+| `show [ID] task\|brief\|spec\|contract\|review-map\|questions\|decisions\|discovery\|plan\|check\|scout [--section s]` | Muestra un artefacto. |
 | `show memory [--section mapa\|convenciones\|trampas\|decisiones]` | Muestra la memoria del repo, armada de `specs/*/memory.md` (150 líneas como máximo). Descarta las viñetas cuyas rutas ya no existen y las lista aparte; marca las que citan rutas en parte inexistentes. Funciona sin tarea activa. |
 | `task add "título" [--description t]` | Crea una tarea (trackers que lo permiten, como local). |
 | `task list` | Lista las tareas abiertas del tracker. |

@@ -51,6 +51,29 @@ check:
 
 Validation aggregates all problems into a single message, indicates line numbers for unknown fields, and rejects any key that resembles a secret.
 
+## Lanes (`flow.lanes`)
+
+Out of the box there are four lanes: `full`, `light`, `plan` and `hotfix`. `flow.lanes` adds your own lanes or redefines the default ones: each is a list of phases.
+
+```yaml
+flow:
+  lanes:
+    docs: [spec, implementing, quality, walkthrough, in_review, done]
+```
+
+`bflow start <ID> --lane docs` accepts it and the task goes through those phases until `done`. A default lane only changes if you name it. `bflow doctor` lists each lane with its phases and marks it `propio` (custom) or `redefinido` (redefined).
+
+Rules, checked when the configuration loads (the error names the lane and the reason):
+
+- Valid phases, in this order: `discovery`, `plan`, `spec`, `contract`, `implementing`, `paused`, `quality`, `documenting`, `walkthrough`, `in_review`, `done`. No repeats, no reordering.
+- Required: `implementing`, `quality`, `walkthrough`, `in_review` and `done`. No lane skips quality review or the merge close.
+- `contract` requires `spec`. `plan` and `spec` are mutually exclusive, and `plan` does not allow `contract`: tests are written in `implementing`.
+- The name matches `^[a-z][a-z0-9-]*$`.
+
+Hotfix rules (the `hotfix/` branch, `--fixes`, the reproduction test and `--no-repro`) stay tied to the name `hotfix`; custom lanes use a `feature/` branch and the reproduction test is not required.
+
+**The `plan` phase.** A lane without a spec: the session builds a plan with the person (the plan mode of the tool or the read-only `bflow-planner` agent) and, once approved with `bflow approve <ID> --gate plan --stdin`, bflow saves it to `specs/<ID>-<slug>/plan.md`, versioned with the code. The reviewer traces against that plan and `bflow show <ID> plan` prints it. The plan cannot be empty or exceed 64 KiB, and must not contain secrets.
+
 ## Check
 
 `bflow check [ID]` runs the steps in `check.steps`, summarizes failures in a few lines, and links the result to a commit; full details remain in a file (`bflow show <ID> check`).
