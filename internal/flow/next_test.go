@@ -27,7 +27,7 @@ func TestNextByState(t *testing.T) {
 		show    string
 		agents  string // agentes separados por coma
 	}{
-		{name: "backlog", s: New("T-1", "demo"), action: "ask", gate: "lane", options: "full,light,hotfix"},
+		{name: "backlog", s: New("T-1", "demo"), action: "ask", gate: "lane", options: "full,light,plan,hotfix"},
 		{name: "discovery", s: stateFor(row{lane: Full, from: Discovery, gate: GateDiscovery}), action: "ask", gate: "discovery", skill: "discovery", options: "approve"},
 		{name: "spec trabajando", s: stateFor(row{lane: Full, from: Spec}), action: "spawn", agents: "spec-author"},
 		{name: "spec gate", s: stateFor(row{lane: Full, from: Spec, gate: GateSpec}), action: "ask", gate: "spec", skill: "approve", options: "approve,changes", show: "bflow show T-1 brief"},
@@ -299,7 +299,7 @@ func TestIntakeNext(t *testing.T) {
 		t.Errorf("comando existing: %q", c)
 	}
 	for _, o := range n.Options {
-		if !strings.Contains(o.Description, "full, light, hotfix") {
+		if !strings.Contains(o.Description, "full, light, plan, hotfix") {
 			t.Errorf("%s: la descripción lista los carriles en orden: %q", o.ID, o.Description)
 		}
 	}

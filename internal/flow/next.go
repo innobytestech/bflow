@@ -109,20 +109,22 @@ func cmd(verb, id string, extra ...string) string {
 }
 
 var laneHelp = map[Lane]string{
-	Full:   "Feature normal: discovery, spec, contrato T1, implementación, calidad, walkthrough.",
-	Light:  "Feature pequeña (pocos archivos, sin migración, sin cambio de contrato ni permisos): spec breve, sin T1.",
-	Hotfix: "Defecto ya mergeado que no añade alcance: directo a implementar; la compuerta de calidad no se salta.",
+	Full:     "Feature normal: discovery, spec, contrato T1, implementación, calidad, walkthrough.",
+	Light:    "Feature pequeña (pocos archivos, sin migración, sin cambio de contrato ni permisos): spec breve, sin T1.",
+	LanePlan: "Cambio claro sin spec: un plan aprobado con el humano y directo a implementar; la compuerta de calidad no se salta.",
+	Hotfix:   "Defecto ya mergeado que no añade alcance: directo a implementar; la compuerta de calidad no se salta.",
 }
 
 func laneOptions(cfg Config, id string) []output.Option {
 	var out []output.Option
-	for _, l := range []Lane{Full, Light, Hotfix} {
+	for _, l := range []Lane{Full, Light, LanePlan, Hotfix} {
 		if _, ok := cfg.Lanes[l]; ok {
 			out = append(out, output.Option{ID: string(l), Label: string(l), Description: laneHelp[l],
 				Command: cmd("start", id, "--lane", string(l))})
 		}
 	}
-	for l := range cfg.Lanes {
+	for _, name := range LaneNames(cfg) {
+		l := Lane(name)
 		if _, known := laneHelp[l]; !known {
 			out = append(out, output.Option{ID: string(l), Label: string(l), Command: cmd("start", id, "--lane", string(l))})
 		}
@@ -173,6 +175,11 @@ func gateNext(cfg Config, s State) output.Next {
 		n.Question = "Conduce el discovery (alcance, datos clave, errores, restricciones; máx. 3 preguntas por tanda). Cuando no quede ambigüedad, ciérralo pasando el discovery completo por stdin."
 		n.Options = []output.Option{{ID: "approve", Label: "Cerrar discovery",
 			Command: cmd("approve", id, "--gate", "discovery", "--stdin")}}
+	case GatePlan:
+		n.Skill = "plan"
+		n.Question = "Arma el plan con el humano (modo plan de tu herramienta o bflow-planner). Cuando lo apruebe, pásalo completo por stdin."
+		n.Options = []output.Option{{ID: "approve", Label: "Aprobar el plan",
+			Command: cmd("approve", id, "--gate", "plan", "--stdin")}}
 	case GateSpec:
 		n.Skill = "approve"
 		n.Show = []string{cmd("show", id, "brief")}
@@ -224,6 +231,9 @@ func gateNext(cfg Config, s State) output.Next {
 			if p == Spec {
 				label = "Volver a spec"
 			}
+			if p == Plan {
+				label = "Volver a plan"
+			}
 			n.Options = append(n.Options, rejectOpt(id, GateDecision, string(p), label, p))
 		}
 	case GatePause:
@@ -238,7 +248,10 @@ func gateNext(cfg Config, s State) output.Next {
 			{ID: "split", Label: "Dividir la feature", Command: cmd("block", id, `--reason "dividir la feature"`)},
 		}
 		if cfg.has(s.Lane, Spec) {
-			n.Options = append(n.Options, rejectOpt(id, g.Name, "spec", "Volver a spec", ""))
+			n.Options = append(n.Options, rejectOpt(id, g.Name, "spec", "Volver a spec", Spec))
+		}
+		if cfg.has(s.Lane, Plan) {
+			n.Options = append(n.Options, rejectOpt(id, g.Name, "plan", "Volver a plan", Plan))
 		}
 		n.Options = append(n.Options, approveOpt(id, g.Name, "Una ronda más"))
 	case GateRepro:
@@ -274,6 +287,9 @@ func gateNext(cfg Config, s State) output.Next {
 		}
 		if cfg.has(s.Lane, Spec) {
 			n.Options = append(n.Options, rejectOpt(id, g.Name, "spec", "Volver a spec", Spec))
+		}
+		if cfg.has(s.Lane, Plan) {
+			n.Options = append(n.Options, rejectOpt(id, g.Name, "plan", "Volver a plan", Plan))
 		}
 	}
 	return n
@@ -311,6 +327,9 @@ func spawnNext(cfg Config, s State) output.Next {
 		}
 		if cfg.has(s.Lane, Spec) {
 			args["spec"] = SpecPath(s.ID, s.Slug)
+		}
+		if cfg.has(s.Lane, Plan) {
+			args["plan"] = PlanPath(s.ID, s.Slug)
 		}
 		if s.Round > 0 {
 			args["round"] = strconv.Itoa(s.Round)
@@ -351,6 +370,8 @@ func Upcoming(cfg Config, s State) Step {
 		switch p {
 		case Discovery:
 			return Step{Phase: p, Gate: GateDiscovery}
+		case Plan:
+			return Step{Phase: p, Gate: GatePlan}
 		case Paused:
 			return Step{Phase: p, Gate: GatePause}
 		case Walkthrough:
@@ -369,6 +390,8 @@ func Upcoming(cfg Config, s State) Step {
 		switch g.Name {
 		case GateDiscovery:
 			return enter(cfg.after(s.Lane, Discovery))
+		case GatePlan:
+			return enter(cfg.after(s.Lane, Plan))
 		case GateSpec:
 			return enter(cfg.after(s.Lane, Spec))
 		case GateContract:
@@ -430,4 +453,4 @@ func AllowCommand(id string, files []string, choice int) string {
 }
 
 // PlanPath es la ruta versionada del plan de la tarea.
-func PlanPath(id, slug string) string { return "" }
+func PlanPath(id, slug string) string { return path.Dir(SpecPath(id, slug)) + "/plan.md" }

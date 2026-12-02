@@ -39,7 +39,7 @@ type Config struct {
 }
 
 // BudgetPhases son las fases que aceptan flow.budget en bflow.yaml.
-var BudgetPhases = []Phase{Discovery, Spec, Contract, Implementing, Paused, Quality, Documenting, Walkthrough}
+var BudgetPhases = []Phase{Discovery, Plan, Spec, Contract, Implementing, Paused, Quality, Documenting, Walkthrough}
 
 // BudgetMultiple es el múltiplo del presupuesto ya gastado: floor(used/budget),
 // 0 si budget no es positivo.
@@ -117,9 +117,10 @@ func (c Config) afterPause(l Lane) Phase {
 // la puede declarar, o una persona la pide con `bflow pause`.
 func DefaultLanes() map[Lane][]Phase {
 	return map[Lane][]Phase{
-		Full:   {Discovery, Spec, Contract, Implementing, Quality, Documenting, Walkthrough, InReview, Done},
-		Light:  {Spec, Implementing, Quality, Documenting, Walkthrough, InReview, Done},
-		Hotfix: {Implementing, Quality, Documenting, Walkthrough, InReview, Done},
+		Full:     {Discovery, Spec, Contract, Implementing, Quality, Documenting, Walkthrough, InReview, Done},
+		Light:    {Spec, Implementing, Quality, Documenting, Walkthrough, InReview, Done},
+		Hotfix:   {Implementing, Quality, Documenting, Walkthrough, InReview, Done},
+		LanePlan: {Plan, Implementing, Quality, Documenting, Walkthrough, InReview, Done},
 	}
 }
 
@@ -187,6 +188,12 @@ func validLane(lane Lane, phases []Phase) error {
 			return fmt.Errorf("carril %s: la fase %s es obligatoria", lane, must)
 		}
 	}
+	if slices.Contains(phases, Plan) && slices.Contains(phases, Spec) {
+		return fmt.Errorf("carril %s: plan y spec son excluyentes", lane)
+	}
+	if slices.Contains(phases, Plan) && slices.Contains(phases, Contract) {
+		return fmt.Errorf("carril %s: plan no admite contract", lane)
+	}
 	if slices.Contains(phases, Contract) && !slices.Contains(phases, Spec) {
 		return fmt.Errorf("carril %s: contract requiere spec", lane)
 	}
@@ -206,7 +213,21 @@ func (c Config) after(l Lane, p Phase) Phase {
 }
 
 // HasPhase dice si algún carril tiene la fase p.
-func (c Config) HasPhase(p Phase) bool { return false }
+func (c Config) HasPhase(p Phase) bool {
+	for _, phases := range c.Lanes {
+		if slices.Contains(phases, p) {
+			return true
+		}
+	}
+	return false
+}
 
 // LaneNames devuelve los carriles configurados, ordenados.
-func LaneNames(cfg Config) []string { return nil }
+func LaneNames(cfg Config) []string {
+	var ls []string
+	for l := range cfg.Lanes {
+		ls = append(ls, string(l))
+	}
+	slices.Sort(ls)
+	return ls
+}

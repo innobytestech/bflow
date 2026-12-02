@@ -33,7 +33,7 @@ const (
 
 // Order es el orden canónico de las fases de trabajo. Un carril recorre un
 // subconjunto en este mismo orden.
-var Order = []Phase{Discovery, Spec, Contract, Implementing, Paused, Quality, Documenting, Walkthrough, InReview, Done}
+var Order = []Phase{Discovery, Plan, Spec, Contract, Implementing, Paused, Quality, Documenting, Walkthrough, InReview, Done}
 
 // Lane es un carril: qué fases recorre una tarea.
 type Lane string
