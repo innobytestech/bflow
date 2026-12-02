@@ -507,6 +507,7 @@ func runDoctor(c *Ctx) output.Envelope {
 		src += " · perfil " + cfg.Sources.Profile
 	}
 	add("config", "ok", "%s", src)
+	doctorLanes(e.FlowConfig(), cfg.Flow.Lanes, add)
 
 	if e.Git == nil {
 		add("git", "warn", "no es un repo git: sin ramas, PR ni check")
@@ -957,6 +958,27 @@ func checkRepo(ctx context.Context, h vcs.Host) error {
 	return nil
 }
 
-// doctorLanes emite una línea por carril con sus fases en orden.
-func doctorLanes(core flow.Config, yaml map[string][]string, add func(area, status, format string, a ...any)) {
+// doctorLanes emite una línea por carril con sus fases en orden. Marca
+// `propio` el que no es de los de por defecto y `redefinido` el de por defecto
+// con otras fases (lo que decide es la comparación con DefaultLanes, no el yaml).
+func doctorLanes(core flow.Config, _ map[string][]string, add func(area, status, format string, a ...any)) {
+	defaults := flow.DefaultLanes()
+	var names []string
+	for _, o := range flow.LaneOrder(core) {
+		names = append(names, string(o))
+	}
+	for _, name := range names {
+		lane := flow.Lane(name)
+		phases := make([]string, len(core.Lanes[lane]))
+		for i, ph := range core.Lanes[lane] {
+			phases[i] = string(ph)
+		}
+		line := name + ": " + strings.Join(phases, " > ")
+		if def, ok := defaults[lane]; !ok {
+			line += " · propio"
+		} else if !slices.Equal(def, core.Lanes[lane]) {
+			line += " · redefinido"
+		}
+		add("carril", "ok", "%s", line)
+	}
 }

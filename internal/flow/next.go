@@ -115,19 +115,28 @@ var laneHelp = map[Lane]string{
 	Hotfix:   "Defecto ya mergeado que no añade alcance: directo a implementar; la compuerta de calidad no se salta.",
 }
 
-func laneOptions(cfg Config, id string) []output.Option {
-	var out []output.Option
+// LaneOrder lista los carriles configurados: los de por defecto en su orden y
+// después los propios, por nombre.
+func LaneOrder(cfg Config) []Lane {
+	var out []Lane
 	for _, l := range []Lane{Full, Light, LanePlan, Hotfix} {
 		if _, ok := cfg.Lanes[l]; ok {
-			out = append(out, output.Option{ID: string(l), Label: string(l), Description: laneHelp[l],
-				Command: cmd("start", id, "--lane", string(l))})
+			out = append(out, l)
 		}
 	}
 	for _, name := range LaneNames(cfg) {
-		l := Lane(name)
-		if _, known := laneHelp[l]; !known {
-			out = append(out, output.Option{ID: string(l), Label: string(l), Command: cmd("start", id, "--lane", string(l))})
+		if l := Lane(name); !slices.Contains(out, l) {
+			out = append(out, l)
 		}
+	}
+	return out
+}
+
+func laneOptions(cfg Config, id string) []output.Option {
+	var out []output.Option
+	for _, l := range LaneOrder(cfg) {
+		out = append(out, output.Option{ID: string(l), Label: string(l), Description: laneHelp[l],
+			Command: cmd("start", id, "--lane", string(l))})
 	}
 	return out
 }

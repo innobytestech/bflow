@@ -82,6 +82,12 @@ func (e *Engine) flowCfg() flow.Config {
 	return fc
 }
 
+// FlowConfig es la configuración del núcleo con la que corre el motor.
+func (e *Engine) FlowConfig() flow.Config { return e.flowCfg() }
+
+// LaneNames devuelve los carriles configurados, ordenados.
+func (e *Engine) LaneNames() []string { return flow.LaneNames(e.flowCfg()) }
+
 // restoreFrozen deja frozen-tests.json como estaba antes de congelar.
 func (e *Engine) restoreFrozen(id string, prev map[string]string) {
 	if prev == nil {

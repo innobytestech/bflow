@@ -48,7 +48,8 @@ type watchData struct {
 	// Calls son las corridas de calls.jsonl de la tarea activa; CallsFile dice si el archivo existe.
 	Calls     []metrics.Run
 	CallsFile bool
-	Stale     bool // el binario instalado cambió desde que arrancó este panel
+	Lanes     []string // carriles configurados, para sugerir cómo empezar
+	Stale     bool     // el binario instalado cambió desde que arrancó este panel
 	// Budget es el presupuesto por fase configurado (GH-16); vacío = no mostrar la línea.
 	Budget map[flow.Phase]int64
 }
@@ -132,7 +133,7 @@ func readWatch(c *Ctx) (watchData, error) {
 // readWatchIn lee el panel del repo de e.
 func readWatchIn(e *engine.Engine) (watchData, error) {
 	ctx := context.Background()
-	d := watchData{Repo: filepath.Base(e.Cfg.Root), Unassigned: metrics.UnassignedUsage(e.Store.Dir()), Budget: e.Budgets()}
+	d := watchData{Repo: filepath.Base(e.Cfg.Root), Unassigned: metrics.UnassignedUsage(e.Store.Dir()), Budget: e.Budgets(), Lanes: e.LaneNames()}
 	views, err := e.Views(ctx)
 	if err != nil {
 		return d, err
@@ -344,7 +345,7 @@ func renderWatch(m bannerMode, version string, d watchData, now time.Time, rows 
 	}
 	var events []string
 	if d.Active == nil {
-		line("Ninguna tarea en curso. Empieza una con bflow start <ID> --lane full|light|hotfix")
+		line("Ninguna tarea en curso. Empieza una con bflow start <ID> --lane <carril>" + lanesHint(d.Lanes))
 	} else {
 		v, st := *d.Active, d.Stats
 		task := paint(m, cBold, v.ID)
