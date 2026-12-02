@@ -477,7 +477,7 @@ func TestEnsureStatesOnEmptyProject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(plan) != 13 || len(f.states) != 0 {
+	if len(plan) != 14 || len(f.states) != 0 {
 		t.Fatalf("dry-run: %v (creados %d)", plan, len(f.states))
 	}
 	if _, err := c.EnsureStates(context.Background(), false); err != nil {
@@ -552,7 +552,7 @@ func TestPhaseMappingWithRealHarnessNames(t *testing.T) {
 		}
 	}
 	plan, _ := c.EnsureStates(ctx, true)
-	if len(plan) != 1 || !strings.Contains(plan[0], "blocked") {
-		t.Errorf("con los nombres reales solo falta un estado para blocked: %v", plan)
+	if len(plan) != 2 || !strings.Contains(plan[0], "plan") || !strings.Contains(plan[1], "blocked") {
+		t.Errorf("con los nombres reales solo faltan los estados de plan y blocked: %v", plan)
 	}
 }
