@@ -26,6 +26,9 @@ Escribe `display` tal cual; pregunta con {{ask_tool}} y corre el `command` elegi
 ## discovery
 Pregunta hasta 3 cosas por tanda (alcance, datos clave, errores, restricciones), cada una con tu recomendación. Lee primero `bflow show <id> scout`; pregunta solo lo que el reporte y el repo no contestan. Al cerrar, pasa el discovery completo por stdin al comando de la opción; no lo guardes en un archivo.
 
+## plan
+Usa {{plan_mode}}; si no hay, lanza el subagente `bflow-planner` con `id`. Lee primero `bflow show <id> scout`. Muestra el plan completo, ajústalo con el humano y, cuando lo apruebe, pásalo completo por stdin al comando de la opción; no lo resumas ni lo guardes en un archivo. No incluyas secretos ni valores de `.env`.
+
 ## approve
 Si el brief lista decisiones `[N]`, ratifica cada una (A = lo decidido, B = la alternativa descartada) antes de preguntar si se aprueba.
 

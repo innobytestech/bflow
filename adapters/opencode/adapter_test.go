@@ -35,7 +35,7 @@ func TestCommandFromCommonBody(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, err := leader.Render(head, map[string]string{"ask_tool": askTool})
+	want, err := leader.Render(head, map[string]string{"ask_tool": askTool, "plan_mode": "el agente `plan` de OpenCode (pídele al humano que cambie con Tab)"})
 	if err != nil {
 		t.Fatalf("leader.Render: %v", err)
 	}
