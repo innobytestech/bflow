@@ -2,8 +2,6 @@ package engine
 
 import (
 	"context"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -112,7 +110,7 @@ func mentionsPath(line, p string) bool {
 
 // existingTestsCheck rechaza CONTRACT_READY si una prueba existente modificada
 // no declara su estado en contract.md.
-func (e *Engine) existingTestsCheck(ctx context.Context, id, worktree string) (lines, warns []string, rej *flow.Rejection) {
+func (e *Engine) existingTestsCheck(ctx context.Context, id string) (lines, warns []string, rej *flow.Rejection) {
 	files, warn := e.existingTests(ctx)
 	if warn != "" {
 		warns = append(warns, warn)
@@ -123,11 +121,6 @@ func (e *Engine) existingTestsCheck(ctx context.Context, id, worktree string) (l
 	var md string
 	if b, err := e.Store.ReadFile(id, "contract.md"); err == nil {
 		md = string(b)
-	} else if worktree != "" {
-		// con vcs.worktrees el agente escribe contract.md en el .bflow del worktree
-		if b, err := os.ReadFile(filepath.Join(worktree, ".bflow", "tasks", id, "contract.md")); err == nil {
-			md = string(b)
-		}
 	}
 	states, missing := existingStates(md, files)
 	if len(missing) > 0 {

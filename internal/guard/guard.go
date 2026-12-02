@@ -78,6 +78,9 @@ type Context struct {
 	// sus pruebas congeladas. Una acción que toca uno de ellos se evalúa también
 	// como si se corriera ahí, y basta un rechazo para bloquear.
 	Trees []Tree
+
+	// StateRoot es la raíz con el .bflow/ de bflow (el árbol principal).
+	StateRoot string
 }
 
 // Tree es un árbol de trabajo del repo con lo que el guard protege en él.
@@ -123,9 +126,9 @@ func Evaluate(a Action, c Context) Decision {
 
 // touches dice si la acción nombra una ruta dentro de root.
 func touches(a Action, root string) bool {
-	r := strings.ToLower(strings.TrimSuffix(strings.ReplaceAll(root, ``, "/"), "/"))
+	r := strings.ToLower(strings.TrimSuffix(strings.ReplaceAll(root, `\`, "/"), "/"))
 	for _, s := range []string{a.Path, a.Command} {
-		s = strings.ToLower(strings.ReplaceAll(s, ``, "/"))
+		s = strings.ToLower(strings.ReplaceAll(s, `\`, "/"))
 		if s != "" && (s == r || strings.Contains(s, r+"/")) {
 			return true
 		}
@@ -134,7 +137,9 @@ func touches(a Action, root string) bool {
 }
 
 func sameDir(a, b string) bool {
-	n := func(p string) string { return strings.ToLower(strings.TrimSuffix(strings.ReplaceAll(p, ``, "/"), "/")) }
+	n := func(p string) string {
+		return strings.ToLower(strings.TrimSuffix(strings.ReplaceAll(p, `\`, "/"), "/"))
+	}
 	return n(a) == n(b)
 }
 
@@ -504,7 +509,7 @@ func bash(a Action, c Context) Decision {
 		case restore.MatchString(s) && !strings.Contains(s, "--staged"):
 			return deny("git_destructive", "`%s` descarta cambios del árbol de trabajo. Para quitar algo del stage usa git restore --staged.", s)
 		case sub == "freeze":
-			return deny("human_only", "bflow freeze acepta cambios a pruebas congeladas: lo corre una persona desde su terminal. Si una prueba está mal, reporta NEEDS_DECISION.")
+			return deny("human_only", "bflow freeze acepta cambios a pruebas congeladas: lo corre una persona (en su terminal o con `! <comando>` en el chat), no un agente. Si una prueba está mal, reporta NEEDS_DECISION con una línea `bflow freeze --allow <archivo>` por prueba en la opción.")
 		case a.Subagent && slices.Contains(HumanOnly, sub):
 			return deny("human_only", "`bflow %s` responde una decisión de una persona: lo corre la sesión principal después de preguntarle. Termina tu parte con `bflow report` (o NEEDS_DECISION).", sub)
 		case c.Phase != "" && ghPRCreate.MatchString(s):
@@ -577,6 +582,10 @@ func edit(a Action, c Context) Decision {
 	base := filepath.Base(p)
 	if (base == ".env" || strings.HasPrefix(base, ".env.")) && base != ".env.example" {
 		return deny("env_file", "%s puede tener secretos: no se edita desde un agente.", p)
+	}
+	if c.StateRoot != "" && !sameDir(c.Root, c.StateRoot) && strings.HasPrefix(p, ".bflow/tasks/") {
+		good := strings.TrimSuffix(strings.ReplaceAll(c.StateRoot, `\`, "/"), "/") + "/" + p
+		return deny("bflow_in_worktree", "%s está en el .bflow del worktree: bflow no lo lee. Escríbelo en %s (arg task_dir).", p, good)
 	}
 	if (p == ".bflow" || strings.HasPrefix(p, ".bflow/")) && !agentArtifact(p) && !evalOutArtifact(p) {
 		return deny("bflow_state", "%s es estado de bflow: cámbialo con sus comandos (report, approve, block…), no a mano. Los agentes solo escriben %s en .bflow/tasks/<ID>/.",

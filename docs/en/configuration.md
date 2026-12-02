@@ -102,7 +102,8 @@ check:
 - Commands with an ID (or without one, if a single task is in progress) work on that task's worktree from any tree: git, the check and the frozen tests go to its folder.
 - Agents receive `worktree` in their arguments: they read and edit with absolute paths under that folder and start every command with `cd <worktree> &&`.
 - The guard protects each task's frozen tests in its worktree and the main tree's `.bflow/`, even when the action comes from another tree.
-- On merge, bflow removes the worktree if it is clean (no `--force`); if it has changes, it leaves it and warns.
+- When the task closes (merge, PR closed outside bflow, or `drop`), bflow removes the worktree and its folder. If it has uncommitted changes (ignored files do not count), it leaves them, warns with the path and up to 5 files, and deletes nothing. It never deletes the main tree or the tree bflow runs from.
+- Agents write their artifacts to the main `.bflow/`: `task_dir` in their `args`. If one leaves `contract.md`, `walkthrough.md` or `reports/*.md` in the worktree, `bflow report` moves them to the main tree (newest wins) and warns. The guard denies editing `.bflow/tasks/` from a worktree (`bflow_in_worktree`).
 - Uncommitted changes in the main tree do not block creating the worktree.
 - Git does not bring untracked files. `worktree_copy` (relative paths, globs allowed) copies whatever is missing from the main tree without overwriting; `worktree_setup` runs once, when the worktree is created (15 min max). If it fails, bflow warns and keeps the worktree: run it there by hand. Without them, bflow warns if it notices `.env*` or `node_modules` missing.
 - The new branch does not track the base (`--no-track`), with or without worktrees: an editor "sync" no longer pushes it to `dev`.
