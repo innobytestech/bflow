@@ -106,7 +106,7 @@ func TestSkill(t *testing.T) {
 // GH-213 sumó la sección plan.
 // GH-224 reescribió la sección walkthrough (método socrático).
 // GH-211 (opciones `human`) y GH-212 (task_dir, sesiones) cambiaron la skill común.
-const skillBefore = "d290dc64b6cd1ae175e0595dbc54d79e5b8d696fc29a3d052ad539e39872f7e5"
+const skillBefore = "54f7ae1a0e613915da21b1f1ea7afcd8d416f933a5c4ce3c8d0025fb6afc1db5"
 
 func TestSkillFromCommonBody(t *testing.T) {
 	head, err := os.ReadFile("skill_head.md")
