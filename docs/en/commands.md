@@ -112,3 +112,11 @@ Installed by `bflow install`; not run manually.
 | `update [--check] [--force]` | Updates bflow to latest published release. |
 | `version` | bflow version. |
 | `help` | Lists commands. |
+
+## Worktrees
+
+With `vcs.worktrees: true` and several tasks in progress:
+
+- Every text line from bflow and the leader starts with `[ID]` in a color fixed per task. No color with `NO_COLOR`, `TERM=dumb` or `--json`. With a single task there is no prefix.
+- `bflow status` without an ID and with 2 or more tasks (none on the current branch) shows a table: task, lane, phase, turn (`YOU` or `AGENT`), waiting, since, and worktree. `--json` carries `turn`, `waiting`, `waiting_since` and `worktree` in each `View`, and `next` asks which task to continue.
+- `drop <ID>`, merge, and closing the PR outside bflow remove the worktree and its folder. If it has uncommitted changes, they leave it alone and warn with the path. See [configuration](configuration.md#worktrees).
