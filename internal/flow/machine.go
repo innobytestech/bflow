@@ -431,8 +431,8 @@ func (t *tx) reject(ev Event) error {
 		return nil
 	}
 	switch {
-	case to == s.Phase && g.Name == GateDiscovery:
-		// el discovery sigue abierto; el gate se mantiene
+	case to == s.Phase && (g.Name == GateDiscovery || g.Name == GatePlan):
+		// discovery y plan no tienen agentes: el gate se mantiene abierto
 	case to == s.Phase:
 		s.Gate = nil
 		s.Resume = true
