@@ -19,6 +19,7 @@ import (
 	"innobytes.tech/bflow/internal/agents"
 	"innobytes.tech/bflow/internal/config"
 	"innobytes.tech/bflow/internal/envcheck"
+	"innobytes.tech/bflow/internal/flow"
 	"innobytes.tech/bflow/internal/guard"
 	"innobytes.tech/bflow/internal/metrics"
 	"innobytes.tech/bflow/internal/output"
@@ -954,4 +955,8 @@ func checkRepo(ctx context.Context, h vcs.Host) error {
 		return r.CheckRepo(ctx)
 	}
 	return nil
+}
+
+// doctorLanes emite una línea por carril con sus fases en orden.
+func doctorLanes(core flow.Config, yaml map[string][]string, add func(area, status, format string, a ...any)) {
 }

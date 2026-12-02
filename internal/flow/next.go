@@ -428,3 +428,6 @@ func AllowCommand(id string, files []string, choice int) string {
 	}
 	return b.String()
 }
+
+// PlanPath es la ruta versionada del plan de la tarea.
+func PlanPath(id, slug string) string { return "" }

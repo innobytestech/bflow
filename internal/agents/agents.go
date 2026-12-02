@@ -386,3 +386,8 @@ func evalContract() string {
 	w.WriteString("- Al terminar: `bflow eval reviewer report <id> --verdict APPROVED|REJECTED`; con REJECTED agrega `--note`. Si sale con código 2, lee el motivo y corrige. Tu respuesta final es solo esa salida.\n")
 	return w.String()
 }
+
+// plannerSpec arma el agente planner: solo lee y devuelve el plan como respuesta.
+func plannerSpec(c config.AgentConf, root string) (Spec, error) {
+	return Spec{}, fmt.Errorf("planner: sin implementar")
+}

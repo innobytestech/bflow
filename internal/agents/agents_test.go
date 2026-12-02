@@ -389,3 +389,46 @@ func TestContractWritesTaskDir(t *testing.T) {
 		t.Error("el implementer recibe task_dir y el oficio del documenter lo nombra")
 	}
 }
+
+func planFlow() flow.Config {
+	fc := flow.DefaultConfig()
+	fc.Lanes[flow.LanePlan] = []flow.Phase{flow.Plan, flow.Implementing, flow.Quality, flow.Documenting, flow.Walkthrough, flow.InReview, flow.Done}
+	return fc
+}
+
+func TestPlannerRenderedWithPlanLane(t *testing.T) {
+	specs, err := Build(planFlow(), nil, testutil.TempDir(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pl, ok := byName(t, specs)["planner"]
+	if !ok || pl.Subagent != "bflow-planner" {
+		t.Fatalf("con un carril con plan debe generarse bflow-planner: %+v", pl)
+	}
+	// Sin ningún carril con plan no se genera.
+	fc := flow.DefaultConfig()
+	delete(fc.Lanes, flow.LanePlan)
+	specs, err = Build(fc, nil, testutil.TempDir(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, has := byName(t, specs)["planner"]; has {
+		t.Error("sin carril con plan no se genera el planner")
+	}
+}
+
+func TestPlannerReadOnly(t *testing.T) {
+	sp, err := plannerSpec(config.AgentConf{}, testutil.TempDir(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(sp.Tools, []string{Read, Bash}) {
+		t.Errorf("el planner solo lee: %v", sp.Tools)
+	}
+	if sp.Model != "sonnet" || sp.Effort != "medium" || sp.Subagent != "bflow-planner" {
+		t.Errorf("planner: %+v", sp)
+	}
+	if !strings.Contains(sp.Body, "## Oficio\n") || !strings.Contains(sp.Body, "bflow show") {
+		t.Errorf("cuerpo:\n%s", sp.Body)
+	}
+}

@@ -204,3 +204,9 @@ func (c Config) after(l Lane, p Phase) Phase {
 	}
 	return phases[i+1]
 }
+
+// HasPhase dice si algún carril tiene la fase p.
+func (c Config) HasPhase(p Phase) bool { return false }
+
+// LaneNames devuelve los carriles configurados, ordenados.
+func LaneNames(cfg Config) []string { return nil }
