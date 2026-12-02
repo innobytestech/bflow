@@ -20,7 +20,7 @@ func TestLeaderRender(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Render: %v", err)
 	}
-	want := string(head) + strings.ReplaceAll(string(raw), "{{ask_tool}}", "la herramienta X")
+	want := string(head) + strings.ReplaceAll(strings.ReplaceAll(string(raw), "{{ask_tool}}", "la herramienta X"), "{{plan_mode}}", defaultPlanMode)
 	if string(got) != want {
 		t.Errorf("head + cuerpo con el marcador reemplazado:\n%s", got)
 	}

@@ -513,8 +513,8 @@ func (e *Engine) createBranch(ctx context.Context, rec *store.Record, _ bool) ([
 	return append(warns, e.commitSpec(ctx, rec.Flow, "spec")...), nil
 }
 
-// versionsDocs dice si el carril de la tarea lleva spec o plan, los archivos
-// que bflow versiona en el repo.
+// versionsDocs dice si el carril de la tarea genera documentos que bflow
+// versiona en el repo.
 func (e *Engine) versionsDocs(s flow.State) bool {
 	lane := e.flowCfg().Lanes[s.Lane]
 	return slices.Contains(lane, flow.Spec) || slices.Contains(lane, flow.Plan)

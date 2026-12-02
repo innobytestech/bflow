@@ -53,7 +53,7 @@ func TestLaneRedefined(t *testing.T) {
 		t.Fatal(err)
 	}
 	lanes := cfg.Flow.Core().Lanes
-	if got := lanes[flow.Light]; got[0] != flow.Plan || len(got) != 7 {
+	if got := lanes[flow.Light]; got[0] != flow.Plan || len(got) != 6 {
 		t.Errorf("light redefinido: %v", got)
 	}
 	if got := lanes[flow.LanePlan]; !slices.Equal(got[:2], []flow.Phase{flow.Discovery, flow.Plan}) {

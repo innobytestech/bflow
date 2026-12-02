@@ -73,7 +73,7 @@ type ApproveOpts struct {
 }
 
 // writePlan guarda el plan en la ruta versionada antes de aplicar el approve,
-// para que la creación de la rama lo lleve junto con la spec. Devuelve cómo
+// para que la creación de la rama lo lleve junto con los demás documentos. Devuelve cómo
 // deshacerlo si el approve falla: borra el archivo nuevo o repone el anterior.
 func (e *Engine) writePlan(id, text string) (func(), error) {
 	rec, err := e.Store.Load(id)

@@ -29,7 +29,7 @@ func TestBuildDefaultFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := byName(t, specs)
-	if len(m) != 4 || m["security-auditor"].Name != "" {
+	if len(m) != 5 || m["security-auditor"].Name != "" {
 		t.Fatalf("agentes del flujo por defecto (el reviewer revisa también seguridad): %v", m)
 	}
 	imp := m["implementer"]
@@ -235,7 +235,7 @@ func TestAgentBodiesHaveNoTaskData(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(specs) != 8 {
+	if len(specs) != 9 {
 		t.Fatalf("todos los agentes del catálogo y el scout: %d", len(specs))
 	}
 	for _, s := range specs {
@@ -286,7 +286,7 @@ func TestCatalogDefaultModels(t *testing.T) {
 	fc := flow.DefaultConfig()
 	fc.Scout = flow.ScoutAgent
 	got := Models(fc, nil)
-	want := map[string]string{"spec-author": "opus", "reviewer": "opus", "implementer": "sonnet", "documenter": "haiku", "scout": "haiku"}
+	want := map[string]string{"spec-author": "opus", "reviewer": "opus", "implementer": "sonnet", "documenter": "haiku", "scout": "haiku", "planner": "sonnet"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Models por defecto = %v, quiero %v", got, want)
 	}
