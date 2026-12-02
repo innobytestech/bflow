@@ -16,4 +16,4 @@
 
 ## Decisiones
 - `SessionsTable` y `SessionsPaint` viven en engine: una sola tabla, sin color en engine y con color en cli.
-- `OpenCount` se mide después de `drop`: la salida de drop sale sin prefijo si queda una sola tarea.
+- `OpenCount` se mide antes de `drop`: la salida de drop lleva `[ID]` si había 2+ tareas al empezar el comando.

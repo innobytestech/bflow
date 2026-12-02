@@ -37,7 +37,7 @@ Qué hacer: si tu cliente espera `next.action` de un paso concreto sin ID, pasa 
 
 ### 2. Texto con 2 o más tareas lleva prefijo `[ID]`
 
-Con 2 o más tareas en curso, cada línea de texto de bflow y del leader empieza con `[<ID>] ` (por ejemplo `[GH-101] ...`). El color es solo para terminales. `--json` nunca lleva prefijo ni color.
+Con 2 o más tareas en curso, cada línea de texto de bflow y del leader empieza con `[<ID>] ` (por ejemplo `[GH-101] ...`). Las respuestas de rechazo (código 2) todavía no lo llevan. El color es solo para terminales. `--json` nunca lleva prefijo ni color.
 
 Qué hacer: si parseas el texto por posición, busca la línea por contenido o usa `--json`. Con una sola tarea no hay cambio.
 
@@ -63,8 +63,8 @@ Qué hacer: ignora los campos que no uses.
 
 ### 6. Comportamientos nuevos que pueden fallar
 
-- Guard, regla `bflow_in_worktree`: editar o escribir una ruta bajo `.bflow/tasks/` desde un worktree se niega con un mensaje que nombra la ruta equivalente en el `.bflow/` principal. Es un rechazo de la herramienta de edición, no un código de bflow.
-- `bflow report` rescata artefactos del worktree antes de validar. Si el report se rechaza (código 2), los archivos ya movidos quedan en el principal, y el aviso del rescate no sale en ese rechazo.
+- Guard, regla `bflow_in_worktree`: editar o escribir una ruta bajo `.bflow/tasks/` desde un worktree se niega con un mensaje que nombra la ruta equivalente en el `.bflow/` principal. Es un rechazo de la herramienta de edición, no un código de bflow. Las escrituras por comandos de shell (Bash) no pasan por esta regla; `bflow report` las mueve al principal después.
+- `bflow report` rescata artefactos del worktree antes de validar. Si el report se rechaza (código 2), los archivos ya movidos quedan en el principal y el rechazo trae los avisos con sus rutas (`warnings` en el envelope).
 
 ### 7. Panel sin emojis
 
