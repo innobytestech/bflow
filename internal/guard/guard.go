@@ -126,9 +126,9 @@ func Evaluate(a Action, c Context) Decision {
 
 // touches dice si la acción nombra una ruta dentro de root.
 func touches(a Action, root string) bool {
-	r := strings.ToLower(strings.TrimSuffix(strings.ReplaceAll(root, ``, "/"), "/"))
+	r := strings.ToLower(strings.TrimSuffix(strings.ReplaceAll(root, `\`, "/"), "/"))
 	for _, s := range []string{a.Path, a.Command} {
-		s = strings.ToLower(strings.ReplaceAll(s, ``, "/"))
+		s = strings.ToLower(strings.ReplaceAll(s, `\`, "/"))
 		if s != "" && (s == r || strings.Contains(s, r+"/")) {
 			return true
 		}
@@ -137,7 +137,9 @@ func touches(a Action, root string) bool {
 }
 
 func sameDir(a, b string) bool {
-	n := func(p string) string { return strings.ToLower(strings.TrimSuffix(strings.ReplaceAll(p, ``, "/"), "/")) }
+	n := func(p string) string {
+		return strings.ToLower(strings.TrimSuffix(strings.ReplaceAll(p, `\`, "/"), "/"))
+	}
 	return n(a) == n(b)
 }
 
