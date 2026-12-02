@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -131,13 +130,18 @@ type notified struct {
 	Last  time.Time `json:"last"`  // último aviso o recordatorio
 }
 
-// notifySendTimeout acota cada aviso: un sender lento no retiene al hook.
-const notifySendTimeout = 5 * time.Second
+// notifySendTimeout acota cada aviso y notifyBudget toda la pasada: un sender
+// lento no retiene al hook más de notifyBudget.
+const (
+	notifySendTimeout = 5 * time.Second
+	notifyBudget      = 10 * time.Second
+)
 
 // notifyViews decide y manda los avisos de views; devuelve los cuerpos enviados.
 // remind <= 0 apaga los recordatorios. El lock notified.json.lock (2 s) se toma
 // para decidir y otra vez para guardar, nunca mientras se manda: los avisos
-// salen en paralelo, cada uno con tope de notifySendTimeout.
+// salen en serie, en el orden de views, cada uno con tope de notifySendTimeout y
+// todos dentro de notifyBudget; los que no alcanzan quedan para la siguiente pasada.
 func notifyViews(storeDir string, views []engine.View, remind time.Duration, now time.Time,
 	send func(title, body string) error) []string {
 	p := filepath.Join(storeDir, "cache", "notified.json")
@@ -159,6 +163,7 @@ func notifyViews(storeDir string, views []engine.View, remind time.Duration, now
 		same     bool // misma espera que la avisada antes
 		prevLast time.Time
 		ok       bool
+		tried    bool
 	}
 	var items []*item
 	for _, v := range views {
@@ -180,24 +185,24 @@ func notifyViews(storeDir string, views []engine.View, remind time.Duration, now
 	}
 	unlock()
 
-	var wg sync.WaitGroup
+	deadline := time.Now().Add(notifyBudget)
 	for _, it := range items {
 		if it.body == "" {
 			continue
 		}
-		wg.Add(1)
-		go func(it *item) {
-			defer wg.Done()
-			done := make(chan error, 1)
-			go func() { done <- send("bflow · "+it.id, it.body) }()
-			select {
-			case err := <-done:
-				it.ok = err == nil
-			case <-time.After(notifySendTimeout):
-			}
-		}(it)
+		left := time.Until(deadline)
+		if left <= 0 {
+			break
+		}
+		it.tried = true
+		done := make(chan error, 1)
+		go func(it *item) { done <- send("bflow · "+it.id, it.body) }(it)
+		select {
+		case err := <-done:
+			it.ok = err == nil
+		case <-time.After(min(notifySendTimeout, left)):
+		}
 	}
-	wg.Wait()
 
 	next := map[string]notified{}
 	var sent []string
@@ -205,7 +210,7 @@ func notifyViews(storeDir string, views []engine.View, remind time.Duration, now
 		switch {
 		case it.body == "":
 			it.cur.Last = it.prevLast
-		case it.ok:
+		case it.ok && it.tried:
 			it.cur.Last = now
 			sent = append(sent, it.body)
 		case it.same:

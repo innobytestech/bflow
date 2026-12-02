@@ -18,7 +18,7 @@ func TestNotifyViewsSlowSenderBoundedAndUnlocked(t *testing.T) {
 	views := []engine.View{contractView("A-1"), contractView("A-2"), contractView("A-3")}
 	start := time.Now()
 	got := notifyViews(dir, views, 30*time.Minute, t0, slow)
-	if el := time.Since(start); el > 8*time.Second {
+	if el := time.Since(start); el > notifyBudget+2*time.Second {
 		t.Errorf("tardó %v con tres tareas y sender lento", el)
 	}
 	if len(got) != 0 {
@@ -29,6 +29,13 @@ func TestNotifyViewsSlowSenderBoundedAndUnlocked(t *testing.T) {
 		t.Fatalf("el lock quedó tomado: %v", err)
 	}
 	unlock()
+	// Lo que no se alcanzó a avisar se reintenta como primer aviso.
+	var titles []string
+	ok := func(title, _ string) error { titles = append(titles, title); return nil }
+	got = notifyViews(dir, views, 30*time.Minute, t0.Add(time.Minute), ok)
+	if len(got) != 3 || titles[0] != "bflow · A-1" || titles[2] != "bflow · A-3" {
+		t.Errorf("la siguiente pasada debe avisar las tres en orden: %v %v", got, titles)
+	}
 }
 
 func TestNotifyViewsSendsWithoutLock(t *testing.T) {
