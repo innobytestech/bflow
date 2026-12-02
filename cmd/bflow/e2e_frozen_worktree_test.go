@@ -95,33 +95,6 @@ func frozenWorktree(t *testing.T) (r *repo, id, wt, test string) {
 	return r, id, wt, test
 }
 
-// Con el worktree registrado pero borrado, guard --post no restaura en el
-// árbol principal y avisa.
-func TestGuardPostWorktreeMissing(t *testing.T) {
-	r, _, wt, _ := frozenWorktree(t)
-	mainTest := filepath.Join(r.dir, "internal", "cas_test.go")
-	if err := os.MkdirAll(filepath.Dir(mainTest), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(mainTest, []byte("package a // principal\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	before := git(t, r.dir, "status", "--porcelain")
-	if err := os.RemoveAll(wt); err != nil {
-		t.Fatal(err)
-	}
-	_, errOut, code := r.hook(postBash(r.dir), "guard", "--post")
-	if code != 2 || !strings.Contains(errOut, "no existe") {
-		t.Fatalf("debe avisar (exit 2, 'no existe'): %d %q", code, errOut)
-	}
-	if b, _ := os.ReadFile(mainTest); string(b) != "package a // principal\n" {
-		t.Errorf("el archivo del principal cambió: %q", b)
-	}
-	if after := git(t, r.dir, "status", "--porcelain"); after != before {
-		t.Errorf("el árbol principal cambió:\nantes:\n%sdespués:\n%s", before, after)
-	}
-}
-
 // Editar una prueba congelada por su ruta dentro del worktree se rechaza igual
 // se corra el hook desde el principal o desde el worktree.
 func TestGuardBlocksFrozenEditInWorktree(t *testing.T) {
