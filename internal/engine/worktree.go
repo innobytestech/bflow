@@ -275,7 +275,7 @@ func (e *Engine) safeToRemove(dir string) bool {
 	if dir == "" || filepath.Dir(filepath.Clean(dir)) == filepath.Clean(dir) {
 		return false
 	}
-	for _, keep := range []string{e.stateRoot(), e.here(), e.Cfg.Root} {
+	for _, keep := range []string{e.stateRoot(), e.here()} {
 		if keep == "" {
 			continue
 		}
