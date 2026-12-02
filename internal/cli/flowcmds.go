@@ -320,7 +320,7 @@ func init() {
 			if err != nil {
 				return fail(err)
 			}
-			return outcomeEnvelope(o)
+			return tagTask(e, outcomeEnvelope(o), strings.ToUpper(c.Args[0]))
 		}})
 
 	Register(&Command{Name: "unblock", Summary: "desbloquea la tarea y vuelve a su fase: unblock [ID] [--note t] [--no-changelog] (la nota llega al agente; --no-changelog exime del changelog)",

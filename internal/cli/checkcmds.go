@@ -62,7 +62,7 @@ func init() {
 		}})
 }
 
-func runCheck(c *Ctx) output.Envelope {
+func runCheck(c *Ctx) (out output.Envelope) {
 	ctx := context.Background()
 	e, err := engineFor(c)
 	if err != nil {
@@ -79,6 +79,9 @@ func runCheck(c *Ctx) output.Envelope {
 		id = a
 	}
 	e.UseTask(id)
+	if id != "" {
+		defer func() { out = tagTask(e, out, id) }()
+	}
 	r := Runner(e)
 
 	if str(c.Flags, "verify") == "true" {
