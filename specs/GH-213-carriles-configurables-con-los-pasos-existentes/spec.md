@@ -186,7 +186,7 @@
 
 ## Tasks
 
-- [ ] **T1 · Contrato.** Constantes y firmas con stubs:
+- [x] **T1 · Contrato.** Constantes y firmas con stubs:
   - `flow.Plan`, `flow.LanePlan`, `flow.GatePlan`.
   - `flow.PlanPath(id, slug string) string`, `flow.LaneNames(cfg Config) []string`, `(flow.Config).HasPhase(p Phase) bool`.
   - `cli.doctorLanes(core flow.Config, yaml map[string][]string, add func(area, status, format string, a ...any))`.
@@ -208,14 +208,14 @@
   - `internal/agents/agents_test.go`: `TestPlannerRenderedWithPlanLane`, `TestPlannerReadOnly` (R19).
   - `adapters/leader/leader_test.go`: `TestSkillPlanSection` (R20).
   - `cmd/bflow/e2e_test.go`: `TestE2ECustomLane` (R2), `TestE2EPlanLane` (R14, R21).
-- [ ] **T2 · Núcleo de carriles y fase plan.** types, `validLane`, `DefaultLanes`, `HasPhase`, `LaneNames`, `enter`/`scoutReport`/`approve`/`pause`, rejectTargets, decisionTargets, `Upcoming`, `BudgetPhases` (R1, R2, R5, R7, R10, R11, R12, R15, R21, R22, R23).
-- [ ] **T3 · `next` de la fase plan.** `gateNext` (GatePlan y "Volver a plan"), `spawnNext` con `plan`, `laneHelp`, orden de `laneOptions` (R13, R17, R22).
-- [ ] **T4 · Config.** Regex del nombre, excepción de `planner`, pruebas de carga (R3, R4, R5, R6).
-- [ ] **T5 · Engine.** plan.md antes del apply con restauración, `specFiles`/`commitSpec`, `show plan`, PR, `not_started` (R8, R14, R15, R17).
-- [ ] **T6 · CLI y tracker.**
+- [x] **T2 · Núcleo de carriles y fase plan.** types, `validLane`, `DefaultLanes`, `HasPhase`, `LaneNames`, `enter`/`scoutReport`/`approve`/`pause`, rejectTargets, decisionTargets, `Upcoming`, `BudgetPhases` (R1, R2, R5, R7, R10, R11, R12, R15, R21, R22, R23).
+- [x] **T3 · `next` de la fase plan.** `gateNext` (GatePlan y "Volver a plan"), `spawnNext` con `plan`, `laneHelp`, orden de `laneOptions` (R13, R17, R22).
+- [x] **T4 · Config.** Regex del nombre, excepción de `planner`, pruebas de carga (R3, R4, R5, R6).
+- [x] **T5 · Engine.** plan.md antes del apply con restauración, `specFiles`/`commitSpec`, `show plan`, PR, `not_started` (R8, R14, R15, R17).
+- [x] **T6 · CLI y tracker.**
   - `--lane <carril>`, mensajes con carriles reales, `approve --stdin` para plan.
   - banner, watch, UI, `humanStops`, `doctorLanes`.
   - estados del tracker y color de GitHub (R7, R8, R9, R16, R23).
-- [ ] **T7 · Agentes y skill.** `planner` en el catálogo y craft, `plannerSpec`, línea `plan` del contrato, oficios de reviewer/implementer/documenter, sección `## plan` y `plan_mode` en los tres adaptadores; correr `bflow render` (R18, R19, R20).
-- [ ] **T8 · E2E.** Carril propio sin documenting de punta a punta y carril plan con `approve --gate plan --stdin` hasta el PR. Las pruebas existentes de full, light y hotfix pasan; solo se tocan las que comparan la lista completa de carriles (R1, R2, R14, R21).
-- [ ] **T9 · Docs.** `configuracion.md`/`configuration.md`, `comandos.md`/`commands.md`, `conceptos.md`/`concepts.md` (R24).
+- [x] **T7 · Agentes y skill.** `planner` en el catálogo y craft, `plannerSpec`, línea `plan` del contrato, oficios de reviewer/implementer/documenter, sección `## plan` y `plan_mode` en los tres adaptadores; correr `bflow render` (R18, R19, R20).
+- [x] **T8 · E2E.** Carril propio sin documenting de punta a punta y carril plan con `approve --gate plan --stdin` hasta el PR. Las pruebas existentes de full, light y hotfix pasan; solo se tocan las que comparan la lista completa de carriles (R1, R2, R14, R21).
+- [x] **T9 · Docs.** `configuracion.md`/`configuration.md`, `comandos.md`/`commands.md`, `conceptos.md`/`concepts.md` (R24).
