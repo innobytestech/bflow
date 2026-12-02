@@ -41,7 +41,7 @@
 
 ## Tasks
 
-- [ ] T1 Prueba `TestSkillWalkthroughSection` en `adapters/leader/leader_test.go`. Aísla la sección `## walkthrough` de `bflow.md`, igual que `TestSkillPlanSection`, y comprueba:
+- [x] T1 Prueba `TestSkillWalkthroughSection` en `adapters/leader/leader_test.go`. Aísla la sección `## walkthrough` de `bflow.md`, igual que `TestSkillPlanSection`, y comprueba:
   - que menciona preguntar antes de mostrar el hunk;
   - que no se dice qué hace el código antes de que la persona responda;
   - que las diferencias salen de las respuestas de la persona;
@@ -51,15 +51,15 @@
   Criterios:
   - CUANDO se lee la sección `## walkthrough` de la skill, DEBE contener esas instrucciones. [N]
   - DEBE seguir pasando `TestUniversalHasNoAdapterSyntax`. [D]
-- [ ] T2 Reescribir la sección `## walkthrough` de `adapters/leader/bflow.md`. El gate `questions` sigue igual: hasta 4 preguntas con {{ask_tool}}, sin decir cuál hace el código, y la opción "Ya respondí" con `--note`. Criterios:
+- [x] T2 Reescribir la sección `## walkthrough` de `adapters/leader/bflow.md`. El gate `questions` sigue igual: hasta 4 preguntas con {{ask_tool}}, sin decir cuál hace el código, y la opción "Ya respondí" con `--note`. Criterios:
   - CUANDO se abre el gate `walkthrough`, la sesión NO DEBE empezar enumerando las diferencias. DEBE tomar cada respuesta de la persona que difiere del review-map y preguntarle dónde del diff espera verla o qué pasaría en ese caso. [N2]
   - CUANDO se recorre un 🔴, la sesión DEBE preguntar primero qué espera que cambie en ese archivo. Después muestra el hunk (`git diff <base>...HEAD -- <archivo>`) y pregunta si coincide con lo que esperaba. No dice qué hace el código antes de esa respuesta. [D]
   - CUANDO la respuesta de la persona no coincide con el código, la sesión DEBE guiar con una nueva pregunta que apunte a la línea o al caso, no con la explicación. [D]
   - CUANDO van 2 preguntas guía sin que la persona llegue, o cuando la persona pide la respuesta, la sesión DEBE explicarlo en una o dos frases y seguir con el siguiente punto. [N3]
   - Al final, la sesión DEBE resumir las diferencias con las palabras de la persona y hacer la pregunta del gate. [D]
-- [ ] T3 En `internal/flow/next.go`, caso `GateWalkthrough`, cambiar `n.Question` por un texto que no invite a leer el review-map como explicación. Ejemplo: "Recorre el diff contestando lo que esperas de cada cambio. ¿Apruebas el PR?". Ajustar cualquier prueba que fije el texto anterior (buscar "Recorre el diff con el review-map"). [N1]
+- [x] T3 En `internal/flow/next.go`, caso `GateWalkthrough`, cambiar `n.Question` por un texto que no invite a leer el review-map como explicación. Ejemplo: "Recorre el diff contestando lo que esperas de cada cambio. ¿Apruebas el PR?". Ajustar cualquier prueba que fije el texto anterior (buscar "Recorre el diff con el review-map"). [N1]
   - CUANDO `next` llega al gate `walkthrough`, la pregunta DEBE invitar a responder antes de mirar. [N1]
-- [ ] T4 Docs:
+- [x] T4 Docs:
   - `docs/es/guia.md:38`: el segundo paso del walkthrough pasa a ser guiado con preguntas; la sesión no señala las diferencias, la persona las encuentra.
   - `CHANGELOG.md`, en "Cambiado": walkthrough socrático, con la nota "Hace falta correr `bflow install` para actualizar la skill".
 

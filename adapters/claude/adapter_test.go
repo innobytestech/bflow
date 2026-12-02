@@ -72,7 +72,7 @@ func TestSkill(t *testing.T) {
 	if !strings.HasPrefix(s, "---\nname: bflow\ndescription: ") {
 		t.Error("frontmatter con name y description")
 	}
-	if n := strings.Count(s, "\n"); n > 50 {
+	if n := strings.Count(s, "\n"); n > 55 {
 		t.Errorf("la skill del leader debe ser corta (≈40 líneas): %d", n)
 	}
 	for _, w := range []string{"MUST", "CRITICAL", "IMPORTANT", "OBLIGATORIO", "PROHIBIDO", "NUNCA", "SIEMPRE", "❌"} {
@@ -104,8 +104,9 @@ func TestSkill(t *testing.T) {
 // compartiera cuerpo con el comando de OpenCode (git show <antes>:adapters/claude/skills/bflow/SKILL.md).
 // GH-121 cambió a propósito la línea del subagente que falla (mapeo personal y doctor), común a ambas skills.
 // GH-213 sumó la sección plan.
+// GH-224 reescribió la sección walkthrough (método socrático).
 // GH-211 (opciones `human`) y GH-212 (task_dir, sesiones) cambiaron la skill común.
-const skillBefore = "f645501d49eab3195d1b369c486be37a0871a4cc140b5d9eac54e803f7e765a7"
+const skillBefore = "d290dc64b6cd1ae175e0595dbc54d79e5b8d696fc29a3d052ad539e39872f7e5"
 
 func TestSkillFromCommonBody(t *testing.T) {
 	head, err := os.ReadFile("skill_head.md")

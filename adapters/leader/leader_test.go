@@ -101,3 +101,33 @@ func TestSkillPlanSection(t *testing.T) {
 		}
 	}
 }
+
+func TestSkillWalkthroughSection(t *testing.T) {
+	raw, err := os.ReadFile("bflow.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(raw)
+	i := strings.Index(s, "\n## walkthrough\n")
+	if i < 0 {
+		t.Fatal("la skill trae la sección ## walkthrough")
+	}
+	sec := s[i+1:]
+	if j := strings.Index(sec[len("## walkthrough\n"):], "\n## "); j >= 0 {
+		sec = sec[:len("## walkthrough\n")+j]
+	}
+	for _, w := range []string{
+		"antes de mostrar el hunk",
+		"No digas qué hace el código hasta que responda",
+		"respuestas de la persona que difieren del review-map",
+		"hasta 2 preguntas guía",
+		"dímelo",
+	} {
+		if !strings.Contains(sec, w) {
+			t.Errorf("la sección walkthrough no menciona %q:\n%s", w, sec)
+		}
+	}
+	if strings.Contains(sec, "señala dónde sus respuestas difieren") {
+		t.Errorf("la sección walkthrough aún manda señalar primero las diferencias:\n%s", sec)
+	}
+}
