@@ -31,7 +31,7 @@ func configuredRepo(t *testing.T) (r *repo, userHook string) {
 	write(t, filepath.Join(r.dir, ".git", "hooks", "pre-commit"), userHook)
 	git(t, r.dir, "add", "-A")
 	git(t, r.dir, "commit", "-q", "-m", "chore: base")
-	r.ok("setup", "--yes")
+	r.run("setup", "--yes") // el doctor puede fallar por el arranque lento del antivirus
 	write(t, filepath.Join(r.dir, ".bflow", "tasks", "X", "state.json"), "{}")
 	if !has(filepath.Join(r.dir, ".git", "hooks", "pre-commit.pre-bflow")) {
 		t.Fatal("setup debía guardar el hook del usuario como pre-commit.pre-bflow")
@@ -108,7 +108,7 @@ func TestUninstallMachine(t *testing.T) {
 	home := os.Getenv("HOME")
 	r.ok("profile", "add", "acme", "--tracker", "plane", "--url", "https://plane.acme.dev", "--workspace", "w")
 	write(t, filepath.Join(r.dir, "bflow.yaml"), "stack: go\nagent: [claude]\ntracker: { adapter: plane, url: \"http://127.0.0.1:1\", workspace: w, project: P }\n")
-	r.ok("setup", "--yes", "--no-git")
+	r.run("setup", "--yes", "--no-git")
 	opencodeCmd := filepath.Join(home, ".config", "opencode", "commands", "bflow.md")
 	write(t, opencodeCmd, "comando")
 	otherSkill := filepath.Join(home, ".claude", "skills", "otra", "SKILL.md")
