@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"innobytes.tech/bflow/internal/testutil"
 )
 
 // Con el worktree registrado borrado, guard --post lo recrea y restaura la
@@ -118,5 +120,66 @@ func TestGuardPostRecreateWarnsPossibleLoss(t *testing.T) {
 	_, errOut, _ := r.hook(postBash(r.dir), "guard", "--post")
 	if !strings.Contains(errOut, id) || !strings.Contains(errOut, "se recreó") || !strings.Contains(errOut, "commit") {
 		t.Errorf("falta el aviso de recreación: %q", errOut)
+	}
+}
+
+// La rama solo existe en el remoto: se recrea con seguimiento y se restaura la
+// prueba congelada.
+func TestGuardPostRecreatesFromRemoteOnlyBranch(t *testing.T) {
+	r, _, wt, test := frozenWorktree(t)
+	branch := git(t, wt, "rev-parse", "--abbrev-ref", "HEAD")
+	git(t, r.dir, "push", "origin", branch)
+	if err := os.RemoveAll(wt); err != nil {
+		t.Fatal(err)
+	}
+	git(t, r.dir, "worktree", "prune")
+	git(t, r.dir, "branch", "-D", branch)
+	_, errOut, code := r.hook(postBash(r.dir), "guard", "--post")
+	if code != 2 || !strings.Contains(errOut, "se recreó") {
+		t.Fatalf("debe recrear y avisar (exit 2): %d %q", code, errOut)
+	}
+	if b, err := os.ReadFile(test); err != nil || string(b) != "package a\n" {
+		t.Errorf("la prueba no se restauró: %q %v", b, err)
+	}
+	if up := strings.TrimSpace(git(t, wt, "rev-parse", "--abbrev-ref", branch+"@{upstream}")); up != "origin/"+branch {
+		t.Errorf("la rama recreada debe seguir al remoto: %q", up)
+	}
+}
+
+// Si no se pudo recrear ni bloquear la tarea, el aviso lo dice.
+func TestGuardPostWarnsWhenBlockFails(t *testing.T) {
+	r, id, wt, _ := frozenWorktree(t)
+	if err := os.RemoveAll(wt); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(wt, []byte("estorbo"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	lock := filepath.Join(r.dir, ".bflow", "tasks", id, ".lock")
+	if err := os.WriteFile(lock, []byte("pid 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, errOut, code := r.hook(postBash(r.dir), "guard", "--post")
+	if code != 2 || !strings.Contains(errOut, "Tampoco pude bloquear la tarea") || !strings.Contains(errOut, "bflow status "+id) {
+		t.Errorf("debe avisar que no pudo bloquear (exit 2): %d %q", code, errOut)
+	}
+}
+
+// El worktree_setup no corre dentro del hook: se recrea sin correrlo y se avisa
+// con qué comando y dónde.
+func TestGuardPostRecreateSkipsSetupInHook(t *testing.T) {
+	wtBase := testutil.TempDir(t)
+	yaml := "vcs: { base_branch: dev, worktrees: true, worktree_dir: \"" + filepath.ToSlash(wtBase) + "/{id_lower}\", worktree_setup: \"git branch --show-current > setup.txt\" }\n" +
+		"guard: { test_patterns: [\"*_test.go\"] }\n"
+	r, id, wt, _ := frozenWorktreeWith(t, wtBase, yaml)
+	if err := os.RemoveAll(wt); err != nil {
+		t.Fatal(err)
+	}
+	_, errOut, _ := r.hook(postBash(r.dir), "guard", "--post")
+	if _, err := os.Stat(filepath.Join(wt, "setup.txt")); err == nil {
+		t.Errorf("el setup no debe correr dentro del hook")
+	}
+	if !strings.Contains(errOut, id) || !strings.Contains(errOut, "git branch --show-current > setup.txt") || !strings.Contains(errOut, wt) {
+		t.Errorf("falta el aviso con el comando y la carpeta: %q", errOut)
 	}
 }
