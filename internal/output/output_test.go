@@ -99,7 +99,7 @@ func TestChatTag(t *testing.T) {
 	if got != "**[GH-229]**" {
 		t.Errorf("ChatTag = %q", got)
 	}
-	if strings.Contains(got, "") || strings.Contains(got, "<") {
+	if strings.Contains(got, "\x1b") || strings.Contains(got, "<") {
 		t.Errorf("solo texto, sin ANSI ni HTML: %q", got)
 	}
 }
