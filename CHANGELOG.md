@@ -6,10 +6,12 @@ Los cambios de bflow que ve quien lo usa. Las versiones siguen [semver](https://
 
 ### Agregado
 
+- **Aviso de todas las tareas que esperan a una persona.** Cuando una tarea espera tu decisión (gate, bloqueo, `freeze --allow` o presupuesto), bflow manda una notificación del sistema por tarea, no solo por la activa, y la repite como recordatorio cada `ui.notify_remind` (30m por defecto; `0` lo apaga). Se dispara al terminar el turno, cuando Claude u OpenCode van a preguntarte (nuevo hook `bflow hook notify`) y cada 30 s con `bflow watch` abierto. `ui: { notify: false }` lo apaga todo. Hace falta correr `bflow install` (o `bflow render`) para recibir los hooks nuevos. Ver [configuración](docs/es/configuracion.md).
 - **Gate `handoff`: tareas que el implementer no puede hacer.** Si el implementer reporta `DONE` con tareas `- [ ] ... (requiere: ...)`, bflow no rechaza: abre el gate `handoff` y la tarea queda en `implementing`. Ver [comandos](docs/es/comandos.md) y [conceptos](docs/es/conceptos.md).
 
 ### Cambiado
 
+- **Salida de `bflow status` y `bflow watch` con esperas.** En `bflow status` sin ID, una tarea en espera muestra `espera <gate|blocked> hace <dur>` en lugar de `gate <gate>`. En "otras" de `bflow watch`, la línea de una tarea en espera es `ID · fase · espera <acción> · hace <dur>`.
 - **`DONE` con tareas abiertas sin marca.** El motivo `tasks_open` ahora indica dejar la tarea como `- [ ] ... (requiere: sesión principal)` y no marcarla `[x]` con una nota.
 - **El contrato declara el estado de las pruebas existentes que modifica.** Si `CONTRACT_READY` toca una prueba que ya existía en la base, `contract.md` debe tener la sección `## Pruebas existentes modificadas` con una línea por archivo: `estado final (rojo)` o `solo compatibilidad`. Si falta, bflow rechaza con `contract_existing_tests`. Al aceptarlo, el report lista esas pruebas con su estado en `warnings`. Ver [conceptos](docs/es/conceptos.md).
 
