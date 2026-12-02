@@ -67,6 +67,8 @@ type Next struct {
 	Parallel bool        `json:"parallel,omitempty"`
 	Clear    bool        `json:"clear,omitempty"` // la gate avanzó la fase: buen momento para /clear
 	Reason   string      `json:"reason,omitempty"`
+	// Task es la tarea a la que pertenece este paso cuando hay 2+ en curso.
+	Task string `json:"task,omitempty"`
 }
 
 // Envelope es la respuesta de todo subcomando.
@@ -80,7 +82,9 @@ type Envelope struct {
 	Text string `json:"-"`
 	// Quiet suprime la salida en modo texto (hooks que solo deben hablar al fallar).
 	Quiet bool `json:"-"`
-	exit  int
+	// Tag es el ID de tarea que antepone cada línea del texto (2+ tareas en curso).
+	Tag  string `json:"-"`
+	exit int
 }
 
 // OK construye una respuesta exitosa.

@@ -85,9 +85,11 @@ func modeFor(isTTY, asJSON bool, getenv func(string) string) bannerMode {
 
 // bannerFor decide el modo para la salida de c y, en Windows, activa las
 // secuencias de color de la consola.
-func bannerFor(c *Ctx) bannerMode {
-	f, ok := c.Stdout.(*os.File)
-	m := modeFor(ok && isTerminal(f), c.JSON, os.Getenv)
+func bannerFor(c *Ctx) bannerMode { return bannerForWriter(c.Stdout, c.JSON) }
+
+func bannerForWriter(w io.Writer, asJSON bool) bannerMode {
+	f, ok := w.(*os.File)
+	m := modeFor(ok && isTerminal(f), asJSON, os.Getenv)
 	if m == bannerColor && !enableVT(f) {
 		m = bannerPlain
 	}

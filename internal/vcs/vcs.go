@@ -76,6 +76,9 @@ type Worktrees interface {
 	EnsureWorktree(ctx context.Context, dir, name, base string) (how, path string, err error)
 	// RemoveWorktree quita el worktree si no tiene cambios (sin --force).
 	RemoveWorktree(ctx context.Context, dir string) error
+	// WorktreeDirty lista los archivos modificados o sin seguimiento del
+	// worktree dir (los ignorados no cuentan).
+	WorktreeDirty(ctx context.Context, dir string) ([]string, error)
 	// Tracked dice si path está versionado en el árbol actual.
 	Tracked(ctx context.Context, path string) bool
 }

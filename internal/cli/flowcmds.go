@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 
 	"innobytes.tech/bflow/internal/config"
 	"innobytes.tech/bflow/internal/engine"
@@ -97,10 +98,30 @@ func flowCommand(run func(ctx context.Context, e *engine.Engine, id string, c *C
 		}
 		o, err := run(ctx, e, id, c, rest)
 		if err != nil {
-			return fail(err)
+			return withWarnings(fail(err), o.Warnings)
 		}
-		return outcomeEnvelope(o)
+		return tagTask(e, outcomeEnvelope(o), id)
 	}
+}
+
+// withWarnings conserva en un rechazo los avisos que ya hizo la operación (rutas movidas).
+func withWarnings(env output.Envelope, w []string) output.Envelope {
+	if len(w) == 0 {
+		return env
+	}
+	env.Data["warnings"] = w
+	for _, l := range w {
+		env.Text += "\n  aviso: " + l
+	}
+	return env
+}
+
+// tagTask marca el texto de una tarea con su [ID] cuando hay 2+ en curso.
+func tagTask(e *engine.Engine, env output.Envelope, id string) output.Envelope {
+	if e.OpenCount() >= 2 {
+		env.Tag = id
+	}
+	return env
 }
 
 // afterStart hace lo que sigue a un start correcto: recordar el repo y abrir el panel.
@@ -307,11 +328,16 @@ func init() {
 			if err != nil {
 				return output.Fail("config", err)
 			}
+			multi := e.OpenCount() >= 2 // antes del drop: después ya no cuenta la retirada
 			o, err := e.Drop(context.Background(), c.Args[0], str(c.Flags, "note"))
 			if err != nil {
 				return fail(err)
 			}
-			return outcomeEnvelope(o)
+			env := outcomeEnvelope(o)
+			if multi {
+				env.Tag = strings.ToUpper(c.Args[0])
+			}
+			return env
 		}})
 
 	Register(&Command{Name: "unblock", Summary: "desbloquea la tarea y vuelve a su fase: unblock [ID] [--note t] [--no-changelog] (la nota llega al agente; --no-changelog exime del changelog)",
@@ -476,7 +502,7 @@ func runStatus(c *Ctx) output.Envelope {
 		if err != nil {
 			return fail(err)
 		}
-		return viewEnvelope(v, brief)
+		return tagTask(e, viewEnvelope(v, brief), v.ID)
 	}
 	views, err := e.Views(ctx)
 	if err != nil {
@@ -485,7 +511,7 @@ func runStatus(c *Ctx) output.Envelope {
 	if id, err := e.Active(ctx); err == nil {
 		for _, v := range views {
 			if v.ID == id {
-				return viewEnvelope(v, brief)
+				return tagTask(e, viewEnvelope(v, brief), v.ID)
 			}
 		}
 	}
@@ -511,6 +537,13 @@ func runStatus(c *Ctx) output.Envelope {
 		if !brief {
 			env.Text += "\n" + strings.TrimRight(renderNext(next), "\n")
 		}
+		return env
+	}
+	if len(views) >= 2 {
+		now := time.Now()
+		next := engine.SessionsNext(views, now)
+		env := output.OK("status_list", map[string]any{"tasks": views}, &next)
+		env.Text = strings.TrimRight(renderSessions(views, bannerFor(c), now), "\n")
 		return env
 	}
 	env := output.OK("status_list", map[string]any{"tasks": views}, nil)
@@ -624,44 +657,46 @@ func init() {
 			}
 			env := output.OK("panel", map[string]any{"items": rep.Items, "more": rep.More, "closed": rep.Closed,
 				"closed_outside": rep.ClosedOutside, "reminded": rep.Reminded, "warnings": rep.Warnings}, nil)
-			env.Text = renderPanel(rep)
+			env.Text = renderPanel(rep, bannerFor(c))
 			return env
 		}})
 }
 
-func renderPanel(rep engine.PanelReport) string {
+func renderPanel(rep engine.PanelReport, m bannerMode) string {
 	var b strings.Builder
+	closed := paint(m, cDone, "cerrada")
 	for _, id := range rep.Closed {
-		fmt.Fprintf(&b, "✅ %s cerrada: PR mergeado\n", id)
+		fmt.Fprintf(&b, "%s %s: PR mergeado\n", paintTask(m, id), closed)
 	}
 	for _, c := range rep.ClosedOutside {
 		why := "(tracker)"
 		if c.Reason == "pr" {
 			why = fmt.Sprintf("(PR #%d mergeado)", c.PR)
 		}
-		fmt.Fprintf(&b, "%s cerrada: terminada fuera de esta copia %s\n", c.ID, why)
+		fmt.Fprintf(&b, "%s %s: terminada fuera de esta copia %s\n", paintTask(m, c.ID), closed, why)
 	}
 	if len(rep.Items) == 0 {
-		b.WriteString("📋 sin compromisos pendientes\n")
+		b.WriteString("sin compromisos pendientes\n")
 	} else {
-		fmt.Fprintf(&b, "📋 compromisos (%d)\n", len(rep.Items)+rep.More)
+		fmt.Fprintf(&b, "compromisos (%d)\n", len(rep.Items)+rep.More)
 	}
 	for _, it := range rep.Items {
-		mark := "🟡"
-		if it.SLA || it.Overdue {
-			mark = "🔴"
+		mark := paint(m, cHuman, "ESPERA")
+		switch {
+		case it.Overdue:
+			mark = paint(m, "1;31", "VENCIDA")
+		case it.SLA:
+			mark = paint(m, "1;31", "SLA")
 		}
 		title := it.Title
 		if len([]rune(title)) > 40 {
 			title = string([]rune(title)[:39]) + "…"
 		}
-		l := fmt.Sprintf("%s %s %s · %s", mark, it.ID, title, it.Phase)
+		l := fmt.Sprintf("%s %s %s · %s", mark, paintTask(m, it.ID), title, it.Phase)
 		if it.Gate != "" {
 			l += fmt.Sprintf(" · espera %s %dh", it.Gate, it.Hours)
 		}
-		if it.Overdue {
-			l += " · VENCIDA " + it.Due
-		} else if it.Due != "" {
+		if it.Due != "" {
 			l += " · due " + it.Due
 		}
 		b.WriteString(l + "\n")
@@ -673,7 +708,20 @@ func renderPanel(rep engine.PanelReport) string {
 		b.WriteString("  ↳ comentado: " + r + "\n")
 	}
 	for _, w := range rep.Warnings {
-		b.WriteString("  ⚠ " + w + "\n")
+		b.WriteString("  aviso: " + w + "\n")
 	}
 	return strings.TrimRight(b.String(), "\n")
+}
+
+// renderSessions arma la tabla de tareas en curso de `bflow status` sin ID.
+func renderSessions(views []engine.View, m bannerMode, now time.Time) string {
+	return engine.SessionsTable(views, now, engine.SessionsPaint{
+		ID: func(id string) string { return paintTask(m, id) },
+		Turn: func(human bool, text string) string {
+			if human {
+				return paint(m, cHuman, text)
+			}
+			return paint(m, cAgent, text)
+		},
+	})
 }

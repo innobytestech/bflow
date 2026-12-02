@@ -78,6 +78,9 @@ type Context struct {
 	// sus pruebas congeladas. Una acción que toca uno de ellos se evalúa también
 	// como si se corriera ahí, y basta un rechazo para bloquear.
 	Trees []Tree
+
+	// StateRoot es la raíz con el .bflow/ de bflow (el árbol principal).
+	StateRoot string
 }
 
 // Tree es un árbol de trabajo del repo con lo que el guard protege en él.
@@ -123,9 +126,9 @@ func Evaluate(a Action, c Context) Decision {
 
 // touches dice si la acción nombra una ruta dentro de root.
 func touches(a Action, root string) bool {
-	r := strings.ToLower(strings.TrimSuffix(strings.ReplaceAll(root, ``, "/"), "/"))
+	r := strings.ToLower(strings.TrimSuffix(strings.ReplaceAll(root, `\`, "/"), "/"))
 	for _, s := range []string{a.Path, a.Command} {
-		s = strings.ToLower(strings.ReplaceAll(s, ``, "/"))
+		s = strings.ToLower(strings.ReplaceAll(s, `\`, "/"))
 		if s != "" && (s == r || strings.Contains(s, r+"/")) {
 			return true
 		}
@@ -134,7 +137,9 @@ func touches(a Action, root string) bool {
 }
 
 func sameDir(a, b string) bool {
-	n := func(p string) string { return strings.ToLower(strings.TrimSuffix(strings.ReplaceAll(p, ``, "/"), "/")) }
+	n := func(p string) string {
+		return strings.ToLower(strings.TrimSuffix(strings.ReplaceAll(p, `\`, "/"), "/"))
+	}
 	return n(a) == n(b)
 }
 
@@ -577,6 +582,10 @@ func edit(a Action, c Context) Decision {
 	base := filepath.Base(p)
 	if (base == ".env" || strings.HasPrefix(base, ".env.")) && base != ".env.example" {
 		return deny("env_file", "%s puede tener secretos: no se edita desde un agente.", p)
+	}
+	if c.StateRoot != "" && !sameDir(c.Root, c.StateRoot) && strings.HasPrefix(p, ".bflow/tasks/") {
+		good := strings.TrimSuffix(strings.ReplaceAll(c.StateRoot, `\`, "/"), "/") + "/" + p
+		return deny("bflow_in_worktree", "%s está en el .bflow del worktree: bflow no lo lee. Escríbelo en %s (arg task_dir).", p, good)
 	}
 	if (p == ".bflow" || strings.HasPrefix(p, ".bflow/")) && !agentArtifact(p) && !evalOutArtifact(p) {
 		return deny("bflow_state", "%s es estado de bflow: cámbialo con sus comandos (report, approve, block…), no a mano. Los agentes solo escriben %s en .bflow/tasks/<ID>/.",

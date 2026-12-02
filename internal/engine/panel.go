@@ -292,6 +292,7 @@ func (e *Engine) closeOutside(ctx context.Context, rec store.Record, reason stri
 	if err := e.Store.Append(entry); err != nil {
 		warns = append(warns, "no se pudo escribir log.jsonl: "+err.Error())
 	}
+	warns = append(warns, e.dropWorktree(ctx, rec)...)
 	if len(warns) > 0 {
 		return true, strings.Join(warns, "; ")
 	}
