@@ -77,7 +77,7 @@ type Next struct {
 }
 
 // ChatTag es la etiqueta de una tarea en el chat: negrita markdown, sin color.
-func ChatTag(id string) string { return "" }
+func ChatTag(id string) string { return "**[" + id + "]**" }
 
 // Envelope es la respuesta de todo subcomando.
 type Envelope struct {

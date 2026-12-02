@@ -26,10 +26,13 @@ const maxDisplayLines = 150
 func (e *Engine) withDisplay(ctx context.Context, rec store.Record, n output.Next) output.Next {
 	if e.OpenCount() >= 2 {
 		n.Task = rec.Flow.ID
+		n.DisplayTag = output.ChatTag(rec.Flow.ID)
 	}
 	if n.Action == output.ActionSpawn {
 		if files := e.pendingAllow(rec); len(files) > 0 {
-			return holdForAllow(rec.Flow.ID, files)
+			h := holdForAllow(rec.Flow.ID, files)
+			h.Task, h.DisplayTag = n.Task, n.DisplayTag
+			return h
 		}
 		taskDir, _ := e.Store.Path(rec.Flow.ID, "")
 		n = withTaskArgs(rec, taskDir, n)

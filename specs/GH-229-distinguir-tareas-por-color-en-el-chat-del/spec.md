@@ -107,12 +107,12 @@ Con 2 o más tareas en paralelo, cada mensaje del agente al humano se distingue 
 
 ## Tasks
 
-- [ ] **T1 Contrato** (R1-R9). Campo `Next.DisplayTag` y firma `output.ChatTag(id string) string`. Pruebas (en rojo hasta T2/T3):
+- [x] **T1 Contrato** (R1-R9). Campo `Next.DisplayTag` y firma `output.ChatTag(id string) string`. Pruebas (en rojo hasta T2/T3):
   - `internal/output/output_test.go`: `TestChatTag` (`ChatTag("GH-229") == "**[GH-229]**"`, sin `\x1b` ni `<`) y `TestNextDisplayTagOmitempty` (sin valor, el JSON no trae `display_tag`).
   - `internal/engine/sessions_test.go`: `TestNextDisplayTagWhenSeveralOpen` (con 1 tarea no hay `DisplayTag`; con 2, cada `Status` trae `ChatTag(id)` y `Task == id`; con `NO_COLOR=1` y `TERM=dumb` el valor es el mismo) y `TestNextDisplayTagDroppedWhenOneLeft` (tras `Drop` de una, el `next` de la otra no trae `DisplayTag`).
   - `internal/engine/sessions_test.go`: `TestDisplayHasNoTaskTag` (en una gate con `display` y 2 tareas, `Display` no contiene `DisplayTag` ni empieza con `[<ID>]`).
   - `adapters/leader/leader_test.go`: `TestSkillDisplayTagRule` (el cuerpo renderizado, `Universal()` incluido, contiene `display_tag` y "una sola vez", y no contiene `` `[<task>]` ``).
   - `adapters/claude/adapter_test.go` y `adapters/opencode/adapter_test.go`: `TestSkillUsesDisplayTag` y `TestCommandUsesDisplayTag` (la skill y el comando contienen la regla; ningún head de adapter menciona `display_tag`).
-- [ ] **T2 Engine y output** (R1-R5, R8, R9). `ChatTag`, `DisplayTag` y su asignación en `withDisplay`, incluido el camino de `holdForAllow`. `TestNextTaskWhenSeveralOpen` y `internal/cli/taskcolor*_test.go` siguen en verde sin cambios.
-- [ ] **T3 Leader** (R6, R7). Reemplazar la oración de `[<task>]` en `adapters/leader/bflow.md`; verificar el tope de líneas de `adapters/claude/adapter_test.go` y el de OpenCode.
-- [ ] **T4 Docs y changelog** (R10). Viñeta en Worktrees de docs/es/comandos.md y docs/en/commands.md: "En el chat, el `next` de `--json` trae `display_tag` (`**[ID]**`, sin color) y el leader empieza cada mensaje con ella". Entrada en CHANGELOG.md (Sin publicar → Agregado) con el aviso de `bflow install`.
+- [x] **T2 Engine y output** (R1-R5, R8, R9). `ChatTag`, `DisplayTag` y su asignación en `withDisplay`, incluido el camino de `holdForAllow`. `TestNextTaskWhenSeveralOpen` y `internal/cli/taskcolor*_test.go` siguen en verde sin cambios.
+- [x] **T3 Leader** (R6, R7). Reemplazar la oración de `[<task>]` en `adapters/leader/bflow.md`; verificar el tope de líneas de `adapters/claude/adapter_test.go` y el de OpenCode.
+- [x] **T4 Docs y changelog** (R10). Viñeta en Worktrees de docs/es/comandos.md y docs/en/commands.md: "En el chat, el `next` de `--json` trae `display_tag` (`**[ID]**`, sin color) y el leader empieza cada mensaje con ella". Entrada en CHANGELOG.md (Sin publicar → Agregado) con el aviso de `bflow install`.
