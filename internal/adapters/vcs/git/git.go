@@ -178,18 +178,20 @@ func (g *Git) RestoreWorktree(ctx context.Context, dir, name string) (string, er
 		// Sin red se sigue con lo que ya hay en refs/remotes.
 		_ = g.fetch(ctx)
 	}
+	local := g.ok(ctx, "show-ref", "--verify", "--quiet", "refs/heads/"+name)
+	tracked := !local && remote && g.ok(ctx, "show-ref", "--verify", "--quiet", "refs/remotes/"+g.Remote+"/"+name)
+	if !local && !tracked {
+		return "", fmt.Errorf("la rama %q no existe ni local ni en %s", name, g.Remote)
+	}
 	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
 		return "", err
 	}
-	switch {
-	case g.ok(ctx, "show-ref", "--verify", "--quiet", "refs/heads/"+name):
+	if local {
 		_, err := g.run(ctx, "worktree", "add", dir, name)
 		return dir, err
-	case remote && g.ok(ctx, "show-ref", "--verify", "--quiet", "refs/remotes/"+g.Remote+"/"+name):
-		_, err := g.run(ctx, "worktree", "add", "--track", "-b", name, dir, g.Remote+"/"+name)
-		return dir, err
 	}
-	return "", fmt.Errorf("la rama %q no existe ni local ni en %s", name, g.Remote)
+	_, err := g.run(ctx, "worktree", "add", "--track", "-b", name, dir, g.Remote+"/"+name)
+	return dir, err
 }
 
 // worktreeOf es la carpeta del worktree que tiene la rama name ("" si ninguno).
