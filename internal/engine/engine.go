@@ -122,7 +122,7 @@ func (e *Engine) applyWith(ctx context.Context, id string, ev flow.Event, slug s
 				if _, err := e.Tracker.Get(ctx, id); err != nil {
 					return trackerErr(id, err)
 				}
-				return &flow.Rejection{Code: "not_started", Reason: fmt.Sprintf("%s no ha empezado: bflow start %s --lane <full|light|hotfix>", id, id)}
+				return &flow.Rejection{Code: "not_started", Reason: fmt.Sprintf("%s no ha empezado: bflow start %s --lane <carril>", id, id)}
 			}
 			task, err := e.Tracker.Get(ctx, id)
 			if err != nil {
@@ -507,11 +507,18 @@ func (e *Engine) createBranch(ctx context.Context, rec *store.Record, _ bool) ([
 	return append(warns, e.commitSpec(ctx, rec.Flow, "spec")...), nil
 }
 
+// versionsDocs dice si el carril de la tarea lleva spec o plan, los archivos
+// que bflow versiona en el repo.
+func (e *Engine) versionsDocs(s flow.State) bool {
+	lane := e.flowCfg().Lanes[s.Lane]
+	return slices.Contains(lane, flow.Spec) || slices.Contains(lane, flow.Plan)
+}
+
 // commitSpec hace commit de la spec de la tarea, si el carril la tiene y
 // cambió: la spec es lo único del flujo que vive en el repo y tiene que llegar
 // al PR aunque ningún agente la commitee.
 func (e *Engine) commitSpec(ctx context.Context, s flow.State, summary string) []string {
-	if e.Git == nil || !slices.Contains(e.flowCfg().Lanes[s.Lane], flow.Spec) {
+	if e.Git == nil || !e.versionsDocs(s) {
 		return nil
 	}
 	paths := e.specFiles(s)
@@ -529,6 +536,12 @@ func (e *Engine) commitSpec(ctx context.Context, s flow.State, summary string) [
 // spec y, si ya existe, el changelog para consumidores.
 func (e *Engine) specFiles(s flow.State) []string {
 	paths := []string{flow.SpecPath(s.ID, s.Slug)}
+	if pp := flow.PlanPath(s.ID, s.Slug); e.fileExists(pp) {
+		paths = []string{pp}
+		if slices.Contains(e.flowCfg().Lanes[s.Lane], flow.Spec) {
+			paths = append(paths, flow.SpecPath(s.ID, s.Slug))
+		}
+	}
 	cl := e.flowCfg().ChangelogPath(s.ID, s.Slug)
 	if _, err := os.Stat(filepath.Join(e.Cfg.Root, filepath.FromSlash(cl))); err == nil {
 		paths = append(paths, cl)

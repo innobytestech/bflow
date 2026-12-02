@@ -72,6 +72,31 @@ type ApproveOpts struct {
 	Attachment string // discovery completo
 }
 
+// writePlan guarda el plan en la ruta versionada antes de aplicar el approve,
+// para que la creación de la rama lo lleve junto con la spec. Devuelve cómo
+// deshacerlo si el approve falla: borra el archivo nuevo o repone el anterior.
+func (e *Engine) writePlan(id, text string) (func(), error) {
+	rec, err := e.Store.Load(id)
+	if err != nil {
+		return nil, err
+	}
+	abs := filepath.Join(e.Cfg.Root, filepath.FromSlash(flow.PlanPath(id, rec.Flow.Slug)))
+	prev, readErr := os.ReadFile(abs)
+	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
+		return nil, fmt.Errorf("no se pudo guardar el plan: %w", err)
+	}
+	if err := store.WriteAtomic(abs, []byte(text)); err != nil {
+		return nil, fmt.Errorf("no se pudo guardar el plan: %w", err)
+	}
+	return func() {
+		if readErr != nil {
+			_ = os.Remove(abs)
+			return
+		}
+		_ = store.WriteAtomic(abs, prev)
+	}, nil
+}
+
 // Approve aprueba el gate pendiente.
 func (e *Engine) Approve(ctx context.Context, id string, o ApproveOpts) (Outcome, error) {
 	if o.Gate == string(flow.GateBudget) {
@@ -96,8 +121,16 @@ func (e *Engine) Approve(ctx context.Context, id string, o ApproveOpts) (Outcome
 		}
 		ev.Children = children
 	}
+	restore := func() {}
+	if pending != nil && pending.Name == flow.GatePlan && strings.TrimSpace(o.Attachment) != "" {
+		var err error
+		if restore, err = e.writePlan(id, o.Attachment); err != nil {
+			return Outcome{ID: id}, err
+		}
+	}
 	out, err := e.apply(ctx, id, ev, "")
 	if err != nil {
+		restore()
 		return out, err
 	}
 	if pending != nil && pending.Name == flow.GateDiscovery && strings.TrimSpace(o.Attachment) != "" {
