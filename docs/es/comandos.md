@@ -18,7 +18,7 @@
 | `unblock [ID] [--note t] [--no-changelog]` | Desbloquea la tarea y vuelve a su fase. Con `--no-changelog` (exige `--note`) exime al documenter del changelog cuando el diff toca `flow.public_paths`; el motivo queda en la bitácora. Solo una persona. |
 | `pause [ID]` | Pide parar antes de quality: al terminar implementing se abre la gate `pause` para que pruebes. Se puede repetir; en quality o después sale `pause_late`. Solo una persona. |
 | `drop <ID> --note "motivo"` | Retira una tarea sin terminarla. |
-| `freeze [ID] [--allow <archivo>]` | Vuelve a congelar las pruebas del contrato tal como están; con `--allow` deja cambiar una una vez. Solo una persona. |
+| `freeze [ID] [--allow <archivo>]... [--choice n]` | Vuelve a congelar las pruebas del contrato tal como están; con `--allow` (repetible) deja cambiar esas pruebas una vez y, si hay una gate `decision` pendiente, aprueba la opción que las listaba (`--choice n` la fija) y relanza al implementer. Solo una persona. |
 | `show [ID] task\|brief\|spec\|contract\|review-map\|questions\|decisions\|discovery\|check\|scout [--section s]` | Muestra un artefacto. |
 | `show memory [--section mapa\|convenciones\|trampas\|decisiones]` | Muestra la memoria del repo, armada de `specs/*/memory.md` (150 líneas como máximo). Funciona sin tarea activa. |
 | `task add "título" [--description t]` | Crea una tarea (trackers que lo permiten, como local). |

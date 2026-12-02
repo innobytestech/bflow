@@ -18,7 +18,7 @@
 | `unblock [ID] [--note t] [--no-changelog]` | Unblocks the task and returns to its phase. With `--no-changelog` (requires `--note`), exempts the documenter from changelog when diff touches `flow.public_paths`; reason is recorded in the log. Human only. |
 | `pause [ID]` | Requests stopping before quality: when implementing finishes, the `pause` gate opens for you to test. Can be repeated; in quality or later, `pause_late` is shown. Human only. |
 | `drop <ID> --note "reason"` | Drops a task without finishing it. |
-| `freeze [ID] [--allow <file>]` | Re-freezes contract tests as they currently are; `--allow` lets you modify one once. Human only. |
+| `freeze [ID] [--allow <file>]... [--choice n]` | Re-freezes contract tests as they currently are; `--allow` (repeatable) lets you modify those tests once and, with a pending `decision` gate, approves the option that listed them (`--choice n` pins it) and relaunches the implementer. Human only. |
 | `show [ID] task\|brief\|spec\|contract\|review-map\|questions\|decisions\|discovery\|check\|scout [--section s]` | Shows an artifact. |
 | `show memory [--section mapa\|convenciones\|trampas\|decisiones]` | Shows the repo memory, assembled from `specs/*/memory.md` (150 lines at most). Works without an active task. |
 | `task add "title" [--description t]` | Creates a task (trackers that support it, such as local). |

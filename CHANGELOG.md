@@ -15,6 +15,7 @@ Los cambios de bflow que ve quien lo usa. Las versiones siguen [semver](https://
 
 ### Cambiado
 
+- **`bflow freeze --allow` libera y aprueba en un paso.** Acepta `--allow` repetido y `--choice n`: con una gate `decision` pendiente libera todas las pruebas de la opción elegida, aprueba la decisión y devuelve el `next` (el implementer). Las opciones del `next` traen el comando exacto con `human: true`: la sesión principal no lo corre, se lo muestra a la persona (`! <comando>`). El gate `freeze_allow` ya no ofrece "Ya lo corrí". Corre `bflow render` (y `bflow install`) para actualizar los agentes y el adapter.
 - **Worktrees: la carpeta se borra al cerrar.** Al mergear, cerrar el PR fuera de bflow o retirar la tarea con `drop`, bflow quita el worktree y también su carpeta. Si tiene cambios sin commitear (sin contar lo ignorado), no lo toca y avisa con la ruta y hasta 5 archivos. Nunca borra el árbol principal ni el árbol desde el que corre bflow.
 - **El panel no usa emojis.** `bflow panel` marca los estados con palabras en color (`cerrada`, `ESPERA`, `SLA`, `VENCIDA`, `aviso:`).
 - **`DONE` con tareas abiertas sin marca.** El motivo `tasks_open` ahora indica dejar la tarea como `- [ ] ... (requiere: sesión principal)` y no marcarla `[x]` con una nota.

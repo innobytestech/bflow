@@ -41,7 +41,7 @@ func TestBuildDefaultFlow(t *testing.T) {
 		"en implementing: `bflow report <id> --agent implementer --verdict DONE|NEEDS_DECISION|BLOCKED`",
 		"DONE exige `bflow check <id>`",
 		"quedan congeladas",
-		"comando literal `bflow freeze --allow <archivo>`",
+		"una línea `bflow freeze --allow <archivo>` por cada prueba",
 		"`<task_dir>/contract.md` y `<task_dir>/reports/impl.md`",
 		"Tu respuesta final es solo la salida de `bflow report`",
 		"## Oficio\n",

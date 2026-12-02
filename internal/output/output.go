@@ -37,6 +37,8 @@ type Option struct {
 	Description string `json:"description,omitempty"`
 	Command     string `json:"command,omitempty"`
 	NeedsNote   bool   `json:"needs_note,omitempty"`
+	// Human marca una opción que corre una persona: la sesión principal no la corre.
+	Human bool `json:"human,omitempty"`
 }
 
 // AgentCall es un agente a lanzar. Report es la plantilla del comando con el
