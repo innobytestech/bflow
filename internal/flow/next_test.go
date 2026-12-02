@@ -428,3 +428,11 @@ func TestBlockedUnblockNote(t *testing.T) {
 		t.Errorf("bloqueo manual: %+v", o)
 	}
 }
+
+func TestWalkthroughGateQuestionText(t *testing.T) {
+	n := NextFor(testConfig(), stateFor(row{lane: Full, from: Walkthrough, gate: GateWalkthrough}))
+	want := "Recorre el diff contestando lo que esperas de cada cambio. ¿Apruebas el PR?"
+	if n.Question != want {
+		t.Errorf("pregunta del gate walkthrough: %q", n.Question)
+	}
+}

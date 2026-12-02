@@ -73,7 +73,7 @@ func TestSkill(t *testing.T) {
 		t.Error("frontmatter con name y description")
 	}
 	if n := strings.Count(s, "\n"); n > 55 {
-		t.Errorf("la skill del leader debe ser corta (≈40 líneas): %d", n)
+		t.Errorf("la skill del leader debe ser corta (máx. 55 líneas): %d", n)
 	}
 	for _, w := range []string{"MUST", "CRITICAL", "IMPORTANT", "OBLIGATORIO", "PROHIBIDO", "NUNCA", "SIEMPRE", "❌"} {
 		if strings.Contains(s, w) {

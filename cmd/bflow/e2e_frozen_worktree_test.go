@@ -74,6 +74,11 @@ func frozenWorktree(t *testing.T) (r *repo, id, wt, test string) {
 	wtBase := testutil.TempDir(t)
 	yaml := "vcs: { base_branch: dev, worktrees: true, worktree_dir: \"" + filepath.ToSlash(wtBase) + "/{id_lower}\" }\n" +
 		"guard: { test_patterns: [\"*_test.go\"] }\n"
+	return frozenWorktreeWith(t, wtBase, yaml)
+}
+
+func frozenWorktreeWith(t *testing.T, wtBase, yaml string) (r *repo, id, wt, test string) {
+	t.Helper()
 	r, _ = gitRepo(t, yaml)
 	id = r.ok("task", "add", "Demo").Data["id"].(string)
 	r.ok("start", id, "--lane", "full")

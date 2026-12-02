@@ -492,5 +492,11 @@ func (e *Engine) RecreateWorktree(ctx context.Context, id string) (string, []str
 	if !sameDir(dir, rec.Worktree) {
 		return "", nil, errors.New("la rama quedó en otro worktree: " + dir)
 	}
-	return dir, e.prepareWorktree(ctx, wt, e.stateRoot(), dir, true), nil
+	// Se llama desde guard --post: el cliente corta los hooks largos, así que
+	// el setup (hasta 15 min) no corre aquí; se avisa el comando.
+	warns := e.prepareWorktree(ctx, wt, e.stateRoot(), dir, false)
+	if setup := strings.TrimSpace(e.Cfg.VCS.WorktreeSetup); setup != "" {
+		warns = append(warns, "vcs.worktree_setup no corrió en el hook; córrelo a mano en "+dir+": "+setup)
+	}
+	return dir, warns, nil
 }

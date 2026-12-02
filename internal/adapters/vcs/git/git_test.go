@@ -618,3 +618,17 @@ func TestWorktreeDirty(t *testing.T) {
 		t.Error("una carpeta que no existe es un error, no 'limpio'")
 	}
 }
+
+// Una rama inexistente no deja la carpeta padre creada.
+func TestRestoreWorktreeMissingBranchLeavesNoDir(t *testing.T) {
+	work, _ := fixture(t)
+	g := New(work)
+	parent := filepath.Join(filepath.Dir(work), "huerfana")
+	_, err := g.RestoreWorktree(context.Background(), filepath.Join(parent, "x1"), "feature/no-existe")
+	if err == nil {
+		t.Fatal("debe fallar si la rama no existe")
+	}
+	if _, statErr := os.Stat(parent); statErr == nil {
+		t.Errorf("quedó la carpeta padre %s", parent)
+	}
+}
