@@ -15,7 +15,7 @@ var universalTail []byte
 // el cuerpo común con preguntas en texto, el estado pedido con un comando (no
 // con la inyección de la skill) y cómo lanzar agentes con bflow prompt.
 func Universal() []byte {
-	out, err := Render(universalHead, map[string]string{"ask_tool": "la herramienta de preguntas de tu entorno (o un mensaje con las opciones numeradas, si no hay)"})
+	out, err := Render(universalHead, map[string]string{"ask_tool": "la herramienta de preguntas de tu entorno (o un mensaje con las opciones numeradas, si no hay)", "plan_mode": "el modo plan de tu herramienta, si lo tiene"})
 	if err != nil {
 		panic("adapters/leader: " + err.Error())
 	}

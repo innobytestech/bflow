@@ -7,7 +7,7 @@ bflow separates what **requires judgment** (understanding the problem, designing
 ## What it does
 
 - **State machine with human gates.** Each task travels through phases; at decision points (approving spec, answering product questions, approving PR…) the flow stops until a person decides.
-- **Lanes.** A standard feature (`full`), a minor change (`light`), or an already merged bug (`hotfix`) travel through different phases. None bypass quality review.
+- **Lanes.** A standard feature (`full`), a minor change (`light`), a clear change without a spec (`plan`), or an already merged bug (`hotfix`) travel through different phases, and `flow.lanes` adds custom lanes. None bypass quality review.
 - **`next`: a single instruction for the agent.** Every command responds with what to ask (with exact options and commands for each), what agents to spawn (with arguments and reporting requirements), what to wait for, or whether nothing is pending.
 - **Tracker and git without relying on the model.** Updates task state in tracker, stamps start date, posts rejection comments, creates branch when spec is approved, opens PR with review-map and walkthrough, and closes task when PR is merged.
 - **Deterministic quality gate (`bflow check`).** Runs project check steps (lint, tests, build, vulnerabilities, secrets), summarizes failures concisely, and binds results to a commit. The agent cannot report "done" without a green check on current code.
@@ -70,6 +70,7 @@ stateDiagram-v2
 |---|---|
 | `full` | discovery, spec, contract, implementing, quality, documenting, walkthrough, in_review, done |
 | `light` | spec, implementing, quality, documenting, walkthrough, in_review, done |
+| `plan` | plan, implementing, quality, documenting, walkthrough, in_review, done |
 | `hotfix` | implementing, quality, documenting, walkthrough, in_review, done |
 
 **Hotfixes and reproduction test.** In `hotfix`, implementer's `report DONE` requires a test-only commit (prior to the fix, not the latest commit) whose `bflow check` failed at `check.test_step` (defaults to `test`). The workflow consists of two runs: commit with test and `bflow check` (red); commits with fix and `bflow check` (green). Without that commit, DONE fails with `repro_test_missing`. If testing is genuinely impossible (docs, config, timing race conditions), `report DONE --no-repro "<reason>"` opens the `repro` gate for human decision: accept without test (reason recorded in `decisions.md`, tracker, and `bflow stats`) or request test.
@@ -82,9 +83,10 @@ A gate is a checkpoint where the flow pauses until a human decides. What is disp
 |---|---|---|
 | `full` | 5: lane, discovery, spec, product questions, and walkthrough | decision, rounds, `contract`, `pause`, `budget`, `handoff` |
 | `light` | 4: lane, spec, product questions, and walkthrough | decision, rounds, `pause`, `budget`, `handoff` |
+| `plan` | 4: lane, plan, product questions, and walkthrough | decision, rounds, `pause`, `budget`, `handoff` |
 | `hotfix` | 3: lane, product questions, and walkthrough | decision, rounds, `pause`, `budget`, `repro` |
 
-The lane gate is skipped if the task is created or started with `--lane`. Conditional gates:
+In the `plan` lane, the `plan` gate waits for the plan via stdin; the walkthrough and decisions offer "Back to plan". The lane gate is skipped if the task is created or started with `--lane`. Conditional gates:
 
 - **decision:** an agent returned `NEEDS_DECISION`.
 - **rounds:** quality review rejected twice in a row (defaults to 2; configured by `max_quality_rounds`).

@@ -833,8 +833,11 @@ func (c *Config) Validate() error {
 			add("check.db_test_pattern no es una regex válida: %v", err)
 		}
 	}
-	for lane, phases := range c.Flow.Lanes {
-		for _, ph := range phases {
+	for _, lane := range sortedKeys(c.Flow.Lanes) {
+		if !laneNameRe.MatchString(lane) {
+			add("flow.lanes.%s: nombre inválido (usa minúsculas, dígitos y guiones; empieza con letra)", lane)
+		}
+		for _, ph := range c.Flow.Lanes[lane] {
 			if !slices.Contains(flow.Order, flow.Phase(ph)) {
 				add("flow.lanes.%s: fase desconocida %q", lane, ph)
 			}
@@ -857,6 +860,7 @@ func (c *Config) Validate() error {
 			switch {
 			case len(core.PhasesOf(name)) > 0:
 			case name == flow.ScoutAgent && core.Scout != "":
+			case name == "planner" && core.HasPhase(flow.Plan):
 			case name == "security-auditor": // desde que el reviewer revisa la seguridad
 				add("agents.security-auditor: ya no trabaja por defecto, el reviewer revisa también la seguridad. Pasa su read y extra a agents.reviewer, o pon flow.security_audit: true para conservarlo aparte")
 			default:
@@ -877,6 +881,8 @@ func (c *Config) Validate() error {
 	}
 	return nil
 }
+
+var laneNameRe = regexp.MustCompile("^[a-z][a-z0-9-]*$")
 
 // Core traduce la sección flow a la configuración del núcleo.
 func (f Flow) Core() flow.Config {

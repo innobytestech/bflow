@@ -66,6 +66,29 @@ La validación junta todos los problemas en un solo mensaje, indica la línea de
 - Un paso con `needs` depende de una herramienta: si falta y el paso es `optional: true`, se omite con aviso; si no es opcional, falla.
 - Un paso de vulnerabilidades marca como preexistentes las que la tarea no tocó (ver la [guía](guia.md#cuando-algo-se-atora)).
 
+## Carriles (`flow.lanes`)
+
+Sin configurar nada existen cuatro carriles: `full`, `light`, `plan` y `hotfix`. `flow.lanes` suma carriles propios o redefine los de por defecto: cada uno es una lista de fases.
+
+```yaml
+flow:
+  lanes:
+    docs: [spec, implementing, quality, walkthrough, in_review, done]
+```
+
+`bflow start <ID> --lane docs` lo acepta y la tarea recorre esas fases hasta `done`. Un carril de por defecto solo cambia si lo nombras. `bflow doctor` lista cada carril con sus fases y lo marca `propio` o `redefinido`.
+
+Reglas, que se revisan al cargar la configuración (el error nombra el carril y el motivo):
+
+- Las fases válidas, en este orden: `discovery`, `plan`, `spec`, `contract`, `implementing`, `paused`, `quality`, `documenting`, `walkthrough`, `in_review`, `done`. Sin repetir ni cambiar el orden.
+- Obligatorias: `implementing`, `quality`, `walkthrough`, `in_review` y `done`. Ningún carril se salta la revisión de calidad ni el cierre por merge.
+- `contract` requiere `spec`. `plan` y `spec` son excluyentes, y `plan` no admite `contract`: las pruebas se escriben en `implementing`.
+- El nombre cumple `^[a-z][a-z0-9-]*$`.
+
+Las reglas de hotfix (rama `hotfix/`, `--fixes`, prueba de reproducción y `--no-repro`) siguen atadas al nombre `hotfix`; los carriles propios usan rama `feature/` y la prueba de reproducción no se exige.
+
+**Fase `plan`.** Es un carril sin spec: la sesión arma un plan con la persona (modo plan de la herramienta o el agente `bflow-planner`, de solo lectura) y, al aprobarlo con `bflow approve <ID> --gate plan --stdin`, bflow lo guarda en `specs/<ID>-<slug>/plan.md`, versionado junto al código. El reviewer rastrea contra ese plan y `bflow show <ID> plan` lo muestra. El plan no puede ir vacío ni pasar de 64 KiB, y no debe llevar secretos.
+
 ## Pruebas del contrato (`guard.test_patterns`)
 
 `guard.test_patterns` es la lista de globs que dice qué archivos son pruebas. De ahí salen las T1 del contrato del carril full (los archivos de la tarea que coinciden) y lo que se congela al aprobarlo.

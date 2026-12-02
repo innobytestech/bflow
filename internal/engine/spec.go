@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode"
 
+	"innobytes.tech/bflow/internal/flow"
 	"innobytes.tech/bflow/internal/store"
 )
 
@@ -91,6 +92,13 @@ func (e *Engine) Show(ctx context.Context, id, what, section string) (string, er
 		}
 		return e.specSection(rec, section)
 	}
+	if what == "plan" {
+		b, err := os.ReadFile(filepath.Join(e.Cfg.Root, filepath.FromSlash(flow.PlanPath(id, rec.Flow.Slug))))
+		if errors.Is(err, os.ErrNotExist) {
+			return "", fmt.Errorf("%s todavía no tiene plan", id)
+		}
+		return string(b), err
+	}
 	if what == "discovery" {
 		if body, err := e.specSection(rec, "discovery"); err == nil && body != "" {
 			return body, nil
@@ -103,7 +111,7 @@ func (e *Engine) Show(ctx context.Context, id, what, section string) (string, er
 	}
 	rel, ok := artifacts[what]
 	if !ok {
-		return "", fmt.Errorf("no sé mostrar %q (disponibles: task, brief, spec, contract, review-map, questions, decisions, discovery, check, scout)", what)
+		return "", fmt.Errorf("no sé mostrar %q (disponibles: task, brief, spec, contract, review-map, questions, decisions, discovery, check, scout, plan)", what)
 	}
 	b, err := e.Store.ReadFile(id, rel)
 	if errors.Is(err, os.ErrNotExist) && what == "scout" {

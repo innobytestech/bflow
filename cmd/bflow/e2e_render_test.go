@@ -15,8 +15,8 @@ func TestRenderAgents(t *testing.T) {
 	_ = os.WriteFile(cfg, []byte("stack: go\nflow: { security_audit: true }\nagents:\n  implementer:\n    read: [docs/architecture/]\n"), 0o644)
 	agentsDir := filepath.Join(r.dir, ".claude", "agents")
 
-	if n := len(r.ok("render").Data["changed"].([]any)); n != 6 {
-		t.Fatalf("render debe escribir los 6 agentes del flujo go (con el scout): %d", n)
+	if n := len(r.ok("render").Data["changed"].([]any)); n != 7 {
+		t.Fatalf("render debe escribir los 7 agentes del flujo go (con el scout y el planner): %d", n)
 	}
 	imp, _ := os.ReadFile(filepath.Join(agentsDir, "bflow-implementer.md"))
 	if !strings.Contains(string(imp), "name: bflow-implementer") || !strings.Contains(string(imp), "omitClaudeMd: true") ||

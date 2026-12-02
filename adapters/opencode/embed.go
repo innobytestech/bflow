@@ -11,7 +11,7 @@ import (
 // Command es el comando /bflow: command_head.md más el cuerpo común de
 // adapters/leader, con la herramienta de preguntas de OpenCode. Fuente única
 // de bflow install opencode.
-var Command = must(leader.Render(head, map[string]string{"ask_tool": "la herramienta `question`"}))
+var Command = must(leader.Render(head, map[string]string{"ask_tool": "la herramienta `question`", "plan_mode": "el agente `plan` de OpenCode (pídele al humano que cambie con Tab)"}))
 
 // head es el encabezado (frontmatter) del comando.
 //

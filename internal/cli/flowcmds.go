@@ -28,6 +28,22 @@ func (m *multi) Set(v string) error { *m = append(*m, v); return nil }
 
 var looksLikeID = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*-\d+$`)
 
+// lanesHint es el sufijo con los carriles configurados; vacío si no se conocen.
+func lanesHint(lanes []string) string {
+	if len(lanes) == 0 {
+		return ""
+	}
+	return " (carriles: " + strings.Join(lanes, ", ") + ")"
+}
+
+// lanesHintFor lee los carriles de la config; sin config válida no sugiere ninguno.
+func lanesHintFor(c *Ctx) string {
+	if e, err := engineFor(c); err == nil {
+		return lanesHint(e.LaneNames())
+	}
+	return ""
+}
+
 // engineFor construye el engine del repo actual.
 func engineFor(c *Ctx) (*engine.Engine, error) {
 	if c.Build == nil {
@@ -140,7 +156,7 @@ func afterStart(e *engine.Engine, o *engine.Outcome) {
 func str(fs *flag.FlagSet, name string) string { return fs.Lookup(name).Value.String() }
 
 func init() {
-	Register(&Command{Name: "start", Summary: "empieza una tarea en un carril: start <ID> --lane full|light|hotfix [--slug s] [--fixes ID]",
+	Register(&Command{Name: "start", Summary: "empieza una tarea en un carril: start <ID> --lane <carril> [--slug s] [--fixes ID]",
 		Setup: func(fs *flag.FlagSet) {
 			fs.String("lane", "", "carril")
 			fs.String("slug", "", "slug para rama y carpeta del spec")
@@ -148,11 +164,11 @@ func init() {
 		},
 		Run: func(c *Ctx) output.Envelope {
 			if len(c.Args) == 0 {
-				return output.Fail("usage", errors.New("uso: bflow start <ID> --lane full|light|hotfix"))
+				return output.Fail("usage", errors.New("uso: bflow start <ID> --lane <carril>"+lanesHintFor(c)))
 			}
 			lane := str(c.Flags, "lane")
 			if lane == "" {
-				return output.Fail("usage", errors.New("falta --lane (full, light o hotfix); bflow status <ID> muestra las opciones"))
+				return output.Fail("usage", errors.New("falta --lane"+lanesHintFor(c)+"; bflow status <ID> muestra las opciones"))
 			}
 			return flowCommand(func(ctx context.Context, e *engine.Engine, id string, c *Ctx, _ []string) (engine.Outcome, error) {
 				o, err := e.Start(ctx, id, flow.Lane(lane), str(c.Flags, "slug"), str(c.Flags, "fixes"))
@@ -163,7 +179,7 @@ func init() {
 			})(c)
 		}})
 
-	Register(&Command{Name: "new", Summary: "crea una tarea y la arranca: new --lane full|light|hotfix --title \"t\" [--file idea.md] [--slug s]",
+	Register(&Command{Name: "new", Summary: "crea una tarea y la arranca: new --lane <carril> --title \"t\" [--file idea.md] [--slug s]",
 		Setup: func(fs *flag.FlagSet) {
 			fs.String("lane", "", "carril")
 			fs.String("title", "", "título de la tarea")
@@ -173,7 +189,7 @@ func init() {
 		Run: func(c *Ctx) output.Envelope {
 			lane, title := strings.TrimSpace(str(c.Flags, "lane")), strings.TrimSpace(str(c.Flags, "title"))
 			if lane == "" || title == "" {
-				return output.Fail("usage", errors.New(`uso: bflow new --lane full|light|hotfix --title "título" [--file idea.md]`))
+				return output.Fail("usage", errors.New(`uso: bflow new --lane <carril> --title "título" [--file idea.md]`+lanesHintFor(c)))
 			}
 			e, err := engineFor(c)
 			if err != nil {
@@ -232,7 +248,7 @@ func init() {
 			fs.String("note", "", "decisión libre o comentario")
 			fs.Bool("manual", false, "decision: la hace la sesión principal (bloquea hasta unblock --note)")
 			fs.String("file", "", "archivo adjunto (discovery completo)")
-			fs.Bool("stdin", false, "el discovery completo llega por stdin (solo gate discovery)")
+			fs.Bool("stdin", false, "el discovery o el plan llega por stdin (solo gates discovery y plan)")
 		},
 		Run: flowCommand(func(ctx context.Context, e *engine.Engine, id string, c *Ctx, _ []string) (engine.Outcome, error) {
 			o := engine.ApproveOpts{Gate: str(c.Flags, "gate"), Note: str(c.Flags, "note"), Manual: str(c.Flags, "manual") == "true"}
@@ -241,8 +257,8 @@ func init() {
 				if str(c.Flags, "file") != "" {
 					return engine.Outcome{}, &flow.Rejection{Code: "usage", Reason: "usa --stdin o --file, no los dos"}
 				}
-				if g := o.Gate; g != "" && g != "discovery" {
-					return engine.Outcome{}, &flow.Rejection{Code: "bad_attachment", Reason: "--stdin solo aplica al gate discovery"}
+				if g := o.Gate; g != "" && g != "discovery" && g != "plan" {
+					return engine.Outcome{}, &flow.Rejection{Code: "bad_attachment", Reason: "--stdin solo aplica a los gates discovery y plan"}
 				}
 				const limit = 64 << 10
 				b, err := io.ReadAll(io.LimitReader(c.Stdin, limit+1))
@@ -250,7 +266,7 @@ func init() {
 					return engine.Outcome{}, err
 				}
 				if len(b) > limit {
-					return engine.Outcome{}, &flow.Rejection{Code: "discovery_too_long", Reason: "el discovery pasa de 64 KiB; recórtalo y ciérralo otra vez"}
+					return engine.Outcome{}, &flow.Rejection{Code: "discovery_too_long", Reason: "el texto pasa de 64 KiB; recórtalo y apruébalo otra vez"}
 				}
 				o.Attachment = string(b)
 			} else if f := str(c.Flags, "file"); f != "" {

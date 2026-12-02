@@ -7,7 +7,7 @@ bflow separa lo que **requiere criterio** (entender el problema, diseñar, progr
 ## Qué hace
 
 - **Máquina de estados con gates humanos.** Cada tarea recorre fases; en los puntos de decisión (aprobar la spec, responder las preguntas de producto, aprobar el PR…) el flujo se detiene hasta que una persona decide.
-- **Carriles.** Una feature normal (`full`), una pequeña (`light`) o un defecto ya mergeado (`hotfix`) recorren fases distintas. Ninguno se salta la revisión de calidad.
+- **Carriles.** Una feature normal (`full`), una pequeña (`light`), un cambio claro sin spec (`plan`) o un defecto ya mergeado (`hotfix`) recorren fases distintas, y `flow.lanes` suma carriles propios. Ninguno se salta la revisión de calidad.
 - **`next`: una sola instrucción para el agente.** Cada comando responde qué preguntar (con las opciones y el comando exacto de cada una), qué agentes lanzar (con sus argumentos y cómo deben reportar), qué esperar o que no hay nada pendiente.
 - **Tracker y git sin el modelo.** Mueve la tarea en el tracker, sella la fecha de inicio, comenta los rechazos, crea la rama al aprobar la spec, abre el PR con el review-map y el walkthrough, y cierra la tarea cuando el PR se mergea.
 - **Compuerta de calidad determinista (`bflow check`).** Corre los pasos del proyecto (lint, pruebas, build, vulnerabilidades, secretos), resume los fallos en pocas líneas y liga el resultado a un commit. El agente no puede reportar "terminé" sin un check verde del código actual.
@@ -70,6 +70,7 @@ stateDiagram-v2
 |---|---|
 | `full` | discovery, spec, contract, implementing, quality, documenting, walkthrough, in_review, done |
 | `light` | spec, implementing, quality, documenting, walkthrough, in_review, done |
+| `plan` | plan, implementing, quality, documenting, walkthrough, in_review, done |
 | `hotfix` | implementing, quality, documenting, walkthrough, in_review, done |
 
 **Hotfix y prueba de reproducción.** En `hotfix`, `report DONE` del implementer exige un commit de solo pruebas (antes de la corrección, no el último) cuyo `bflow check` falló en el paso `check.test_step` (por defecto `test`). El flujo son dos corridas: commit con la prueba y `bflow check` (rojo); commits con la corrección y `bflow check` (verde). Sin ese commit, el DONE sale con `repro_test_missing`. Si de verdad no se puede probar (docs, config, carreras), `report DONE --no-repro "<motivo>"` abre el gate `repro` y una persona decide: aceptar sin prueba (el motivo queda en `decisions.md`, en el tracker y en `bflow stats`) o pedir la prueba.
@@ -82,9 +83,10 @@ Una gate es un punto donde el flujo se detiene hasta que una persona decide. Qu�
 |---|---|---|
 | `full` | 5: carril, discovery, spec, preguntas de producto y walkthrough | decisión, rondas, `contract`, `pause`, `budget`, `handoff` |
 | `light` | 4: carril, spec, preguntas de producto y walkthrough | decisión, rondas, `pause`, `budget`, `handoff` |
+| `plan` | 4: carril, plan, preguntas de producto y walkthrough | decisión, rondas, `pause`, `budget`, `handoff` |
 | `hotfix` | 3: carril, preguntas de producto y walkthrough | decisión, rondas, `pause`, `budget`, `repro` |
 
-La gate de carril no aparece si la tarea se crea o se arranca con `--lane`. Las condicionales:
+En el carril `plan`, la gate `plan` espera el plan por stdin; el walkthrough y las decisiones ofrecen "Volver a plan". La gate de carril no aparece si la tarea se crea o se arranca con `--lane`. Las condicionales:
 
 - **decisión:** un agente devolvió `NEEDS_DECISION`.
 - **rondas:** la revisión de calidad rechazó dos veces seguidas (por defecto 2; `max_quality_rounds` lo cambia).

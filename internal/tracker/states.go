@@ -20,6 +20,7 @@ type StateDef struct {
 var DefaultStates = map[flow.Phase]StateDef{
 	flow.Backlog:      {[]string{"Backlog", "Todo", "pending"}, "backlog", "#A3A3A3"},
 	flow.Discovery:    {[]string{"Discovery"}, "unstarted", "#60A5FA"},
+	flow.Plan:         {[]string{"Plan", "Spec pendiente", "Spec"}, "unstarted", "#818CF8"},
 	flow.Spec:         {[]string{"Spec pendiente", "Spec por aprobar", "Spec", "readyForSpec", "specReady"}, "unstarted", "#818CF8"},
 	flow.Contract:     {[]string{"Contrato", "In Progress", "En progreso", "inProgress"}, "started", "#6366F1"},
 	flow.Implementing: {[]string{"In Progress", "En progreso", "inProgress"}, "started", "#3B82F6"},

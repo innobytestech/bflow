@@ -20,7 +20,7 @@ func TestLeaderRender(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Render: %v", err)
 	}
-	want := string(head) + strings.ReplaceAll(string(raw), "{{ask_tool}}", "la herramienta X")
+	want := string(head) + strings.ReplaceAll(strings.ReplaceAll(string(raw), "{{ask_tool}}", "la herramienta X"), "{{plan_mode}}", defaultPlanMode)
 	if string(got) != want {
 		t.Errorf("head + cuerpo con el marcador reemplazado:\n%s", got)
 	}
@@ -77,6 +77,27 @@ func TestUniversalHasNoAdapterSyntax(t *testing.T) {
 	for _, want := range []string{"bflow status --json", "`prompt`", "## Sin adaptador", "bflow install git", "## walkthrough"} {
 		if !strings.Contains(u, want) {
 			t.Errorf("falta %q", want)
+		}
+	}
+}
+
+func TestSkillPlanSection(t *testing.T) {
+	raw, err := os.ReadFile("bflow.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(raw)
+	i := strings.Index(s, "\n## plan\n")
+	if i < 0 {
+		t.Fatal("la skill trae la sección ## plan")
+	}
+	sec := s[i+1:]
+	if j := strings.Index(sec[len("## plan\n"):], "\n## "); j >= 0 {
+		sec = sec[:len("## plan\n")+j]
+	}
+	for _, w := range []string{"{{plan_mode}}", "bflow-planner", "stdin"} {
+		if !strings.Contains(sec, w) {
+			t.Errorf("la sección plan no menciona %q:\n%s", w, sec)
 		}
 	}
 }

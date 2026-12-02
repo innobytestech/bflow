@@ -174,7 +174,7 @@ func runHome(c *Ctx) output.Envelope {
 	default:
 		ctx := context.Background()
 		if id, err := e.Active(ctx); err != nil {
-			dimLabel(&b, m, "tarea", "ninguna en curso · bflow start <ID> --lane full|light|hotfix")
+			dimLabel(&b, m, "tarea", "ninguna en curso · bflow start <ID> --lane <carril>"+lanesHint(e.LaneNames()))
 		} else if v, err := e.Status(ctx, id); err == nil {
 			task := v.ID + " · " + string(v.Phase)
 			if sc := engine.ReadStatusCache(e.Cfg.Root); sc != nil && sc.ID == id {

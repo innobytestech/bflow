@@ -6,6 +6,7 @@ package leader
 import (
 	_ "embed"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"sort"
@@ -19,10 +20,20 @@ var marker = regexp.MustCompile(`\{\{[a-z_]+\}\}`)
 //go:embed bflow.md
 var body []byte
 
+// defaultPlanMode es el modo plan de una herramienta que no lo declara.
+const defaultPlanMode = "el modo plan de tu herramienta, si lo tiene"
+
 // Render concatena head y el cuerpo común y reemplaza cada {{nombre}} por
 // vars[nombre]. Falla si queda un marcador sin reemplazar o sobra una variable.
 func Render(head []byte, vars map[string]string) ([]byte, error) {
 	out := string(head) + string(body)
+	if _, ok := vars["plan_mode"]; !ok {
+		vars = maps.Clone(vars)
+		if vars == nil {
+			vars = map[string]string{}
+		}
+		vars["plan_mode"] = defaultPlanMode
+	}
 	used := map[string]bool{}
 	for name, v := range vars {
 		k := "{{" + name + "}}"

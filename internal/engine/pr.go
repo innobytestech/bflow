@@ -52,6 +52,9 @@ func (e *Engine) PRBody(rec store.Record) string {
 	if slices.Contains(e.flowCfg().Lanes[rec.Flow.Lane], flow.Spec) {
 		fmt.Fprintf(&b, "Spec: `%s` · ", flow.SpecPath(rec.Flow.ID, rec.Flow.Slug))
 	}
+	if lane := e.flowCfg().Lanes[rec.Flow.Lane]; slices.Contains(lane, flow.Plan) && !slices.Contains(lane, flow.Spec) {
+		fmt.Fprintf(&b, "Plan: `%s` · ", flow.PlanPath(rec.Flow.ID, rec.Flow.Slug))
+	}
 	b.WriteString("generado por bflow\n")
 	return b.String()
 }
@@ -154,7 +157,7 @@ func (e *Engine) uncommitted(ctx context.Context, s flow.State) []string {
 		return nil
 	}
 	var own []string
-	if slices.Contains(e.flowCfg().Lanes[s.Lane], flow.Spec) {
+	if e.versionsDocs(s) {
 		own = e.specFiles(s)
 	}
 	var out []string
