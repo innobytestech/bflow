@@ -3,11 +3,12 @@ package engine
 import (
 	"context"
 	"errors"
-	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"innobytes.tech/bflow/internal/flow"
+	"innobytes.tech/bflow/internal/store"
 )
 
 func TestAllowKeepsGrantWhenApproveFails(t *testing.T) {
@@ -15,18 +16,22 @@ func TestAllowKeepsGrantWhenApproveFails(t *testing.T) {
 	id := v.task(t, "Demo")
 	toPendingDecision(t, v, id, []string{"internal/a_test.go"}, "Aprobar `bflow freeze --allow internal/a_test.go`", "B")
 	ctx := context.Background()
-	state, err := v.e.Store.Path(id, "state.json")
-	if err != nil {
-		t.Fatal(err)
+	// Entre dar el permiso y el approve otra sesión cierra la gate: el approve falla.
+	closed := false
+	base := v.e.Now
+	v.e.Now = func() time.Time {
+		if !closed {
+			closed = true
+			if _, err := v.e.Store.Update(id, func(r *store.Record, _ bool) error { r.Flow.Gate = nil; return nil }); err != nil {
+				t.Error(err)
+			}
+		}
+		return base()
 	}
-	if err := os.Chmod(state, 0o444); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chmod(state, 0o644) })
 
-	_, err = v.e.Allow(ctx, id, AllowOpts{Files: []string{"internal/a_test.go"}, Choice: 1})
+	_, err := v.e.Allow(ctx, id, AllowOpts{Files: []string{"internal/a_test.go"}, Choice: 1})
 	if err == nil {
-		t.Skip("no se pudo forzar el fallo del approve")
+		t.Fatal("el approve debía fallar")
 	}
 	if !strings.Contains(frozenState(t, v, id), allowed) {
 		t.Errorf("el permiso se conserva aunque falle el approve: %s", frozenState(t, v, id))

@@ -14,7 +14,7 @@
 ## Trampas
 - `AllowRe` exige `freeze --allow <archivo>` sin ID en medio: la línea que escribe el implementer no lleva ID.
 - `AllowFiles` lee el texto de la opción; nunca leer archivos desde el `command` que arma `AllowCommand`.
-- Si `Approve` falla tras dar el permiso, el mapa se restaura pero los eventos `freeze_allow` quedan en el log.
+- Si `Approve` falla tras dar el permiso, el permiso se conserva (mapa y eventos `freeze_allow` coinciden) y la persona puede repetir el approve.
 
 ## Decisiones
 - `human: true` en `output.Option` en vez de dejar el comando en `description`: evita que la sesión corra `approve` y vuelva a los dos pasos.

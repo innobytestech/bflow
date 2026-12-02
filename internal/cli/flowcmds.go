@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -357,7 +358,7 @@ func init() {
 				}
 				env := outcomeEnvelope(o)
 				env.Code = "freeze_allowed"
-				env.Data["files"] = files
+				env.Data["files"] = normalizeFiles(files)
 				return env
 			}
 			n, err := e.Refreeze(id)
@@ -691,4 +692,16 @@ func renderPanel(rep engine.PanelReport) string {
 		b.WriteString("  ⚠ " + w + "\n")
 	}
 	return strings.TrimRight(b.String(), "\n")
+}
+
+// normalizeFiles deja las rutas con barras y sin repetidos, como las guarda el freeze.
+func normalizeFiles(files []string) []string {
+	var out []string
+	for _, f := range files {
+		f = filepath.ToSlash(filepath.Clean(strings.ReplaceAll(f, `\`, "/")))
+		if !slices.Contains(out, f) {
+			out = append(out, f)
+		}
+	}
+	return out
 }
