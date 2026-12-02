@@ -446,7 +446,7 @@ func runGuardPost(c *Ctx, cfg *config.Config, acts []guard.Action) output.Envelo
 	if bash == nil || c.Build == nil {
 		return allowed
 	}
-	r, lost := restoreFrozenPost(c, cfg)
+	r, lost, notice := restoreFrozenPost(c, cfg)
 	if lost != "" {
 		reason := lost
 		fmt.Fprintln(c.Stderr, "bflow guard: "+reason)
@@ -455,8 +455,18 @@ func runGuardPost(c *Ctx, cfg *config.Config, acts []guard.Action) output.Envelo
 		env.Quiet = !c.JSON
 		return env
 	}
+	if r.Empty() && notice != "" {
+		fmt.Fprintln(c.Stderr, "bflow guard: "+notice)
+		logGuard(c, cfg.Root, "worktree_recreated", *bash)
+		env := output.Rejected("worktree_recreated", notice)
+		env.Quiet = !c.JSON
+		return env
+	}
 	if !r.Empty() {
 		reason := engine.FrozenRestoreReason(r)
+		if notice != "" {
+			reason = notice + " " + reason
+		}
 		fmt.Fprintln(c.Stderr, "bflow guard: "+reason)
 		logGuard(c, cfg.Root, "frozen_test", *bash)
 		env := output.Rejected("frozen_test", reason)
@@ -481,35 +491,41 @@ func runGuardPost(c *Ctx, cfg *config.Config, acts []guard.Action) output.Envelo
 // no hay tarea activa, la fase no congela o no hubo cambios. El segundo valor es
 // el aviso si el worktree registrado ya no existe y no se pudo recrear: en ese
 // caso no restaura y la tarea queda bloqueada, así el aviso sale una sola vez.
-func restoreFrozenPost(c *Ctx, cfg *config.Config) (engine.FrozenRestore, string) {
+func restoreFrozenPost(c *Ctx, cfg *config.Config) (engine.FrozenRestore, string, string) {
 	if c.Build == nil {
-		return engine.FrozenRestore{}, ""
+		return engine.FrozenRestore{}, "", ""
 	}
 	e, err := c.Build(cfg.Root)
 	if err != nil {
-		return engine.FrozenRestore{}, ""
+		return engine.FrozenRestore{}, "", ""
 	}
 	id, err := e.Active(context.Background())
 	if err != nil {
-		return engine.FrozenRestore{}, ""
+		return engine.FrozenRestore{}, "", ""
 	}
 	if v, err := e.Status(context.Background(), id); err != nil || !guard.FrozenPhase(v.Phase) {
-		return engine.FrozenRestore{}, ""
+		return engine.FrozenRestore{}, "", ""
 	}
+	var notice string
 	// Restaurar en el checkout principal por un worktree borrado pisaría archivos ajenos.
 	if dir := e.MissingWorktree(id); dir != "" {
 		ctx := context.Background()
-		if _, err := e.RecreateWorktree(ctx, id); err != nil {
+		_, warns, err := e.RecreateWorktree(ctx, id)
+		if err != nil {
 			reason := "el worktree de la tarea " + id + " (" + dir + ") no existe y no pude recrearlo (" + err.Error() + "); no restauro pruebas congeladas en el checkout principal. Corre bflow status " + id + "."
 			if _, berr := e.Block(ctx, id, "worktree ausente: "+err.Error()); berr != nil {
 				reason += " Tampoco pude bloquear la tarea: " + berr.Error()
 			}
-			return engine.FrozenRestore{}, reason
+			return engine.FrozenRestore{}, reason, ""
+		}
+		notice = "el worktree de la tarea " + id + " (" + dir + ") no existía y se recreó; lo que no estaba en commit se perdió, revisa tu trabajo."
+		if len(warns) > 0 {
+			notice += " " + strings.Join(warns, "; ") + "."
 		}
 	}
 	// Con worktrees las pruebas viven en el de la tarea, no en el árbol principal.
 	e.UseTask(id)
-	return e.RestoreFrozen(id), ""
+	return e.RestoreFrozen(id), "", notice
 }
 
 // markAdvice dice si toca avisar: una vez por sesión, con una marca vacía en

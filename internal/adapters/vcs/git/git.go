@@ -133,7 +133,7 @@ func (g *Git) EnsureWorktree(ctx context.Context, dir, name, base string) (strin
 	}
 	remote := g.hasRemote(ctx)
 	if remote {
-		if _, err := g.run(ctx, "fetch", g.Remote); err != nil {
+		if err := g.fetch(ctx); err != nil {
 			return "", "", err
 		}
 	}
@@ -154,6 +154,42 @@ func (g *Git) EnsureWorktree(ctx context.Context, dir, name, base string) (strin
 	}
 	_, err = g.run(ctx, "worktree", "add", "--no-track", "-b", name, dir, start)
 	return "created", dir, err
+}
+
+// fetchTimeout acota el fetch que corre desde los hooks: sin red no debe colgar al agente.
+const fetchTimeout = 20 * time.Second
+
+func (g *Git) fetch(ctx context.Context) error {
+	fctx, cancel := context.WithTimeout(ctx, fetchTimeout)
+	defer cancel()
+	_, err := g.run(fctx, "fetch", g.Remote)
+	return err
+}
+
+// RestoreWorktree rehace el worktree dir de una rama que ya existe (local o del
+// remoto). No crea ramas: una rama perdida no se reinventa desde la base.
+func (g *Git) RestoreWorktree(ctx context.Context, dir, name string) (string, error) {
+	_, _ = g.run(ctx, "worktree", "prune")
+	if path := g.worktreeOf(ctx, name); path != "" {
+		return path, nil
+	}
+	remote := g.hasRemote(ctx)
+	if remote {
+		// Sin red se sigue con lo que ya hay en refs/remotes.
+		_ = g.fetch(ctx)
+	}
+	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
+		return "", err
+	}
+	switch {
+	case g.ok(ctx, "show-ref", "--verify", "--quiet", "refs/heads/"+name):
+		_, err := g.run(ctx, "worktree", "add", dir, name)
+		return dir, err
+	case remote && g.ok(ctx, "show-ref", "--verify", "--quiet", "refs/remotes/"+g.Remote+"/"+name):
+		_, err := g.run(ctx, "worktree", "add", "--track", "-b", name, dir, g.Remote+"/"+name)
+		return dir, err
+	}
+	return "", fmt.Errorf("la rama %q no existe ni local ni en %s", name, g.Remote)
 }
 
 // worktreeOf es la carpeta del worktree que tiene la rama name ("" si ninguno).

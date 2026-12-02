@@ -83,6 +83,13 @@ type Worktrees interface {
 	Tracked(ctx context.Context, path string) bool
 }
 
+// WorktreeRestorer vuelve a sacar una rama existente en un worktree borrado.
+// A diferencia de EnsureWorktree nunca crea la rama desde la base: si la rama
+// no existe ni local ni en el remoto, falla.
+type WorktreeRestorer interface {
+	RestoreWorktree(ctx context.Context, dir, name string) (path string, err error)
+}
+
 // AddedLine es una línea agregada por el diff; Line es su número en el archivo nuevo.
 type AddedLine struct {
 	Path string

@@ -466,26 +466,31 @@ func (e *Engine) MissingWorktree(id string) string {
 }
 
 // RecreateWorktree vuelve a sacar la rama de la tarea id en su worktree
-// registrado, que se borró de disco. Devuelve la carpeta o el motivo del fallo.
-func (e *Engine) RecreateWorktree(ctx context.Context, id string) (string, error) {
+// registrado, que se borró de disco. Nunca crea la rama: si se perdió, falla.
+// Devuelve la carpeta y las advertencias de la preparación.
+func (e *Engine) RecreateWorktree(ctx context.Context, id string) (string, []string, error) {
 	wt, ok := e.Git.(vcs.Worktrees)
 	if !ok || e.Store == nil {
-		return "", errors.New("sin soporte de worktrees")
+		return "", nil, errors.New("sin soporte de worktrees")
 	}
 	rec, err := e.Store.Load(id)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	if rec.Worktree == "" || rec.Branch == "" {
-		return "", errors.New("la tarea no registra worktree o rama")
+		return "", nil, errors.New("la tarea no registra worktree o rama")
 	}
-	_, dir, err := wt.EnsureWorktree(ctx, rec.Worktree, rec.Branch, e.Cfg.VCS.BaseBranch)
+	var dir string
+	if r, ok := e.Git.(vcs.WorktreeRestorer); ok {
+		dir, err = r.RestoreWorktree(ctx, rec.Worktree, rec.Branch)
+	} else {
+		_, dir, err = wt.EnsureWorktree(ctx, rec.Worktree, rec.Branch, e.Cfg.VCS.BaseBranch)
+	}
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	if !sameDir(dir, rec.Worktree) {
-		return "", errors.New("la rama quedó en otro worktree: " + dir)
+		return "", nil, errors.New("la rama quedó en otro worktree: " + dir)
 	}
-	e.prepareWorktree(ctx, wt, e.stateRoot(), dir, true)
-	return dir, nil
+	return dir, e.prepareWorktree(ctx, wt, e.stateRoot(), dir, true), nil
 }

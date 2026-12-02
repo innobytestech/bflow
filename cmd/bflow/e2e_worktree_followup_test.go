@@ -82,3 +82,41 @@ func TestGuardRecordsReadsInBothTrees(t *testing.T) {
 		t.Errorf("faltan los Reads del principal con prefijo main: (%d): %s", n, s)
 	}
 }
+
+// Si la rama de la tarea también se perdió, no se inventa otra desde la base:
+// se avisa y la tarea queda blocked.
+func TestGuardPostLostBranchBlocksWithoutCreating(t *testing.T) {
+	r, id, wt, _ := frozenWorktree(t)
+	branch := git(t, wt, "rev-parse", "--abbrev-ref", "HEAD")
+	if err := os.RemoveAll(wt); err != nil {
+		t.Fatal(err)
+	}
+	git(t, r.dir, "worktree", "prune")
+	git(t, r.dir, "branch", "-D", branch)
+	_, errOut, code := r.hook(postBash(r.dir), "guard", "--post")
+	if code != 2 || !strings.Contains(errOut, id) || !strings.Contains(errOut, "bflow status "+id) {
+		t.Fatalf("debe avisar con el ID (exit 2): %d %q", code, errOut)
+	}
+	if _, err := os.Stat(wt); err == nil {
+		t.Errorf("no debe recrear el worktree si la rama se perdió")
+	}
+	if out := git(t, r.dir, "branch", "--list", branch); strings.TrimSpace(out) != "" {
+		t.Errorf("la rama no debe crearse desde la base: %q", out)
+	}
+	if st := r.ok("status", id).Data["task"].(map[string]any); st["phase"] != "blocked" {
+		t.Errorf("la tarea debe quedar blocked: %v", st["phase"])
+	}
+}
+
+// Al recrear con éxito el aviso dice que el worktree se recreó y que pudo
+// perder cambios sin commit.
+func TestGuardPostRecreateWarnsPossibleLoss(t *testing.T) {
+	r, id, wt, _ := frozenWorktree(t)
+	if err := os.RemoveAll(wt); err != nil {
+		t.Fatal(err)
+	}
+	_, errOut, _ := r.hook(postBash(r.dir), "guard", "--post")
+	if !strings.Contains(errOut, id) || !strings.Contains(errOut, "se recreó") || !strings.Contains(errOut, "commit") {
+		t.Errorf("falta el aviso de recreación: %q", errOut)
+	}
+}
