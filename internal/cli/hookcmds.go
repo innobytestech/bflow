@@ -47,6 +47,7 @@ func init() {
 }
 
 // runSubagentStop nunca falla: un hook roto no debe atorar al subagente.
+// Solo lee el Store (compartido por los worktrees): no necesita UseTask.
 func runSubagentStop(c *Ctx) output.Envelope {
 	quiet := output.Envelope{OK: true, Code: "stop", Quiet: true}
 	raw, _ := io.ReadAll(c.Stdin)
@@ -139,12 +140,14 @@ func runGuard(c *Ctx) output.Envelope {
 		gc := guardContext(cfg)
 		if !treesDone && c.Build != nil && (cfg.VCS.Worktrees || cfg.StateDir() != cfg.Root) {
 			treesDone = true
+			// Solo lee el Store (compartido por los worktrees): no necesita UseTask.
 			if e, err := c.Build(cfg.Root); err == nil {
 				trees = e.Trees()
 			}
 		}
 		gc.Trees = trees
 		if needsTask(a, cfg) && c.Build != nil {
+			// Fase y congeladas salen del Store: no necesita UseTask.
 			if e, err := c.Build(cfg.Root); err == nil {
 				if id, err := e.Active(context.Background()); err == nil {
 					if v, err := e.Status(context.Background(), id); err == nil {
@@ -281,6 +284,9 @@ func recordReads(c *Ctx, cfg *config.Config, acts []guard.Action, cwd string, re
 	if err != nil {
 		return
 	}
+	// Con worktrees los archivos de la tarea viven en el suyo.
+	e.UseTask(id)
+	cfg = e.Cfg
 	if cwd == "" {
 		cwd = c.Dir
 	}
@@ -327,6 +333,7 @@ func logGuard(c *Ctx, root, rule string, a guard.Action, extra ...map[string]any
 	if c.Build == nil {
 		return
 	}
+	// Solo escribe en el Store (compartido por los worktrees): no necesita UseTask.
 	e, err := c.Build(root)
 	if err != nil {
 		return
@@ -429,7 +436,16 @@ func runGuardPost(c *Ctx, cfg *config.Config, acts []guard.Action) output.Envelo
 	if bash == nil || c.Build == nil {
 		return allowed
 	}
-	if r := restoreFrozenPost(c, cfg); !r.Empty() {
+	r, missing := restoreFrozenPost(c, cfg)
+	if missing != "" {
+		reason := "el worktree de la tarea (" + missing + ") no existe; no restauro pruebas congeladas en el checkout principal. Recréalo o corre bflow status."
+		fmt.Fprintln(c.Stderr, "bflow guard: "+reason)
+		logGuard(c, cfg.Root, "worktree_missing", *bash)
+		env := output.Rejected("worktree_missing", reason)
+		env.Quiet = !c.JSON
+		return env
+	}
+	if !r.Empty() {
 		reason := engine.FrozenRestoreReason(r)
 		fmt.Fprintln(c.Stderr, "bflow guard: "+reason)
 		logGuard(c, cfg.Root, "frozen_test", *bash)
@@ -452,25 +468,30 @@ func runGuardPost(c *Ctx, cfg *config.Config, acts []guard.Action) output.Envelo
 }
 
 // restoreFrozenPost restaura las pruebas congeladas que el Bash cambió; vacío si
-// no hay tarea activa, la fase no congela o no hubo cambios.
-func restoreFrozenPost(c *Ctx, cfg *config.Config) engine.FrozenRestore {
+// no hay tarea activa, la fase no congela o no hubo cambios. El segundo valor es
+// la carpeta del worktree registrado si ya no existe: en ese caso no restaura.
+func restoreFrozenPost(c *Ctx, cfg *config.Config) (engine.FrozenRestore, string) {
 	if c.Build == nil {
-		return engine.FrozenRestore{}
+		return engine.FrozenRestore{}, ""
 	}
 	e, err := c.Build(cfg.Root)
 	if err != nil {
-		return engine.FrozenRestore{}
+		return engine.FrozenRestore{}, ""
 	}
 	id, err := e.Active(context.Background())
 	if err != nil {
-		return engine.FrozenRestore{}
+		return engine.FrozenRestore{}, ""
+	}
+	if v, err := e.Status(context.Background(), id); err != nil || !guard.FrozenPhase(v.Phase) {
+		return engine.FrozenRestore{}, ""
+	}
+	// Restaurar en el checkout principal por un worktree borrado pisaría archivos ajenos.
+	if dir := e.MissingWorktree(id); dir != "" {
+		return engine.FrozenRestore{}, dir
 	}
 	// Con worktrees las pruebas viven en el de la tarea, no en el árbol principal.
 	e.UseTask(id)
-	if v, err := e.Status(context.Background(), id); err != nil || !guard.FrozenPhase(v.Phase) {
-		return engine.FrozenRestore{}
-	}
-	return e.RestoreFrozen(id)
+	return e.RestoreFrozen(id), ""
 }
 
 // markAdvice dice si toca avisar: una vez por sesión, con una marca vacía en
