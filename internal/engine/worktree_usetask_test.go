@@ -35,3 +35,31 @@ func TestDropWorktreeRemovesLeftoverDirAfterUseTask(t *testing.T) {
 		t.Errorf("la carpeta sobrante se borra: %v %q", err, w)
 	}
 }
+
+func TestMissingWorktree(t *testing.T) {
+	e, _, wt := dropEnv(t)
+	set := func(dir string) {
+		t.Helper()
+		if _, err := e.Store.Update("X-1", func(r *store.Record, _ bool) error {
+			r.Flow.ID = "X-1"
+			r.Worktree = dir
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set("")
+	if got := e.MissingWorktree("X-1"); got != "" {
+		t.Errorf("sin worktree: %q", got)
+	}
+	set(wt)
+	if got := e.MissingWorktree("X-1"); got != "" {
+		t.Errorf("carpeta existe: %q", got)
+	}
+	if err := os.RemoveAll(wt); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.MissingWorktree("X-1"); got != wt {
+		t.Errorf("carpeta borrada: %q, quiero %q", got, wt)
+	}
+}

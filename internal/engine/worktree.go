@@ -448,3 +448,19 @@ func copyTree(src, dst string) (int, error) {
 	})
 	return n, err
 }
+
+// MissingWorktree devuelve la carpeta del worktree registrado de la tarea id si
+// ya no existe; vacío si no tiene worktree o la carpeta está.
+func (e *Engine) MissingWorktree(id string) string {
+	if e.Store == nil || id == "" {
+		return ""
+	}
+	rec, err := e.Store.Load(id)
+	if err != nil || rec.Worktree == "" {
+		return ""
+	}
+	if st, err := os.Stat(rec.Worktree); err != nil || !st.IsDir() {
+		return rec.Worktree
+	}
+	return ""
+}
