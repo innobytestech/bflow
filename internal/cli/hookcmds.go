@@ -465,6 +465,8 @@ func restoreFrozenPost(c *Ctx, cfg *config.Config) engine.FrozenRestore {
 	if err != nil {
 		return engine.FrozenRestore{}
 	}
+	// Con worktrees las pruebas viven en el de la tarea, no en el árbol principal.
+	e.UseTask(id)
 	if v, err := e.Status(context.Background(), id); err != nil || !guard.FrozenPhase(v.Phase) {
 		return engine.FrozenRestore{}
 	}
