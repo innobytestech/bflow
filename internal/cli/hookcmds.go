@@ -558,7 +558,7 @@ func runSessionStart(c *Ctx) output.Envelope {
 			lines = append(lines, renderPanel(rep, bannerOff))
 		}
 	} else {
-		lines = append(lines, "⚠ panel: "+err.Error())
+		lines = append(lines, "panel: "+err.Error())
 	}
 	var next *output.Next
 	if id, err := e.Active(ctx); err == nil {

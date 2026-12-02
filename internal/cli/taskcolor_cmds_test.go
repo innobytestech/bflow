@@ -70,3 +70,43 @@ func TestCommandsTagTextWithManyOpenTasks(t *testing.T) {
 		t.Errorf("--json no lleva prefijo: %q", out.String())
 	}
 }
+
+// Con exactamente 2 tareas, el drop de una lleva su [ID] aunque después quede 1 sola.
+func TestDropTagsWhenTwoWereOpenBefore(t *testing.T) {
+	ctx := context.Background()
+	tr := trackertest.NewMemory()
+	env := ghEnv(t, "", tr)
+	os.Remove(filepath.Join(env.Dir, "bflow.yaml"))
+	var out bytes.Buffer
+	env.Stdout = &out
+	e, err := env.Build(env.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, name := range []string{"Uno", "Dos"} {
+		task, err := tr.Create(ctx, name, "d")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.Start(ctx, task.ID, flow.Hotfix, "", ""); err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, task.ID)
+	}
+	Run([]string{"drop", ids[0], "--note", "fuera"}, env)
+	if !strings.HasPrefix(out.String(), "["+ids[0]+"] ") {
+		t.Errorf("drop sin prefijo [%s]: %q", ids[0], out.String())
+	}
+}
+
+// Un rechazo conserva los avisos del rescate de artefactos.
+func TestWithWarningsKeepsRescueNotesOnRejection(t *testing.T) {
+	env := withWarnings(fail(&flow.Rejection{Code: "x", Reason: "no"}), []string{"movido a /main/.bflow/a.md"})
+	if !strings.Contains(env.Text, "movido a /main/.bflow/a.md") || env.Data["warnings"] == nil {
+		t.Errorf("faltan avisos: %q %v", env.Text, env.Data)
+	}
+	if got := withWarnings(fail(&flow.Rejection{Code: "x", Reason: "no"}), nil); strings.Contains(got.Text, "aviso") {
+		t.Errorf("sin avisos no debe agregar nada: %q", got.Text)
+	}
+}

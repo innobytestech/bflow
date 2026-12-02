@@ -98,10 +98,22 @@ func flowCommand(run func(ctx context.Context, e *engine.Engine, id string, c *C
 		}
 		o, err := run(ctx, e, id, c, rest)
 		if err != nil {
-			return fail(err)
+			return withWarnings(fail(err), o.Warnings)
 		}
 		return tagTask(e, outcomeEnvelope(o), id)
 	}
+}
+
+// withWarnings conserva en un rechazo los avisos que ya hizo la operación (rutas movidas).
+func withWarnings(env output.Envelope, w []string) output.Envelope {
+	if len(w) == 0 {
+		return env
+	}
+	env.Data["warnings"] = w
+	for _, l := range w {
+		env.Text += "\n  aviso: " + l
+	}
+	return env
 }
 
 // tagTask marca el texto de una tarea con su [ID] cuando hay 2+ en curso.
@@ -316,11 +328,16 @@ func init() {
 			if err != nil {
 				return output.Fail("config", err)
 			}
+			multi := e.OpenCount() >= 2 // antes del drop: después ya no cuenta la retirada
 			o, err := e.Drop(context.Background(), c.Args[0], str(c.Flags, "note"))
 			if err != nil {
 				return fail(err)
 			}
-			return tagTask(e, outcomeEnvelope(o), strings.ToUpper(c.Args[0]))
+			env := outcomeEnvelope(o)
+			if multi {
+				env.Tag = strings.ToUpper(c.Args[0])
+			}
+			return env
 		}})
 
 	Register(&Command{Name: "unblock", Summary: "desbloquea la tarea y vuelve a su fase: unblock [ID] [--note t] [--no-changelog] (la nota llega al agente; --no-changelog exime del changelog)",
