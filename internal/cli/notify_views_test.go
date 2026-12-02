@@ -4,9 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -23,17 +21,9 @@ func contractView(id string) engine.View {
 	return engine.View{ID: id, Phase: flow.Contract, Gate: "contract", GateSince: t0}
 }
 
-type sink struct {
-	mu   sync.Mutex
-	sent []string
-}
+type sink struct{ sent []string }
 
-func (s *sink) send(title, body string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.sent = append(s.sent, title+" | "+body)
-	return nil
-}
+func (s *sink) send(title, body string) error { s.sent = append(s.sent, title+" | "+body); return nil }
 
 func TestWaitingFor(t *testing.T) {
 	w, ok := waitingFor(contractView("A-1"))
@@ -67,7 +57,6 @@ func TestNotifyViewsEveryWaitingTask(t *testing.T) {
 	if len(got) != 2 || got[0] != "Espera tu decisión: aprobar el contrato (pruebas y firmas)" {
 		t.Fatalf("cuerpos: %v", got)
 	}
-	sort.Strings(s.sent)
 	if len(s.sent) != 2 || !strings.HasPrefix(s.sent[0], "bflow · A-1 | ") || !strings.HasPrefix(s.sent[1], "bflow · A-3 | ") {
 		t.Errorf("un aviso por tarea que espera, no por la activa: %v", s.sent)
 	}
