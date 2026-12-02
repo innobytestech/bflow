@@ -19,6 +19,9 @@ import (
 
 var bflowCmd = regexp.MustCompile("`bflow ([a-z][a-z -]*)")
 
+// guardPrefix hace que un hook salga en silencio con 0 si bflow no está en el PATH.
+const guardPrefix = "command -v bflow >/dev/null 2>&1 || exit 0; "
+
 func commandExists(t *testing.T, mention string) {
 	t.Helper()
 	fields := strings.Fields(mention)
@@ -54,15 +57,25 @@ func TestSettings(t *testing.T) {
 		"Stop": "bflow hook tokens", "SubagentStop": "bflow hook tokens"}
 	for event, cmd := range want {
 		hs := s.Hooks[event]
-		if len(hs) == 0 || hs[0].Hooks[0].Command != cmd {
-			t.Errorf("%s debe llamar a %q: %+v", event, cmd, hs)
+		got := ""
+		if len(hs) > 0 {
+			got = hs[0].Hooks[0].Command
+		}
+		if event == "SessionStart" {
+			// Sin bflow avisa con un systemMessage en vez de salir mudo.
+			if !strings.HasPrefix(got, "command -v bflow >/dev/null 2>&1 || {") || !strings.HasSuffix(got, "; "+cmd) ||
+				!strings.Contains(got, `{"systemMessage":`) || !strings.Contains(got, "https://github.com/innobytestech/bflow#instalar") || !strings.Contains(got, "bflow setup") {
+				t.Errorf("SessionStart debe avisar sin bflow y luego llamar a %q: %q", cmd, got)
+			}
+		} else if got != guardPrefix+cmd {
+			t.Errorf("%s debe llamar a %q envuelto: %q", event, cmd, got)
 		}
 		commandExists(t, strings.TrimPrefix(cmd, "bflow "))
 	}
 	if m := s.Hooks["PreToolUse"][0].Matcher; !strings.Contains(m, "Bash") || !strings.Contains(m, "Edit") || !strings.Contains(m, "Write") {
 		t.Errorf("el guard debe cubrir Bash, Edit y Write: %q", m)
 	}
-	if s.StatusLine.Command != "bflow statusline" {
+	if s.StatusLine.Command != guardPrefix+"bflow statusline" {
 		t.Errorf("statusLine: %q", s.StatusLine.Command)
 	}
 }
@@ -151,7 +164,7 @@ func TestSettingsGuardSeesRead(t *testing.T) {
 	if len(pre) < 1 || pre[0].Matcher != "Bash|Edit|Write|MultiEdit|NotebookEdit|Read|Task|Agent" {
 		t.Fatalf("matcher de PreToolUse: %+v", pre)
 	}
-	if len(pre[0].Hooks) != 1 || pre[0].Hooks[0].Command != "bflow guard --reads" {
+	if len(pre[0].Hooks) != 1 || pre[0].Hooks[0].Command != guardPrefix+"bflow guard --reads" {
 		t.Errorf("PreToolUse llama bflow guard --reads: %+v", pre[0].Hooks)
 	}
 }
@@ -180,7 +193,7 @@ func TestSettingsPostToolUse(t *testing.T) {
 		t.Fatalf("PostToolUse con matcher Bash y un comando: %+v", post)
 	}
 	h := post[0].Hooks[0]
-	if h.Type != "command" || h.Command != "bflow guard --post" || h.Timeout != 10 {
+	if h.Type != "command" || h.Command != guardPrefix+"bflow guard --post" || h.Timeout != 10 {
 		t.Errorf("hook posterior: %+v", h)
 	}
 	commandExists(t, "guard")

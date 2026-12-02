@@ -43,6 +43,9 @@ type Config struct {
 	Doctor  Doctor               `yaml:"doctor,omitempty"`
 	Share   Share                `yaml:"share,omitempty"` // bflow share: estado del equipo por refs de git
 	UI      UI                   `yaml:"ui,omitempty"`    // preferencias de la persona; también en la config global
+	// SharedProfile son los datos no secretos del perfil, versionados para quien
+	// se suma al repo sin tener el perfil en su config global.
+	SharedProfile map[string]any `yaml:"shared_profile,omitempty"`
 	// Models traduce los alias de modelo de los agentes (sonnet, haiku) al
 	// proveedor/modelo de cada herramienta: models.<herramienta>.<alias>.
 	Models map[string]map[string]string `yaml:"models,omitempty"`
@@ -51,6 +54,9 @@ type Config struct {
 	PersonalModels map[string]map[string]string `yaml:"-"`
 	// ProfileModelsIgnored avisa que el perfil activo definía models y se ignoraron.
 	ProfileModelsIgnored bool `yaml:"-"`
+	// ProfileFromRepo dice que el perfil salió del bloque shared_profile de
+	// bflow.yaml porque la config global no lo tiene.
+	ProfileFromRepo bool `yaml:"-"`
 
 	Root string `yaml:"-"` // raíz del repo
 	// StateRoot es donde vive .bflow/: el árbol principal, aunque bflow corra

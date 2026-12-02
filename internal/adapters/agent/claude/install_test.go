@@ -83,7 +83,7 @@ func TestMergeSettingsKeepsUserHooksAndOrder(t *testing.T) {
 }`
 	m, out, _, _ := merge(t, cur)
 	pre := commands(t, m, "PreToolUse")
-	if len(pre) != 3 || pre[0][0] != "echo mio" || pre[1][0] != "bflow guard --reads" || pre[2][0] != "bflow hook notify" {
+	if len(pre) != 3 || pre[0][0] != "echo mio" || pre[1][0] != wrap("bflow guard --reads") || pre[2][0] != wrap("bflow hook notify") {
 		t.Errorf("PreToolUse: la del usuario primero y la de bflow al final: %v", pre)
 	}
 	if n := commands(t, m, "PreCompact"); len(n) != 1 || n[0][0] != "notify" {
@@ -114,7 +114,7 @@ func TestMergeSettingsReplacesBflowHooks(t *testing.T) {
 	got := commands(t, m, "SubagentStop")
 	// De una entrada mixta sale solo el comando de bflow: si se quedara, correría dos
 	// veces junto con la entrada nueva (tokens contados doble).
-	want := [][]string{{"mine-before"}, {"mine-mixed"}, {"mine-after"}, {"bflow hook tokens"}, {"bflow hook subagent-stop"}}
+	want := [][]string{{"mine-before"}, {"mine-mixed"}, {"mine-after"}, {wrap("bflow hook tokens")}, {wrap("bflow hook subagent-stop")}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("SubagentStop = %v, quiero %v", got, want)
 	}

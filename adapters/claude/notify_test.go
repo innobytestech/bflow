@@ -25,7 +25,7 @@ func TestClaudeSettingsNotifyHooks(t *testing.T) {
 	has := func(event, matcher string) bool {
 		for _, e := range s.Hooks[event] {
 			for _, h := range e.Hooks {
-				if h.Command == "bflow hook notify" && e.Matcher == matcher {
+				if h.Command == guardPrefix+"bflow hook notify" && e.Matcher == matcher {
 					return true
 				}
 			}
@@ -40,7 +40,7 @@ func TestClaudeSettingsNotifyHooks(t *testing.T) {
 	}
 	for _, e := range s.Hooks["PreToolUse"] {
 		for _, h := range e.Hooks {
-			if h.Command == "bflow guard --reads" && e.Matcher != "" && containsWord(e.Matcher, "AskUserQuestion") {
+			if h.Command == guardPrefix+"bflow guard --reads" && e.Matcher != "" && containsWord(e.Matcher, "AskUserQuestion") {
 				t.Errorf("el guard no debe correr en AskUserQuestion: %q", e.Matcher)
 			}
 		}

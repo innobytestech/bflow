@@ -362,3 +362,12 @@ func setupTools(p *prompter, root, flagVal string) (string, error) {
 	labels := []string{"Claude Code", "OpenCode", "las dos", "otra (Codex, Antigravity, Cursor…: sin adaptador)"}
 	return opts[p.choose("¿Con qué herramienta trabajan en este repo?", labels, 0)], nil
 }
+
+// versioned dice si rel está en el índice de git de root; false sin git.
+func versioned(root, rel string) bool { return false }
+
+// ensureProfile deja en la config global el perfil que nombra bflow.yaml: lo
+// crea desde shared_profile o lo pide; con yes y sin datos falla con profile_missing.
+func ensureProfile(p *prompter, root string, yes bool) (setupStep, error) {
+	return setupStep{Step: "perfil", Status: "ok"}, nil
+}

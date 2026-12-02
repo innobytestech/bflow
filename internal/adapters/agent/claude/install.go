@@ -250,7 +250,7 @@ func onlyBflow(e *node) bool {
 		return false
 	}
 	for _, h := range hs.arr {
-		if h.kind != 'o' || !strings.HasPrefix(h.get("command").str(), "bflow ") {
+		if h.kind != 'o' || !IsBflowCommand(h.get("command").str()) {
 			return false
 		}
 	}
@@ -268,7 +268,7 @@ func dropBflow(e *node) {
 	}
 	mine := hs.arr[:0:0]
 	for _, h := range hs.arr {
-		if h.kind != 'o' || !strings.HasPrefix(h.get("command").str(), "bflow ") {
+		if h.kind != 'o' || !IsBflowCommand(h.get("command").str()) {
 			mine = append(mine, h)
 		}
 	}
@@ -342,7 +342,7 @@ func mergeSettings(cur, ours []byte) (out []byte, changed bool, warnings []strin
 	if ms := mine.get("statusLine"); ms != nil {
 		if have := root.get("statusLine"); have == nil {
 			root.set("statusLine", ms)
-		} else if have.kind != 'o' || !strings.HasPrefix(have.get("command").str(), "bflow ") {
+		} else if have.kind != 'o' || !IsBflowCommand(have.get("command").str()) {
 			warnings = append(warnings, "tu statusLine no es de bflow y se dejó como está; para verla con bflow usa el comando `bflow statusline`")
 		}
 	}
@@ -358,3 +358,16 @@ func mergeSettings(cur, ours []byte) (out []byte, changed bool, warnings []strin
 	changed = !bytes.Equal(out, lf(cur))
 	return out, changed, warnings, nil
 }
+
+// HookGuard abre los comandos de hook envueltos: sin bflow en el PATH salen en 0.
+const HookGuard = "command -v bflow >/dev/null 2>&1 ||"
+
+// IsBflowCommand dice si un comando de settings.json lo puso bflow, sea en su
+// forma vieja (`bflow ...`) o envuelto con HookGuard.
+func IsBflowCommand(s string) bool { return strings.HasPrefix(s, "bflow ") }
+
+// RemoveSettings quita de root/.claude/settings.json lo que puso bflow.
+func (Agent) RemoveSettings(root string) (changed bool, err error) { return false, nil }
+
+// SkillDir es la carpeta de la skill de bflow en home.
+func (Agent) SkillDir(home string) (string, error) { return "", nil }

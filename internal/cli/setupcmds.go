@@ -115,7 +115,11 @@ func init() {
 		},
 		Run: runProfileAdd})
 	Register(&Command{Name: "profile list", Summary: "lista los perfiles globales", Run: runProfileList})
-	Register(&Command{Name: "profile use", Summary: "usa un perfil en este repo: profile use <nombre>", Run: runProfileUse})
+	Register(&Command{Name: "profile use", Summary: "usa un perfil en este repo: profile use <nombre> [--share]",
+		Setup: func(fs *flag.FlagSet) {
+			fs.Bool("share", false, "escribe los datos no secretos del perfil en bflow.yaml (shared_profile)")
+		},
+		Run: runProfileUse})
 	Register(&Command{Name: "doctor", Summary: "valida config, herramientas, conexiones, entorno y hooks", Run: runDoctor})
 }
 
