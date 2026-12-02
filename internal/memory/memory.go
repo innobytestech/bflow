@@ -157,3 +157,130 @@ func Assemble(frags []Fragment, section string, max int) (string, int) {
 	b.WriteString("</bflow-memory>\n")
 	return b.String(), used
 }
+
+var (
+	pathSplit = regexp.MustCompile(`[\s` + "`" + `'"(),;\[\]{}*]+`)
+	lineSufRe = regexp.MustCompile(`(:\d+)+$`)
+	extRe     = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*$`)
+)
+
+// Paths devuelve las rutas de archivo relativas que cita text, sin repetir y en
+// orden de aparición.
+func Paths(text string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, tok := range pathSplit.Split(text, -1) {
+		tok = lineSufRe.ReplaceAllString(strings.TrimRight(tok, ".:!?"), "")
+		if !isPath(tok) || seen[tok] {
+			continue
+		}
+		seen[tok] = true
+		out = append(out, tok)
+	}
+	return out
+}
+
+func isPath(tok string) bool {
+	if tok == "" || !strings.Contains(tok, "/") || strings.HasSuffix(tok, "/") || strings.HasPrefix(tok, "/") || strings.HasPrefix(tok, "\\") {
+		return false
+	}
+	if strings.ContainsAny(tok, ":<>\\") {
+		return false
+	}
+	segs := strings.Split(tok, "/")
+	for _, s := range segs {
+		if s == ".." || s == "" {
+			return false
+		}
+	}
+	last := segs[len(segs)-1]
+	i := strings.LastIndex(last, ".")
+	return i >= 0 && extRe.MatchString(last[i+1:])
+}
+
+// Dropped es una viñeta descartada porque ninguna de sus rutas existe.
+type Dropped struct {
+	ID, Key string
+	Missing []string
+}
+
+// Prune quita las viñetas cuyas rutas citadas no existen ninguna y marca las
+// que tienen solo algunas inexistentes. No modifica frags.
+func Prune(frags []Fragment, exists func(rel string) bool) ([]Fragment, []Dropped) {
+	var dropped []Dropped
+	out := make([]Fragment, 0, len(frags))
+	for _, f := range frags {
+		nf := Fragment{ID: f.ID, Bullets: map[string][]string{}}
+		for _, s := range Sections {
+			for _, text := range f.Bullets[s.Key] {
+				var missing []string
+				ps := Paths(text)
+				for _, p := range ps {
+					if !exists(p) {
+						missing = append(missing, p)
+					}
+				}
+				switch {
+				case len(missing) == 0:
+				case len(missing) == len(ps):
+					dropped = append(dropped, Dropped{ID: f.ID, Key: s.Key, Missing: missing})
+					continue
+				default:
+					text += " [no existe: " + strings.Join(missing, ", ") + "]"
+				}
+				nf.Bullets[s.Key] = append(nf.Bullets[s.Key], text)
+			}
+		}
+		out = append(out, nf)
+	}
+	return out, dropped
+}
+
+// DroppedText lista las descartadas de la sección (todas si section es ""),
+// agrupando las que tienen la misma sección y las mismas rutas faltantes. Usa a
+// lo más max líneas; si no caben, cierra con "... y N más" (N son grupos).
+func DroppedText(d []Dropped, section string, max int) string {
+	type group struct {
+		key, paths string
+		ids        []string
+	}
+	var groups []*group
+	for _, x := range d {
+		if section != "" && x.Key != section {
+			continue
+		}
+		paths := strings.Join(x.Missing, ", ")
+		var g *group
+		for _, c := range groups {
+			if c.key == x.Key && c.paths == paths {
+				g = c
+				break
+			}
+		}
+		if g == nil {
+			g = &group{key: x.Key, paths: paths}
+			groups = append(groups, g)
+		}
+		g.ids = append(g.ids, x.ID)
+	}
+	if len(groups) == 0 || max <= 0 {
+		return ""
+	}
+	more := func(n int) string { return fmt.Sprintf("... y %d más\n", n) }
+	if max == 1 {
+		return more(len(groups))
+	}
+	show := len(groups)
+	if show+1 > max {
+		show = max - 2
+	}
+	var b strings.Builder
+	b.WriteString("Descartadas por rutas que ya no existen:\n")
+	for _, g := range groups[:show] {
+		b.WriteString("- " + strings.Join(g.ids, ", ") + ": " + g.paths + "\n")
+	}
+	if show < len(groups) {
+		b.WriteString(more(len(groups) - show))
+	}
+	return b.String()
+}
