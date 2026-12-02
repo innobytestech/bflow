@@ -88,7 +88,15 @@ func runWatch(c *Ctx) output.Envelope {
 		web = startWeb(c)
 		defer web.close()
 	}
+	var throttle notifyThrottle
 	for {
+		if storeDir != "" {
+			throttle.fire(time.Now(), func() {
+				if e, err := engineFor(c); err == nil {
+					notifyAll(e)
+				}
+			})
+		}
 		frame := ""
 		if d, err := readWatch(c); err != nil {
 			frame = "bflow watch: " + err.Error()
@@ -478,7 +486,11 @@ func watchOthers(b *strings.Builder, m bannerMode, others []engine.View) {
 		if i == 0 {
 			l = "otras"
 		}
-		dimLabel(b, m, l, o.ID+" · "+string(o.Phase)+" · "+nextLabel(o))
+		step := nextLabel(o)
+		if w, ok := waitingFor(o); ok && !w.Since.IsZero() {
+			step = "espera " + w.Action + w.age(time.Now(), " · hace ")
+		}
+		dimLabel(b, m, l, o.ID+" · "+string(o.Phase)+" · "+step)
 	}
 }
 

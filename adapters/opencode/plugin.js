@@ -78,6 +78,7 @@ export const BflowPlugin = async ({ client, directory }) => {
       } catch {} // un fallo del plugin nunca interrumpe a OpenCode
     },
     "tool.execute.before": async (input, output) => {
+      if (input.tool === "question") try { Bun.which("bflow") && run(["hook", "notify", "--tool", "opencode"], { sessionID: input.sessionID, cwd: directory }, false) } catch {} // avisa sin esperar
       if (!GUARDED.has(input.tool)) return
       if (!Bun.which("bflow")) return warn("no esta en el PATH: el guard no esta activo")
       let code = -1, err = "", timer

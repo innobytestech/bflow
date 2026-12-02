@@ -239,13 +239,13 @@ func tokensByAgent(t *testing.T, e *engine.Engine, id string) (in map[string]int
 	return
 }
 
-// countNotify cambia notifyActive por un contador mientras dura la prueba.
+// countNotify cambia notifyAll por un contador mientras dura la prueba.
 func countNotify(t *testing.T) *int {
 	t.Helper()
 	n := 0
-	orig := notifyActive
-	notifyActive = func(*engine.Engine) { n++ }
-	t.Cleanup(func() { notifyActive = orig })
+	orig := notifyAll
+	notifyAll = func(*engine.Engine) { n++ }
+	t.Cleanup(func() { notifyAll = orig })
 	return &n
 }
 

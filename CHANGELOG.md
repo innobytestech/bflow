@@ -6,6 +6,7 @@ Los cambios de bflow que ve quien lo usa. Las versiones siguen [semver](https://
 
 ### Agregado
 
+- **Aviso de todas las tareas que esperan a una persona.** Cuando una tarea espera tu decisión (gate, bloqueo, `freeze --allow` o presupuesto), bflow manda una notificación del sistema por tarea, no solo por la activa, y la repite como recordatorio cada `ui.notify_remind` (30m por defecto; `0` lo apaga). Se dispara al terminar el turno, cuando Claude u OpenCode van a preguntarte (nuevo hook `bflow hook notify`) y cada 30 s con `bflow watch` abierto. `ui: { notify: false }` lo apaga todo. Hace falta correr `bflow install` (o `bflow render`) para recibir los hooks nuevos. Ver [configuración](docs/es/configuracion.md).
 - **Gate `handoff`: tareas que el implementer no puede hacer.** Si el implementer reporta `DONE` con tareas `- [ ] ... (requiere: ...)`, bflow no rechaza: abre el gate `handoff` y la tarea queda en `implementing`. Ver [comandos](docs/es/comandos.md) y [conceptos](docs/es/conceptos.md).
 - **Worktrees: cada tarea se distingue.** Con 2 o más tareas en curso, cada línea de texto de bflow y del leader lleva `[ID]` en un color fijo por tarea. Sin color con `NO_COLOR`, `TERM=dumb` o `--json`.
 - **`bflow status` sin ID muestra las sesiones.** Con 2 o más tareas en curso y ninguna en la rama actual, una tabla con tarea, carril, fase, turno (`TÚ` o `AGENTE`), espera, desde y worktree. Ver [comandos](docs/es/comandos.md#worktrees).
@@ -15,6 +16,7 @@ Los cambios de bflow que ve quien lo usa. Las versiones siguen [semver](https://
 
 ### Cambiado
 
+- **Salida de `bflow status` y `bflow watch` con esperas.** En `bflow status` sin ID, una tarea en espera muestra `espera <gate|blocked> hace <dur>` en lugar de `gate <gate>`. En "otras" de `bflow watch`, la línea de una tarea en espera es `ID · fase · espera <acción> · hace <dur>`.
 - **`bflow freeze --allow` libera y aprueba en un paso.** Acepta `--allow` repetido y `--choice n`: con una gate `decision` pendiente libera todas las pruebas de la opción elegida, aprueba la decisión y devuelve el `next` (el implementer). Las opciones del `next` traen el comando exacto con `human: true`: la sesión principal no lo corre, se lo muestra a la persona (`! <comando>`). El gate `freeze_allow` ya no ofrece "Ya lo corrí". Corre `bflow render` (y `bflow install`) para actualizar los agentes y el adapter.
 - **Worktrees: la carpeta se borra al cerrar.** Al mergear, cerrar el PR fuera de bflow o retirar la tarea con `drop`, bflow quita el worktree y también su carpeta. Si tiene cambios sin commitear (sin contar lo ignorado), no lo toca y avisa con la ruta y hasta 5 archivos. Nunca borra el árbol principal ni el árbol desde el que corre bflow.
 - **El panel no usa emojis.** `bflow panel` marca los estados con palabras en color (`cerrada`, `ESPERA`, `SLA`, `VENCIDA`, `aviso:`).

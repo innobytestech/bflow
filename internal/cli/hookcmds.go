@@ -30,6 +30,9 @@ import (
 )
 
 func init() {
+	Register(&Command{Name: "hook notify", Summary: "hook de aviso: notifica las tareas que esperan a una persona",
+		Setup: func(fs *flag.FlagSet) { fs.String("tool", "", "herramienta que lo llama; se ignora") },
+		Run:   runHookNotify})
 	Register(&Command{Name: "guard", Summary: "hook PreToolUse: lee la acción por stdin y la bloquea (exit 2) si rompe una regla",
 		Setup: func(fs *flag.FlagSet) {
 			fs.String("tool", "", "herramienta cuya entrada se lee (opencode); vacío: Claude Code")
@@ -603,4 +606,15 @@ func compactNext(n output.Next) string {
 		return ""
 	}
 	return strings.TrimRight(b.String(), "\n")
+}
+
+// runHookNotify nunca falla ni imprime: solo avisa.
+func runHookNotify(c *Ctx) output.Envelope {
+	if c.Stdin != nil {
+		_, _ = io.Copy(io.Discard, c.Stdin)
+	}
+	if e, err := engineFor(c); err == nil {
+		notifyAll(e)
+	}
+	return output.Envelope{OK: true, Code: "notify", Quiet: true}
 }

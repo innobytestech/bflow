@@ -77,16 +77,16 @@ func TestMergeSettingsKeepsUserHooksAndOrder(t *testing.T) {
   "permissions": { "allow": ["Bash(ls)"], "deny": ["Read(.env)"] },
   "hooks": {
     "PreToolUse": [{ "matcher": "Bash", "hooks": [{ "type": "command", "command": "echo mio" }] }],
-    "Notification": [{ "hooks": [{ "type": "command", "command": "notify" }] }]
+    "PreCompact": [{ "hooks": [{ "type": "command", "command": "notify" }] }]
   },
   "env": { "A": "1" }
 }`
 	m, out, _, _ := merge(t, cur)
 	pre := commands(t, m, "PreToolUse")
-	if len(pre) != 2 || pre[0][0] != "echo mio" || pre[1][0] != "bflow guard --reads" {
+	if len(pre) != 3 || pre[0][0] != "echo mio" || pre[1][0] != "bflow guard --reads" || pre[2][0] != "bflow hook notify" {
 		t.Errorf("PreToolUse: la del usuario primero y la de bflow al final: %v", pre)
 	}
-	if n := commands(t, m, "Notification"); len(n) != 1 || n[0][0] != "notify" {
+	if n := commands(t, m, "PreCompact"); len(n) != 1 || n[0][0] != "notify" {
 		t.Errorf("un evento que bflow no usa queda intacto: %v", n)
 	}
 	if m["model"] != "opus" || m["env"].(map[string]any)["A"] != "1" {

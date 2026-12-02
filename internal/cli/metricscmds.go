@@ -330,7 +330,7 @@ func runHookTokens(c *Ctx) output.Envelope {
 		}
 		var prune func(*metrics.Cursor)
 		if main {
-			defer notifyActive(e)
+			defer notifyAll(e)
 			prune = func(cur *metrics.Cursor) { h.Prune(cacheDir, cur, 7*24*time.Hour) }
 		}
 		return tokensFrom(e, h.Name(), srcs, h.ReadUsage, prune, main)
@@ -353,7 +353,7 @@ func runHookTokens(c *Ctx) output.Envelope {
 		}
 	}
 	if main {
-		defer notifyActive(e)
+		defer notifyAll(e)
 	}
 	return tokensFrom(e, c.Agent.Name(), srcs, c.Agent.ReadUsage, nil, main)
 }

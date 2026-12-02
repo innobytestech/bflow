@@ -13,7 +13,14 @@
       {
         "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit|Read|Task|Agent",
         "hooks": [{ "type": "command", "command": "bflow guard --reads", "timeout": 10 }]
+      },
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [{ "type": "command", "command": "bflow hook notify", "timeout": 15 }]
       }
+    ],
+    "Notification": [
+      { "hooks": [{ "type": "command", "command": "bflow hook notify", "timeout": 15 }] }
     ],
     "PostToolUse": [
       {
