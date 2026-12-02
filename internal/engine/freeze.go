@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -110,6 +109,7 @@ var (
 	ErrNotFrozen             = errors.New("no es una prueba congelada de la tarea")
 	ErrAllowNotInOption      = errors.New("la opción no lista esos archivos con freeze --allow")
 	ErrAllowAmbiguous        = errors.New("más de una opción lista esos archivos: indica --choice")
+	ErrAllowNoFiles          = errors.New("falta al menos un archivo para --allow")
 	ErrChoiceWithoutDecision = errors.New("--choice exige una gate decision pendiente")
 )
 
@@ -125,6 +125,9 @@ func (e *Engine) Allow(ctx context.Context, id string, o AllowOpts) (Outcome, er
 	rec, err := e.Store.Load(id)
 	if err != nil {
 		return Outcome{}, err
+	}
+	if len(o.Files) == 0 {
+		return Outcome{ID: id}, ErrAllowNoFiles
 	}
 	decision := rec.Flow.Gate != nil && rec.Flow.Gate.Name == flow.GateDecision
 	if o.Choice != 0 && !decision {
@@ -147,7 +150,6 @@ func (e *Engine) Allow(ctx context.Context, id string, o AllowOpts) (Outcome, er
 			return Outcome{ID: id}, err
 		}
 	}
-	prev := maps.Clone(m)
 	for _, f := range files {
 		m[f] = allowed
 	}
@@ -158,11 +160,7 @@ func (e *Engine) Allow(ctx context.Context, id string, o AllowOpts) (Outcome, er
 		_ = e.Store.Append(store.Entry{TS: e.now(), ID: id, Event: "freeze_allow", By: e.User, Data: map[string]any{"file": f}})
 	}
 	if decision {
-		out, err := e.Approve(ctx, id, ApproveOpts{Gate: string(flow.GateDecision), Choice: choice})
-		if err != nil {
-			_ = e.saveFrozen(id, prev)
-		}
-		return out, err
+		return e.Approve(ctx, id, ApproveOpts{Gate: string(flow.GateDecision), Choice: choice})
 	}
 	rec, err = e.Store.Load(id)
 	if err != nil {

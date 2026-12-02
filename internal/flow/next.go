@@ -28,17 +28,37 @@ func TaskDir(id string) string { return ".bflow/tasks/" + id }
 // AllowRe encuentra `freeze --allow <archivo>` en el texto de una decisión.
 var AllowRe = regexp.MustCompile("freeze\\s+--allow\\s+[`'\"]?([^\\s`'\"]+)")
 
+// safeAllowRe fija los caracteres de una ruta que puede terminar en un
+// comando que una persona corre en su shell.
+var safeAllowRe = regexp.MustCompile(`^[A-Za-z0-9._][A-Za-z0-9._/-]*$`)
+
+// SafeAllowPath dice si f es una ruta relativa sin metacaracteres de shell ni "..".
+func SafeAllowPath(f string) bool {
+	return safeAllowRe.MatchString(f) && !strings.Contains(f, "..")
+}
+
 // AllowFiles son los archivos que el texto pide dejar cambiar con
-// `freeze --allow`, con `/`, sin repetidos y en orden de aparición.
+// `freeze --allow`, con `/`, sin repetidos y en orden de aparición. Solo
+// devuelve rutas seguras; AllowInvalid avisa de las que se descartaron.
 func AllowFiles(text string) []string {
 	var out []string
 	for _, m := range AllowRe.FindAllStringSubmatch(text, -1) {
 		f := strings.ReplaceAll(m[1], `\`, "/")
-		if !slices.Contains(out, f) {
+		if SafeAllowPath(f) && !slices.Contains(out, f) {
 			out = append(out, f)
 		}
 	}
 	return out
+}
+
+// AllowInvalid dice si el texto pide liberar algo que no es una ruta segura.
+func AllowInvalid(text string) bool {
+	for _, m := range AllowRe.FindAllStringSubmatch(text, -1) {
+		if !SafeAllowPath(strings.ReplaceAll(m[1], `\`, "/")) {
+			return true
+		}
+	}
+	return false
 }
 
 // NextFor dice qué debe hacer la sesión principal con la tarea en el estado s.
@@ -186,7 +206,9 @@ func gateNext(cfg Config, s State) output.Next {
 		for i, o := range g.Options {
 			opt := output.Option{ID: "opt" + strconv.Itoa(i+1), Label: o,
 				Command: cmd("approve", id, "--gate", "decision", "--choice", strconv.Itoa(i+1))}
-			if files := AllowFiles(o); len(files) > 0 {
+			if AllowInvalid(o) {
+				opt.Description = "Aviso: la opción pide liberar una ruta inválida con freeze --allow; esto solo la aprueba, sin liberar nada."
+			} else if files := AllowFiles(o); len(files) > 0 {
 				opt.Command = AllowCommand(id, files, i+1)
 				opt.Human = true
 				opt.Description = "Lo corre una persona en su terminal, o en el chat con `! " + opt.Command + "`: libera las pruebas, aprueba esta opción y relanza al implementer."

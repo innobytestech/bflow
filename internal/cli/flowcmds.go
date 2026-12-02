@@ -350,7 +350,7 @@ func init() {
 						return output.Rejected("allow_not_in_option", err.Error())
 					case errors.Is(err, engine.ErrAllowAmbiguous):
 						return output.Rejected("allow_ambiguous", err.Error())
-					case errors.Is(err, engine.ErrChoiceWithoutDecision):
+					case errors.Is(err, engine.ErrChoiceWithoutDecision), errors.Is(err, engine.ErrAllowNoFiles):
 						return output.Fail("usage", err)
 					}
 					return fail(err)

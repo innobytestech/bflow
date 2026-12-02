@@ -30,6 +30,7 @@ func (e *Engine) withDisplay(ctx context.Context, rec store.Record, n output.Nex
 		}
 		n = withWorktree(rec, n)
 	}
+	n = e.guardAllowOptions(rec, n)
 	if n.Action != output.ActionAsk || len(n.Show) == 0 {
 		return n
 	}
@@ -142,6 +143,36 @@ func shuffleOptions(seed uint64, opts []string) []string {
 	r := rand.New(rand.NewPCG(seed, seed))
 	r.Shuffle(len(out), func(i, j int) { out[i], out[j] = out[j], out[i] })
 	return out
+}
+
+// guardAllowOptions deja el comando human de freeze solo en las opciones cuyos
+// archivos están todos en frozen-tests.json; las demás quedan como approve.
+func (e *Engine) guardAllowOptions(rec store.Record, n output.Next) output.Next {
+	g := rec.Flow.Gate
+	if n.Action != output.ActionAsk || g == nil || g.Name != flow.GateDecision {
+		return n
+	}
+	m := e.readFrozen(rec.Flow.ID)
+	opts := slices.Clone(n.Options)
+	for i, o := range opts {
+		if !o.Human || !strings.HasPrefix(o.ID, "opt") {
+			continue
+		}
+		ok := true
+		for _, f := range flow.AllowFiles(o.Label) {
+			if _, in := m[f]; !in {
+				ok = false
+			}
+		}
+		if !ok {
+			choice := strings.TrimPrefix(o.ID, "opt")
+			opts[i].Command = "bflow approve " + rec.Flow.ID + " --gate decision --choice " + choice
+			opts[i].Human = false
+			opts[i].Description = "Aviso: la opción pide liberar archivos que no están congelados en la tarea; esto solo la aprueba, sin liberar nada."
+		}
+	}
+	n.Options = opts
+	return n
 }
 
 // pendingAllow son los archivos congelados que la decisión elegida pidió dejar
