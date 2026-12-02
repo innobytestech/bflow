@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"innobytes.tech/bflow/internal/config"
@@ -89,17 +88,14 @@ func runWatch(c *Ctx) output.Envelope {
 		web = startWeb(c)
 		defer web.close()
 	}
-	var lastNotify time.Time
-	var notifying atomic.Bool
+	var throttle notifyThrottle
 	for {
-		if storeDir != "" && time.Since(lastNotify) >= watchNotifyEvery && notifying.CompareAndSwap(false, true) {
-			lastNotify = time.Now()
-			go func() {
-				defer notifying.Store(false)
+		if storeDir != "" {
+			throttle.fire(time.Now(), func() {
 				if e, err := engineFor(c); err == nil {
 					notifyAll(e)
 				}
-			}()
+			})
 		}
 		frame := ""
 		if d, err := readWatch(c); err != nil {

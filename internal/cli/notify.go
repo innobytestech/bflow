@@ -7,6 +7,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"innobytes.tech/bflow/internal/engine"
@@ -129,8 +131,13 @@ type notified struct {
 	Last  time.Time `json:"last"`  // último aviso o recordatorio
 }
 
+// notifySendTimeout acota cada aviso: un sender lento no retiene al hook.
+const notifySendTimeout = 5 * time.Second
+
 // notifyViews decide y manda los avisos de views; devuelve los cuerpos enviados.
-// remind <= 0 apaga los recordatorios. Toma el lock notified.json.lock (2 s).
+// remind <= 0 apaga los recordatorios. El lock notified.json.lock (2 s) se toma
+// para decidir y otra vez para guardar, nunca mientras se manda: los avisos
+// salen en paralelo, cada uno con tope de notifySendTimeout.
 func notifyViews(storeDir string, views []engine.View, remind time.Duration, now time.Time,
 	send func(title, body string) error) []string {
 	p := filepath.Join(storeDir, "cache", "notified.json")
@@ -141,38 +148,76 @@ func notifyViews(storeDir string, views []engine.View, remind time.Duration, now
 	if err != nil {
 		return nil
 	}
-	defer unlock()
 	// Un formato viejo (un solo objeto) no se lee como mapa: se descarta.
 	old := map[string]notified{}
 	if b, err := os.ReadFile(p); err == nil {
 		_ = json.Unmarshal(b, &old)
 	}
-	next := map[string]notified{}
-	var sent []string
+	type item struct {
+		id, body string
+		cur      notified
+		same     bool // misma espera que la avisada antes
+		prevLast time.Time
+		ok       bool
+	}
+	var items []*item
 	for _, v := range views {
 		w, ok := waitingFor(v)
 		if !ok {
 			continue
 		}
-		cur := notified{What: w.Gate + "|" + v.Blocked, Since: w.Since}
+		it := &item{id: v.ID, cur: notified{What: w.Gate + "|" + v.Blocked, Since: w.Since}}
 		prev, had := old[v.ID]
-		body := ""
+		it.prevLast = prev.Last
+		it.same = had && prev.What == it.cur.What && prev.Since.Equal(it.cur.Since)
 		switch {
-		case !had || prev.What != cur.What || !prev.Since.Equal(cur.Since) || prev.Last.IsZero():
-			body = "Espera tu decisión: " + w.Action
+		case !it.same || prev.Last.IsZero():
+			it.body = "Espera tu decisión: " + w.Action
 		case remind > 0 && now.Sub(prev.Last) >= remind:
-			body = "Sigue esperando (hace " + dur(now.Sub(w.Since).Round(time.Minute)) + "): " + w.Action
+			it.body = "Sigue esperando (hace " + dur(now.Sub(w.Since).Round(time.Minute)) + "): " + w.Action
 		}
-		if body == "" {
-			cur.Last = prev.Last
-		} else if send("bflow · "+v.ID, body) == nil {
-			cur.Last = now
-			sent = append(sent, body)
-		} else if had && prev.What == cur.What && prev.Since.Equal(cur.Since) {
-			cur.Last = prev.Last
-		}
-		next[v.ID] = cur
+		items = append(items, it)
 	}
+	unlock()
+
+	var wg sync.WaitGroup
+	for _, it := range items {
+		if it.body == "" {
+			continue
+		}
+		wg.Add(1)
+		go func(it *item) {
+			defer wg.Done()
+			done := make(chan error, 1)
+			go func() { done <- send("bflow · "+it.id, it.body) }()
+			select {
+			case err := <-done:
+				it.ok = err == nil
+			case <-time.After(notifySendTimeout):
+			}
+		}(it)
+	}
+	wg.Wait()
+
+	next := map[string]notified{}
+	var sent []string
+	for _, it := range items {
+		switch {
+		case it.body == "":
+			it.cur.Last = it.prevLast
+		case it.ok:
+			it.cur.Last = now
+			sent = append(sent, it.body)
+		case it.same:
+			it.cur.Last = it.prevLast
+		}
+		next[it.id] = it.cur
+	}
+	unlock, err = store.LockFile(p+".lock", 2*time.Second, time.Minute)
+	if err != nil {
+		return sent
+	}
+	defer unlock()
 	if b, err := json.Marshal(next); err == nil {
 		_ = store.WriteAtomic(p, b)
 	}
@@ -199,6 +244,26 @@ var notifySend = sendNotification
 
 // watchNotifyEvery es cada cuánto bflow watch corre el aviso.
 const watchNotifyEvery = 30 * time.Second
+
+// notifyThrottle limita el aviso de bflow watch: uno cada watchNotifyEvery y
+// nunca dos a la vez.
+type notifyThrottle struct {
+	last time.Time
+	busy atomic.Bool
+}
+
+// fire corre run en segundo plano si toca y no hay otro en curso.
+func (t *notifyThrottle) fire(now time.Time, run func()) bool {
+	if now.Sub(t.last) < watchNotifyEvery || !t.busy.CompareAndSwap(false, true) {
+		return false
+	}
+	t.last = now
+	go func() {
+		defer t.busy.Store(false)
+		run()
+	}()
+	return true
+}
 
 // notifyAll avisa de todas las tareas que esperan a una persona si ui.notify no
 // está apagado. Es variable para que las pruebas vean cuándo se llama.
