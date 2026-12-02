@@ -93,3 +93,27 @@ func TestNextClearOmitempty(t *testing.T) {
 		t.Errorf("clear verdadero se serializa: %s", b)
 	}
 }
+
+func TestChatTag(t *testing.T) {
+	got := ChatTag("GH-229")
+	if got != "**[GH-229]**" {
+		t.Errorf("ChatTag = %q", got)
+	}
+	if strings.Contains(got, "") || strings.Contains(got, "<") {
+		t.Errorf("solo texto, sin ANSI ni HTML: %q", got)
+	}
+}
+
+func TestNextDisplayTagOmitempty(t *testing.T) {
+	b, err := json.Marshal(Next{Action: ActionWait, Task: "GH-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(b), "display_tag") {
+		t.Errorf("sin valor el campo se omite: %s", b)
+	}
+	b, _ = json.Marshal(Next{Action: ActionWait, DisplayTag: ChatTag("GH-1")})
+	if !strings.Contains(string(b), `"display_tag":"**[GH-1]**"`) {
+		t.Errorf("con valor sale en el JSON: %s", b)
+	}
+}

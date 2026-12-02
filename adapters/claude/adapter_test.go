@@ -185,3 +185,17 @@ func TestSettingsPostToolUse(t *testing.T) {
 	}
 	commandExists(t, "guard")
 }
+
+func TestSkillUsesDisplayTag(t *testing.T) {
+	s := string(files.Skill)
+	if !strings.Contains(s, "display_tag") || !strings.Contains(s, "una sola vez") || strings.Contains(s, "`[<task>]`") {
+		t.Error("la skill lleva la regla de display_tag y no la vieja [<task>]")
+	}
+	head, err := os.ReadFile("skill_head.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(head), "display_tag") {
+		t.Error("el head del adaptador no agrega reglas de etiqueta")
+	}
+}

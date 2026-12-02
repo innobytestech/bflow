@@ -120,3 +120,70 @@ func TestNextTaskWhenSeveralOpen(t *testing.T) {
 		t.Errorf("OpenCount = %d", n)
 	}
 }
+
+func TestNextDisplayTagWhenSeveralOpen(t *testing.T) {
+	v := newEnv(t, "")
+	ctx := context.Background()
+	a, b := v.task(t, "Uno"), v.task(t, "Dos")
+	mustT(t)(v.e.Start(ctx, a, flow.Light, "", ""))
+	sv, err := v.e.Status(ctx, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sv.Next.DisplayTag != "" {
+		t.Errorf("con una sola tarea no hay display_tag: %q", sv.Next.DisplayTag)
+	}
+	mustT(t)(v.e.Start(ctx, b, flow.Light, "", ""))
+	for _, env := range [][2]string{{"", ""}, {"NO_COLOR", "1"}, {"TERM", "dumb"}} {
+		if env[0] != "" {
+			t.Setenv(env[0], env[1])
+		}
+		for _, id := range []string{a, b} {
+			sv, err := v.e.Status(ctx, id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if sv.Next.DisplayTag != output.ChatTag(id) || sv.Next.Task != id {
+				t.Errorf("%s (%v): display_tag=%q task=%q", id, env, sv.Next.DisplayTag, sv.Next.Task)
+			}
+		}
+	}
+}
+
+func TestNextDisplayTagDroppedWhenOneLeft(t *testing.T) {
+	v := newEnv(t, "")
+	ctx := context.Background()
+	a, b := v.task(t, "Uno"), v.task(t, "Dos")
+	mustT(t)(v.e.Start(ctx, a, flow.Light, "", ""))
+	mustT(t)(v.e.Start(ctx, b, flow.Light, "", ""))
+	mustT(t)(v.e.Drop(ctx, b, "ya no"))
+	sv, err := v.e.Status(ctx, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sv.Next.DisplayTag != "" || sv.Next.Task != "" {
+		t.Errorf("queda una sola tarea: display_tag=%q task=%q", sv.Next.DisplayTag, sv.Next.Task)
+	}
+}
+
+func TestDisplayHasNoTaskTag(t *testing.T) {
+	v := newEnv(t, budgetYAML)
+	ctx := context.Background()
+	id := startImplementing(t, v)
+	other := v.task(t, "Otra")
+	mustT(t)(v.e.Start(ctx, other, flow.Light, "", ""))
+	addTokens(t, v, id, flow.Implementing, 412_000)
+	sv, err := v.e.Status(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sv.Next.Action != output.ActionAsk || sv.Next.Display == "" {
+		t.Fatalf("hace falta una gate con display: %+v", sv.Next)
+	}
+	if sv.Next.DisplayTag != output.ChatTag(id) {
+		t.Errorf("display_tag = %q", sv.Next.DisplayTag)
+	}
+	if strings.Contains(sv.Next.Display, sv.Next.DisplayTag) || strings.HasPrefix(sv.Next.Display, "["+id+"]") {
+		t.Errorf("display no lleva la etiqueta: %q", sv.Next.Display)
+	}
+}

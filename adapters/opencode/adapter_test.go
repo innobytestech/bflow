@@ -93,3 +93,17 @@ func TestOpencodePluginNotifiesOnQuestion(t *testing.T) {
 		}
 	}
 }
+
+func TestCommandUsesDisplayTag(t *testing.T) {
+	s := string(files.Command)
+	if !strings.Contains(s, "display_tag") || !strings.Contains(s, "una sola vez") || strings.Contains(s, "`[<task>]`") {
+		t.Error("el comando lleva la regla de display_tag y no la vieja [<task>]")
+	}
+	head, err := os.ReadFile("command_head.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(head), "display_tag") {
+		t.Error("el head del adaptador no agrega reglas de etiqueta")
+	}
+}

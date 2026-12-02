@@ -71,7 +71,13 @@ type Next struct {
 	Reason   string      `json:"reason,omitempty"`
 	// Task es la tarea a la que pertenece este paso cuando hay 2+ en curso.
 	Task string `json:"task,omitempty"`
+	// DisplayTag es la etiqueta de la tarea lista para el chat ("**[ID]**")
+	// cuando hay 2+ en curso: la sesión la escribe al inicio de cada mensaje.
+	DisplayTag string `json:"display_tag,omitempty"`
 }
+
+// ChatTag es la etiqueta de una tarea en el chat: negrita markdown, sin color.
+func ChatTag(id string) string { return "" }
 
 // Envelope es la respuesta de todo subcomando.
 type Envelope struct {

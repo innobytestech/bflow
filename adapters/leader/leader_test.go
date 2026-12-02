@@ -131,3 +131,21 @@ func TestSkillWalkthroughSection(t *testing.T) {
 		t.Errorf("la sección walkthrough aún manda señalar primero las diferencias:\n%s", sec)
 	}
 }
+
+func TestSkillDisplayTagRule(t *testing.T) {
+	bodies := map[string][]byte{"universal": Universal()}
+	r, err := Render([]byte("---\n---\n\n"), map[string]string{"ask_tool": "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bodies["render"] = r
+	for name, b := range bodies {
+		s := string(b)
+		if !strings.Contains(s, "display_tag") || !strings.Contains(s, "una sola vez") {
+			t.Errorf("%s: falta la regla de display_tag", name)
+		}
+		if strings.Contains(s, "`[<task>]`") {
+			t.Errorf("%s: sigue la regla vieja [<task>]", name)
+		}
+	}
+}
