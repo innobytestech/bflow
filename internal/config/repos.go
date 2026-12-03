@@ -79,3 +79,12 @@ func KnownRepos() []string {
 	}
 	return out
 }
+
+// IsKnownRepo dice si root está anotado en repos.json.
+func IsKnownRepo(root string) bool {
+	abs, err := filepath.Abs(root)
+	if err != nil {
+		return false
+	}
+	return slices.ContainsFunc(readRepos(), func(r string) bool { return samePath(r, abs) })
+}
