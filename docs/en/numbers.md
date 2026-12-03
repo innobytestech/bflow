@@ -134,7 +134,7 @@ The tasks in this repository were carried out with bflow. This page publishes wh
 
 A team uses bflow in its backend (Go with PostgreSQL) and its frontend (Angular). This is what it measured, with no task or people names.
 
-- **Cutoff:** 2026-12-03
+- **Cutoff:** 2026-11-30
 - **Backend:** Sep 28 → Nov 27, 70 tasks, 64 reached a PR.
 - **Frontend:** Oct 7 → Nov 28, 41 tasks, 39 reached a PR.
 - **Source:** `bflow stats --json`, each task's events, and the saved `check.json` files, from a single machine's `.bflow/`.
