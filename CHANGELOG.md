@@ -6,6 +6,7 @@ Los cambios de bflow que ve quien lo usa. Las versiones siguen [semver](https://
 
 ### Agregado
 
+- **`bflow stats --json` trae `done_at`.** Cada tarea en done lleva la marca de tiempo del evento que la dejó ahí; las que no están en done no lo traen. Es aditivo: los consumidores que ignoran claves nuevas no cambian. Ver [consumer changelog](specs/GH-243-readme-con-imagenes-y-metricas-docs-y-sitio-al/consumer-changelog.md).
 - **Instalación para equipos.** `bflow setup` en un repo cuyo `bflow.yaml` está versionado completa solo lo de tu máquina y termina con "listo: abre <herramienta> y usa /bflow" (sin agente configurado, "listo: usa bflow prompt leader en tu herramienta"). Si falta el perfil y el repo trae `shared_profile`, lo crea; si no, lo pide (con `--yes` falla con `profile_missing`). Nuevos `bflow profile import <archivo> [--name n] [--force]` y `bflow profile use <p> --share`; `shared_profile` en `bflow.yaml` admite solo datos no secretos del perfil. Ver [configuración](docs/es/configuracion.md) y [comandos](docs/es/comandos.md).
 - **`bflow uninstall`.** `--repo [--purge]` quita lo que puso bflow en el repo; `--machine` quita la skill, el comando de OpenCode y las credenciales del llavero, sin borrar el binario. Muestra el plan y pide confirmación (`--yes` la omite, `--dry-run` solo lista). Ver [desinstalar](docs/es/instalacion.md#desinstalar).
 - **Guía de inicio.** [Primeros pasos](docs/es/inicio.md) y [getting started](docs/en/getting-started.md), con las rutas "soy el primero en el repo" y "me sumo a un repo con bflow".

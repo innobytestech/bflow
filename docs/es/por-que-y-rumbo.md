@@ -67,7 +67,7 @@ Notas:
 - **Calidad tras el merge:** no se midió. Queda pendiente para v0.1.1.
 - **Sin comparables:** no hay tareas equivalentes hechas sin bflow.
 - **Faltan datos de 2 personas.**
-- bflow construyendo bflow se mide aparte, con otro corte (2026-10-16): [Cifras](cifras.md).
+- bflow construyendo bflow se mide aparte, con otro corte (2026-12-03): [Cifras](cifras.md).
 
 ## La meta
 

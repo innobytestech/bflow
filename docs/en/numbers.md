@@ -4,24 +4,24 @@
 
 The tasks in this repository were carried out with bflow. This page publishes what was measured, task by task, and how to reproduce it. Further down, [what it measured in two production repos](#in-production-two-repos-of-one-team).
 
-- **Cutoff:** 2026-10-16
-- **bflow version:** `bflow v0.1.0-rc.9.0.20261016185512-0eec012a91ca`
+- **Cutoff:** 2026-12-03
+- **bflow version:** `bflow v0.2.1-0.20261203173514-467d87af67bc`
 - **Command:** `bflow stats --json` (the table follows the order given by `bflow stats`)
 
 ## Summary
 
-58 completed tasks (`done` phase). Open tasks and the "no task" row are excluded.
+90 completed tasks (`done` phase). Open tasks and the "no task" row are excluded.
 
 | Metric | Median per task | Total |
 |---|---|---|
-| Total time | 33m | 5d6h |
-| Agent time | 14m | 23h49m |
-| Human time | 15m | 4d5h |
-| New tokens | 221.4k | 18.2M |
-| Re-read cache tokens | 4.4M | 441.1M |
+| Total time | 49m | 9d19h |
+| Agent time | 17m | 2d14h |
+| Human time | 18m | 7d2h |
+| New tokens | 241.4k | 34.4M |
+| Re-read cache tokens | 6.1M | 824.8M |
 
-- Tasks with at least one rejection at a gate: 10 of 58.
-- Tasks with at least one quality round: 3 of 58.
+- Tasks with at least one rejection at a gate: 26 of 90.
+- Tasks with at least one quality round: 8 of 90.
 
 ## Table by task
 
@@ -38,9 +38,11 @@ The tasks in this repository were carried out with bflow. This page publishes wh
 | GH-15 | 1h19m | 30m | 49m | - | 458.4k | 8.5M | 251 | walkthrough 1 | - |
 | GH-16 | 3h07m | 1h31m | 1h36m | - | 1.3M | 52.2M | 649 | pause 1 · walkthrough 1 | - |
 | GH-17 | 27m | 9m | 18m | - | 202.1k | 3.4M | 79 | - | - |
+| GH-18 | 1h29m | 28m | 1h01m | - | 542.4k | 10.0M | 171 | spec 1 | - |
 | GH-19 | 24m | 13m | 11m | - | 477.7k | 8.3M | 199 | - | - |
 | GH-20 | 5h39m | 4h33m | 1h05m | 14s | 832.8k | 21.5M | 327 | walkthrough 1 | - |
 | GH-21 | 38m | 31m | 7m | - | 244.8k | 9.2M | 122 | - | - |
+| GH-22 | 19m | 8m | 10m | - | 155.8k | 2.5M | 55 | - | - |
 | GH-26 | 23m | 9m | 14m | - | 251.9k | 4.5M | 108 | - | - |
 | GH-28 | 17m | 8m | 8m | - | 195.2k | 2.6M | 93 | - | 1 |
 | GH-29 | 23h07m | 21m | 22h46m | - | 522.3k | 11.8M | 194 | - | - |
@@ -84,6 +86,36 @@ The tasks in this repository were carried out with bflow. This page publishes wh
 | GH-133 | 24m | 15m | 8m | - | 214.6k | 2.4M | 70 | - | - |
 | GH-134 | 13m | 9m | 3m | - | 145.2k | 1.9M | 61 | - | - |
 | GH-138 | 19m | 11m | 8m | - | 198.0k | 4.4M | 132 | - | - |
+| GH-148 | 24m | 13m | 11m | - | 263.1k | 5.6M | 114 | - | - |
+| GH-150 | 23m | 7m | 16m | - | 183.5k | 3.3M | 64 | - | - |
+| GH-152 | 1h44m | 1h11m | 33m | - | 1.2M | 25.1M | 368 | walkthrough 1 | - |
+| GH-153 | 2h10m | 1h24m | 45m | - | 860.0k | 15.8M | 266 | walkthrough 1 | 1 |
+| GH-156 | 6h01m | 1h43m | 4h17m | - | 881.5k | 20.6M | 323 | walkthrough 1 | - |
+| GH-160 | 1h32m | 1h23m | 9m | - | 278.6k | 11.4M | 118 | walkthrough 1 | - |
+| GH-168 | 23m | 17m | 6m | - | 189.5k | 3.2M | 78 | - | - |
+| GH-170 | 48m | 16m | 31m | - | 228.2k | 3.9M | 89 | - | - |
+| GH-171 | 2h34m | 24m | 15m | 1h54m | 819.7k | 10.6M | 215 | spec 1 | - |
+| GH-173 | 18m | 4m | 13m | - | 148.9k | 3.3M | 49 | - | - |
+| GH-177 | 3h09m | 2h55m | 13m | - | 226.4k | 4.3M | 88 | - | - |
+| GH-186 | 14m | 6m | 7m | - | 167.3k | 10.0M | 69 | - | - |
+| GH-188 | 31m | 17m | 13m | - | 180.2k | 16.9M | 105 | repro 1 | - |
+| GH-197 | 2h19m | 1h12m | 1h06m | - | 625.4k | 19.5M | 264 | walkthrough 2 | - |
+| GH-202 | 6h01m | 1h42m | 4h19m | - | 599.9k | 13.9M | 239 | walkthrough 1 | 1 |
+| GH-203 | 6h01m | 1h48m | 4h12m | - | 895.9k | 18.2M | 272 | walkthrough 1 | 1 |
+| GH-211 | 6h22m | 5h00m | 1h22m | - | 738.3k | 16.6M | 243 | spec 1 · walkthrough 2 | - |
+| GH-212 | 6h23m | 5h08m | 1h14m | - | 1.6M | 41.3M | 460 | walkthrough 1 | 2 |
+| GH-213 | 13h05m | 58m | 12h06m | - | 896.7k | 23.0M | 321 | - | 1 |
+| GH-214 | 6h23m | 4h44m | 1h38m | - | 794.8k | 19.3M | 231 | walkthrough 1 | - |
+| GH-216 | 6h23m | 45m | 5h37m | - | 381.2k | 7.9M | 118 | walkthrough 1 | - |
+| GH-224 | 1h04m | 16m | 47m | - | 188.3k | 3.1M | 72 | - | - |
+| GH-226 | 27m | 14m | 12m | - | 187.3k | 3.6M | 79 | - | - |
+| GH-228 | 53m | 23m | 30m | - | 229.1k | 4.4M | 83 | - | - |
+| GH-229 | 1h21m | 58m | 23m | - | 337.0k | 6.0M | 147 | - | - |
+| GH-231 | 1h04m | 33m | 31m | - | 420.4k | 8.8M | 145 | walkthrough 1 | - |
+| GH-234 | 40m | 19m | 21m | - | 184.4k | 3.3M | 78 | - | - |
+| GH-235 | 16h18m | 1h47m | 14h31m | 31s | 1.3M | 33.1M | 388 | walkthrough 1 | - |
+| GH-239 | 2h02m | 51m | 48m | 23m | 303.5k | 7.3M | 144 | - | - |
+| GH-240 | 9h57m | 31m | 9h26m | - | 219.1k | 7.9M | 114 | - | - |
 | LOCAL-1 | 2h06m | 1h27m | 25m | 13m | 634.3k | 17.5M | 225 | - | - |
 
 ## Notes
@@ -102,7 +134,7 @@ The tasks in this repository were carried out with bflow. This page publishes wh
 
 A team uses bflow in its backend (Go with PostgreSQL) and its frontend (Angular). This is what it measured, with no task or people names.
 
-- **Cutoff:** 2026-11-30.
+- **Cutoff:** 2026-11-30
 - **Backend:** Sep 28 → Nov 27, 70 tasks, 64 reached a PR.
 - **Frontend:** Oct 7 → Nov 28, 41 tasks, 39 reached a PR.
 - **Source:** `bflow stats --json`, each task's events, and the saved `check.json` files, from a single machine's `.bflow/`.
