@@ -722,7 +722,7 @@ func runDoctor(c *Ctx) output.Envelope {
 		}
 	}
 
-	if exe, err := os.Executable(); err == nil {
+	if exe, err := os.Executable(); err == nil && (os.Getenv("BFLOW_AS_CLI") == "1" || !isTestBinary(exe)) {
 		var best time.Duration
 		for i := 0; i < 2; i++ {
 			t0 := time.Now()
@@ -738,6 +738,13 @@ func runDoctor(c *Ctx) output.Envelope {
 		}
 	}
 	return doctorEnvelope(items)
+}
+
+// isTestBinary dice si exe es un binario de `go test`; relanzarlo como bflow
+// correría la suite entera otra vez.
+func isTestBinary(exe string) bool {
+	b := strings.ToLower(filepath.Base(exe))
+	return strings.HasSuffix(b, ".test") || strings.HasSuffix(b, ".test.exe")
 }
 
 func doctorTracker(ctx context.Context, t tracker.Tracker, cfg *config.Config, add func(string, string, string, ...any)) {

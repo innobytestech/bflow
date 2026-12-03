@@ -106,8 +106,11 @@ func reviewIncomplete(cov review.Coverage, m review.Map, hasMap bool, base strin
 		blocks = append(blocks, "El review-map marca como 🔴 archivos del diff que no abriste:\n- "+strings.Join(cov.RedMissing, "\n- ")+
 			"\nÁbrelos (Read o `git diff -- <ruta>`) antes de aprobar.")
 	}
-	// Sin requireAll, los archivos no rojos sin abrir no bloquean: el walkthrough
-	// los lista en la cobertura del reviewer para que la persona decida.
+	if cov.Measured && len(cov.PendingLogic) > 0 && !requireAll {
+		blocks = append(blocks, "Archivos de código del diff que no abriste (lógica, no pruebas ni docs):\n- "+strings.Join(cov.PendingLogic, "\n- ")+
+			"\nÁbrelos (Read o `git diff -- <ruta>`) antes de aprobar.")
+	}
+	// Con requireAll, cualquier archivo del diff sin abrir bloquea.
 	if requireAll && cov.Measured && len(cov.Pending) > 0 {
 		if base == "" {
 			base = "<base>"
@@ -134,6 +137,15 @@ func reviewIncomplete(cov review.Coverage, m review.Map, hasMap bool, base strin
 	}
 	if len(m.QuestionTells) > 0 {
 		blocks = append(blocks, "Estas opciones de `## Preguntas de producto` delatan cuál hace el código; reescríbelas neutras, sin marcas ni menciones al código:\n- "+strings.Join(m.QuestionTells, "\n- "))
+	}
+	var globs []string
+	for _, d := range m.Docs {
+		if strings.ContainsAny(d, "*|?[") {
+			globs = append(globs, d)
+		}
+	}
+	if len(globs) > 0 {
+		blocks = append(blocks, "Estas rutas de `## Docs` son patrones; bflow no los expande. Lista cada archivo con su ruta literal:\n- "+strings.Join(globs, "\n- "))
 	}
 	if !m.HasDocs {
 		blocks = append(blocks, "El review-map no tiene la sección `## Docs`: lista ahí, una por viñeta con la ruta en backticks, la documentación que este cambio debe tocar.")
