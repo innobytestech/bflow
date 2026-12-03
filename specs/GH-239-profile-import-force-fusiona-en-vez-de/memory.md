@@ -11,4 +11,4 @@
 - `cmd/bflow` tarda más de 10 min en esta máquina: `bflow check` da timeout; el `go test` del check va con `-timeout 30m` (bflow.yaml).
 
 ## Decisiones
-- `profile import --force` reemplaza el perfil completo (no cambia la ayuda ni la doc, que ya decían "reemplaza"); descartado mantener la fusión y cambiar el texto, porque deja apuntando al tablero equivocado sin avisar.
+- `profile import --force` reemplaza el perfil completo; la ayuda y la doc ya decían "reemplaza". Descartada la fusión con texto nuevo: deja datos ajenos sin avisar.
