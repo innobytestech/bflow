@@ -25,10 +25,14 @@ Los cambios de bflow que ve quien lo usa. Las versiones siguen [semver](https://
 - **El panel no usa emojis.** `bflow panel` marca los estados con palabras en color (`cerrada`, `ESPERA`, `SLA`, `VENCIDA`, `aviso:`).
 - **`DONE` con tareas abiertas sin marca.** El motivo `tasks_open` ahora indica dejar la tarea como `- [ ] ... (requiere: sesión principal)` y no marcarla `[x]` con una nota.
 - **El contrato declara el estado de las pruebas existentes que modifica.** Si `CONTRACT_READY` toca una prueba que ya existía en la base, `contract.md` debe tener la sección `## Pruebas existentes modificadas` con una línea por archivo: `estado final (rojo)` o `solo compatibilidad`. Si falta, bflow rechaza con `contract_existing_tests`. Al aceptarlo, el report lista esas pruebas con su estado en `warnings`. Ver [conceptos](docs/es/conceptos.md).
+- **El reviewer no aprueba con código de lógica sin abrir.** `bflow report --agent reviewer --verdict APPROVED` rechaza (`review_incomplete`) si queda sin abrir un archivo de código del diff que no sea prueba ni doc, aunque el repo no pida `flow.review_coverage: all`. Las pruebas y docs sin abrir siguen solo en el walkthrough. Ver [conceptos](docs/es/conceptos.md).
+- **El review-map rechaza patrones en `## Docs`.** Una ruta con `*`, `|`, `?` o `[` en `## Docs` hace rechazar el reporte del reviewer; hay que listar cada ruta literal.
 
 - **La memoria descarta lo que cita rutas que ya no existen.** `bflow show memory` quita las viñetas cuyas rutas citadas no existen todas (archivo regular bajo la raíz del repo) y las lista después del envoltorio como `Descartadas por rutas que ya no existen:`. Si una viñeta cita varias rutas y solo algunas faltan, se conserva con `[no existe: …]`. Ver [comandos](docs/es/comandos.md).
 
 ### Corregido
+
+- **Procesos `cli.test.exe` huérfanos.** `bflow doctor` ya no relanza el binario de `go test` (`*.test`/`*.test.exe`) para medir el arranque; con `BFLOW_AS_CLI=1` mide como antes. Al correr `go test ./internal/cli/...` no quedan procesos vivos.
 
 - **`guard --post` no corre `vcs.worktree_setup` al recrear el worktree.** Si el hook recrea un worktree borrado a mano, el setup (hasta 15 min) ya no corre dentro del hook: bflow avisa la carpeta y el comando para correrlo a mano. Además, si la rama de la tarea no existe ni local ni en el remoto, la recreación falla sin dejar una carpeta vacía, y una rama solo en el remoto se recrea con seguimiento.
 

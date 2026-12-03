@@ -110,8 +110,8 @@ func reviewIncomplete(cov review.Coverage, m review.Map, hasMap bool, base strin
 		blocks = append(blocks, "Archivos de código del diff que no abriste (lógica, no pruebas ni docs):\n- "+strings.Join(cov.PendingLogic, "\n- ")+
 			"\nÁbrelos (Read o `git diff -- <ruta>`) antes de aprobar.")
 	}
-	// Sin requireAll, los archivos no rojos sin abrir no bloquean: el walkthrough
-	// los lista en la cobertura del reviewer para que la persona decida.
+	// Sin requireAll, solo la lógica sin abrir bloquea (arriba); las pruebas y
+	// docs sin abrir los lista el walkthrough en la cobertura del reviewer.
 	if requireAll && cov.Measured && len(cov.Pending) > 0 {
 		if base == "" {
 			base = "<base>"
