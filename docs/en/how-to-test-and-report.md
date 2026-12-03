@@ -2,7 +2,7 @@
 
 # How to test bflow and report issues
 
-Thank you for testing bflow. It is at v0.1.0, the first published release: things can fail, and the most helpful thing you can do is tell us what fails.
+Thank you for testing bflow. It is at v0.3.0: things can fail, and the most helpful thing you can do is tell us what fails.
 
 ## What changed since rc.9
 

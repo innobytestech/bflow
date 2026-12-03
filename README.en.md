@@ -25,14 +25,14 @@ bflow is opinionated on purpose: it has a defined flow and fixed human gates. It
 **It works for you if:**
 
 - You develop features with AI agents and want important decisions (what gets built, what gets merged) made by a person, without reading everything the agent outputs.
-- You work with git and PRs, and use Claude Code or OpenCode as your agent.
+- You work with git and PRs, and use an agent tool: full adapters for Claude Code and OpenCode, any other through `bflow prompt`.
 - You want to know what each feature costs (time, tokens, iterations) and where it gets stuck.
 
 **It is not for you if:**
 
 - You want the agent to work end-to-end on its own without approvals.
 - Your workflow does not use branches and PRs.
-- You use another agent tool and need full guarantees: today only Claude Code and OpenCode have adapters (see [what it guarantees](docs/en/concepts.md#what-it-guarantees-and-what-it-does-not)).
+- You use another agent tool and need full hook guarantees: today only Claude Code and OpenCode have adapters (see [what it guarantees](docs/en/concepts.md#what-it-guarantees-and-what-it-does-not)).
 
 ## Install
 
@@ -49,6 +49,10 @@ irm https://raw.githubusercontent.com/innobytestech/bflow/main/install.ps1 | iex
 ```
 
 The scripts verify the SHA-256 of the archive before installing. Pinned version, Go, upgrade, and uninstall instructions: [Installation](docs/en/installation.md).
+
+## Works with your agent tool
+
+Claude Code and OpenCode have a full adapter (agents, `/bflow` command, guard). Any other tool (Codex, Cursor, Gemini, Antigravity…) works with `bflow prompt leader` and an `AGENTS.md`: see [any tool, without an adapter](docs/en/configuration.md#any-tool-without-an-adapter). What each one guarantees: [guarantees table](docs/en/concepts.md#what-it-guarantees-and-what-it-does-not).
 
 ## Quick start
 
@@ -107,7 +111,7 @@ There is no comparison with/without bflow, and this is not a savings guarantee. 
 
 ## Roadmap
 
-Today: v0.3.0. Planned: [pending improvements from v0.1.0](https://github.com/innobytestech/bflow/milestone/8); [Milestone 2 · Outreach](https://github.com/innobytestech/bflow/milestone/6); [Milestone 3 · Post-launch](https://github.com/innobytestech/bflow/milestone/7); and 1.0 with a stable command API. Criteria for each milestone: [Why and roadmap](docs/en/why-and-roadmap.md#roadmap).
+Today: v0.3.0. Planned: [pending improvements](https://github.com/innobytestech/bflow/milestone/8); [Milestone 2 · Outreach](https://github.com/innobytestech/bflow/milestone/6); [Milestone 3 · Post-launch](https://github.com/innobytestech/bflow/milestone/7); and 1.0 with a stable command API. Criteria for each milestone: [Why and roadmap](docs/en/why-and-roadmap.md#roadmap).
 
 ## Documentation
 

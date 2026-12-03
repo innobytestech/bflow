@@ -2,7 +2,7 @@
 
 # Guía de inicio
 
-Dos caminos, según tu situación: eres la primera persona del equipo que usa bflow en el repo, o te sumas a un repo que ya lo usa. Los dos terminan igual: abres tu herramienta y escribes `/bflow`. Antes, instala el binario ([instalación](instalacion.md)).
+Dos caminos, según tu situación: eres la primera persona del equipo que usa bflow en el repo, o te sumas a un repo que ya lo usa. Los dos terminan igual: abres tu herramienta y escribes `/bflow`. Antes, instala el binario ([instalación](instalacion.md)). Si usas una herramienta distinta de Claude Code u OpenCode, mira [cualquier herramienta, sin adaptador](configuracion.md#cualquier-herramienta-sin-adaptador).
 
 ## Soy el primero en el repo
 

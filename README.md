@@ -25,14 +25,14 @@ bflow es opinado a propósito: tiene un flujo definido y gates humanas fijas. Mu
 **Te sirve si:**
 
 - Desarrollas features con agentes de IA y quieres que las decisiones importantes (qué se construye, qué se mergea) las tome una persona, sin leer todo lo que el agente genera.
-- Trabajas con git y PRs, y con Claude Code u OpenCode como agente.
+- Trabajas con git y PRs, y con una herramienta de agente: Claude Code y OpenCode con adaptador completo, cualquier otra con `bflow prompt`.
 - Quieres saber cuánto cuesta cada feature (tiempo, tokens, iteraciones) y dónde se atora.
 
 **No te sirve si:**
 
 - Buscas que el agente trabaje solo de punta a punta, sin aprobaciones.
 - Tu flujo no pasa por ramas y PRs.
-- Usas otra herramienta de agente y necesitas todas las garantías: hoy solo Claude Code y OpenCode tienen adaptador (ver [qué garantiza](docs/es/conceptos.md#qué-garantiza-y-qué-no)).
+- Usas otra herramienta de agente y necesitas todas las garantías de hooks: hoy solo Claude Code y OpenCode tienen adaptador (ver [qué garantiza](docs/es/conceptos.md#qué-garantiza-y-qué-no)).
 
 ## Instalar
 
@@ -49,6 +49,10 @@ irm https://raw.githubusercontent.com/innobytestech/bflow/main/install.ps1 | iex
 ```
 
 Los scripts verifican el SHA-256 del archivo antes de instalar. Versión fija, Go, actualizar y desinstalar: [Instalación](docs/es/instalacion.md).
+
+## Funciona con tu herramienta de agente
+
+Claude Code y OpenCode tienen adaptador completo (agentes, comando `/bflow`, guard). Cualquier otra (Codex, Cursor, Gemini, Antigravity…) funciona con `bflow prompt leader` y un `AGENTS.md`: ver [cualquier herramienta, sin adaptador](docs/es/configuracion.md#cualquier-herramienta-sin-adaptador). Qué garantiza cada una: [tabla de garantías](docs/es/conceptos.md#qué-garantiza-y-qué-no).
 
 ## Inicio rápido
 
@@ -107,7 +111,7 @@ No hay comparación con/sin bflow, y no es una promesa de ahorro. Para medir el 
 
 ## Rumbo
 
-Hoy: v0.3.0. Previsto: [mejoras pendientes de v0.1.0](https://github.com/innobytestech/bflow/milestone/8); [Bloque 2 · Difusión](https://github.com/innobytestech/bflow/milestone/6); [Bloque 3 · Después de publicar](https://github.com/innobytestech/bflow/milestone/7); y la 1.0 con la API de comandos estable. El criterio de cada hito: [Por qué y rumbo](docs/es/por-que-y-rumbo.md#rumbo).
+Hoy: v0.3.0. Previsto: [mejoras pendientes](https://github.com/innobytestech/bflow/milestone/8); [Bloque 2 · Difusión](https://github.com/innobytestech/bflow/milestone/6); [Bloque 3 · Después de publicar](https://github.com/innobytestech/bflow/milestone/7); y la 1.0 con la API de comandos estable. El criterio de cada hito: [Por qué y rumbo](docs/es/por-que-y-rumbo.md#rumbo).
 
 ## Documentación
 
