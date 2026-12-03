@@ -31,11 +31,11 @@ On Windows, `BFLOW_INSTALL_NO_PATH=1` prevents the script from modifying your `P
 The scripts install the latest stable version. `BFLOW_VERSION` pins a specific version, with or without `v`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/innobytestech/bflow/main/install.sh | BFLOW_VERSION=v0.1.0 sh
+curl -fsSL https://raw.githubusercontent.com/innobytestech/bflow/main/install.sh | BFLOW_VERSION=v0.3.0 sh
 ```
 
 ```powershell
-$env:BFLOW_VERSION = 'v0.1.0'; irm https://raw.githubusercontent.com/innobytestech/bflow/main/install.ps1 | iex
+$env:BFLOW_VERSION = 'v0.3.0'; irm https://raw.githubusercontent.com/innobytestech/bflow/main/install.ps1 | iex
 ```
 
 ### Verifying your download

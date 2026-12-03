@@ -31,7 +31,7 @@ flowchart LR
   E -- Tracker --> T2[Plane]
   E -- VCSHost --> H1[GitHub]
   E -- Git --> GI[git]
-  A[Agent: Claude Code or OpenCode] -- "bflow ... --json" --> E
+  A[Your agent tool: Claude Code, OpenCode, Codex, Cursor…] -- "bflow ... --json" --> E
   E -- "next" --> A
 ```
 
@@ -39,7 +39,7 @@ flowchart LR
 |---|---|---|
 | Tracker | `local` (files in repo, no account needed), Plane, GitHub Issues and Projects | Jira, Linear, Notion |
 | Repository and PR | GitHub (without token, leaves compare URL and PR description ready) | GitLab, Gitea |
-| Agent | Claude Code and OpenCode (agents, `/bflow` command, and plugin with guard and tokens) | Codex |
+| Agent | Claude Code and OpenCode with an adapter (agents, `/bflow` command, and plugin with guard and tokens); any other tool via `bflow prompt` | Adapters for more tools |
 | Stack | Go, Angular, Node (check defaults and code paths) | others |
 
 ## Phases and lanes
@@ -49,9 +49,11 @@ stateDiagram-v2
   [*] --> backlog
   backlog --> discovery: start (full)
   backlog --> spec: start (light)
+  backlog --> plan: start (plan)
   backlog --> implementing: start (hotfix)
   discovery --> spec: gate, close discovery
   spec --> contract: gate, approve spec (creates branch)
+  plan --> implementing: gate, approve plan (creates branch)
   contract --> implementing: CONTRACT_READY validated by check (gate if unvalidated)
   implementing --> quality: DONE with green check
   implementing --> paused: DONE with green check and bflow pause
