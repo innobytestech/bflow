@@ -307,3 +307,15 @@ func Commands() []string {
 	sort.Strings(names)
 	return names
 }
+
+// SettingsRemover lo implementan los adaptadores que guardan hooks en el repo
+// (Claude Code): uninstall --repo les pide quitar lo que puso bflow.
+type SettingsRemover interface {
+	RemoveSettings(root string) (changed bool, err error)
+}
+
+// SkillRemover da la carpeta o el archivo de la skill o el comando de una
+// herramienta en home, para que uninstall --machine lo borre.
+type SkillRemover interface {
+	SkillDir(home string) (string, error)
+}

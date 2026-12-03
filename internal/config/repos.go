@@ -49,7 +49,11 @@ func RememberRepo(root string) error {
 	if slices.ContainsFunc(repos, func(r string) bool { return samePath(r, abs) }) {
 		return nil
 	}
-	b, err := json.MarshalIndent(reposFile{Repos: append(repos, abs)}, "", "  ")
+	return writeRepos(append(repos, abs))
+}
+
+func writeRepos(repos []string) error {
+	b, err := json.MarshalIndent(reposFile{Repos: repos}, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -74,4 +78,13 @@ func KnownRepos() []string {
 		}
 	}
 	return out
+}
+
+// IsKnownRepo dice si root está anotado en repos.json.
+func IsKnownRepo(root string) bool {
+	abs, err := filepath.Abs(root)
+	if err != nil {
+		return false
+	}
+	return slices.ContainsFunc(readRepos(), func(r string) bool { return samePath(r, abs) })
 }

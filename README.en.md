@@ -48,6 +48,8 @@ The scripts verify the SHA-256 of the archive before installing. Pinned version,
 
 ## Quick start
 
+First time, or joining a repo? Follow the [getting started guide](docs/en/getting-started.md): two paths with the commands and expected output.
+
 ```bash
 cd my-repo
 bflow setup                # bflow.yaml, credentials, tracker, skill, hooks, git guard, and doctor

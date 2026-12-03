@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"gopkg.in/yaml.v3"
 	"innobytes.tech/bflow/internal/config"
 	"innobytes.tech/bflow/internal/output"
 	"innobytes.tech/bflow/internal/secrets"
@@ -58,10 +59,12 @@ func runSetup(c *Ctx) output.Envelope {
 
 	var steps []setupStep
 	add := func(step, status, detail string) { steps = append(steps, setupStep{step, status, detail}) }
-	finish := func() output.Envelope { return setupEnvelope(c, steps) }
+	var agents []string
+	root := config.FindRoot(c.Dir)
+	joined := versioned(root, config.RepoFile)
+	finish := func() output.Envelope { return setupEnvelope(c, steps, joined, agents) }
 
 	// 1. bflow.yaml
-	root := config.FindRoot(c.Dir)
 	if _, err := os.Stat(filepath.Join(root, config.RepoFile)); err != nil {
 		args := []string{"init"}
 		if yes {
@@ -80,8 +83,15 @@ func runSetup(c *Ctx) output.Envelope {
 			return finish()
 		}
 		add("bflow.yaml", "changed", "creado: "+summaryLine(env.Text))
+	} else if joined {
+		add("bflow.yaml", "ok", "versionado en git: te sumas a un repo con bflow")
 	} else {
 		add("bflow.yaml", "ok", "ya existe")
+	}
+	if st, err := ensureProfile(p, root, yes); err != nil {
+		return output.Fail("profile_missing", err)
+	} else if st.Detail != "" {
+		add(st.Step, st.Status, st.Detail)
 	}
 	cfg, err := config.Load(c.Dir)
 	if err != nil {
@@ -89,6 +99,7 @@ func runSetup(c *Ctx) output.Envelope {
 		return finish()
 	}
 	root = cfg.Root
+	agents = cfg.Agent
 	_ = config.RememberRepo(root)
 
 	// 2. .bflow/ fuera del repo
@@ -152,6 +163,8 @@ func runSetup(c *Ctx) output.Envelope {
 			add("tracker", "warn", "crea a mano en "+fmt.Sprint(plan.Data["where"])+": "+strings.Join(toStrings(plan.Data["missing"]), ", "))
 		case len(created) == 0:
 			add("tracker", "ok", "estados completos")
+		case joined:
+			add("tracker", "warn", "faltan estados ("+strings.Join(created, ", ")+"): quien configuró el repo corre bflow tracker setup")
 		case yes || p.confirm(fmt.Sprintf("Faltan %d estados en %s (%s). ¿Los creo?", len(created), cfg.Tracker.Adapter, strings.Join(created, ", "))):
 			if env := run("tracker", "setup"); env.OK {
 				add("tracker", "changed", "creados: "+strings.Join(toStrings(env.Data["created"]), ", "))
@@ -226,7 +239,7 @@ func runSetup(c *Ctx) output.Envelope {
 	return finish()
 }
 
-func setupEnvelope(c *Ctx, steps []setupStep) output.Envelope {
+func setupEnvelope(c *Ctx, steps []setupStep, joined bool, agents []string) output.Envelope {
 	var b strings.Builder
 	failed := 0
 	for _, s := range steps {
@@ -236,11 +249,13 @@ func setupEnvelope(c *Ctx, steps []setupStep) output.Envelope {
 		}
 		fmt.Fprintf(&b, "%s %-11s %s\n", mark, s.Step, s.Detail)
 	}
-	data := map[string]any{"steps": steps, "failed": failed}
+	data := map[string]any{"steps": steps, "failed": failed, "joined": joined}
 	if root := config.FindRoot(c.Dir); root != "" {
 		if pending := uncommitted(root); len(pending) > 0 {
 			data["commit"] = pending
 			fmt.Fprintf(&b, "\ncommitea para que el equipo tenga lo mismo:\n  %s\n", strings.Join(pending, "\n  "))
+		} else if joined && failed == 0 {
+			fmt.Fprintf(&b, "\nsin cambios en archivos versionados\nlisto: %s\n", readyLine(agents))
 		}
 	}
 	env := output.OK("setup", data, nil)
@@ -250,6 +265,22 @@ func setupEnvelope(c *Ctx, steps []setupStep) output.Envelope {
 		env = env.WithExit(output.ExitError)
 	}
 	return env
+}
+
+func readyLine(agents []string) string {
+	var tools []string
+	for _, a := range agents {
+		switch a {
+		case "claude":
+			tools = append(tools, "Claude Code")
+		case "opencode":
+			tools = append(tools, "OpenCode")
+		}
+	}
+	if len(tools) == 0 {
+		return "usa bflow prompt leader en tu herramienta"
+	}
+	return "abre " + strings.Join(tools, " u ") + " y usa /bflow"
 }
 
 // uncommitted lista los archivos que setup gestiona y tienen cambios sin commitear.
@@ -361,4 +392,64 @@ func setupTools(p *prompter, root, flagVal string) (string, error) {
 	opts := []string{"claude", "opencode", "claude,opencode", ""}
 	labels := []string{"Claude Code", "OpenCode", "las dos", "otra (Codex, Antigravity, Cursor…: sin adaptador)"}
 	return opts[p.choose("¿Con qué herramienta trabajan en este repo?", labels, 0)], nil
+}
+
+// versioned dice si rel está en el índice de git de root; false sin git.
+func versioned(root, rel string) bool {
+	cmd := exec.Command("git", "ls-files", "--error-unmatch", "--", rel)
+	cmd.Dir = root
+	return cmd.Run() == nil
+}
+
+// ensureProfile deja en la config global el perfil que nombra bflow.yaml: lo
+// crea desde shared_profile o lo pide; con yes y sin datos falla con profile_missing.
+func ensureProfile(p *prompter, root string, yes bool) (setupStep, error) {
+	step := setupStep{Step: "perfil", Status: "ok"}
+	b, err := os.ReadFile(filepath.Join(root, config.RepoFile))
+	if err != nil {
+		return step, nil
+	}
+	var doc struct {
+		Profile       string         `yaml:"profile"`
+		SharedProfile map[string]any `yaml:"shared_profile"`
+	}
+	if err := yaml.Unmarshal(b, &doc); err != nil || doc.Profile == "" {
+		step.Detail = "bflow.yaml no usa un perfil"
+		return step, nil
+	}
+	name := doc.Profile
+	profiles, err := config.LoadProfiles()
+	if err != nil {
+		return step, err
+	}
+	if _, ok := profiles[name]; ok {
+		step.Detail = name + " en tu config global"
+		return step, nil
+	}
+	if len(doc.SharedProfile) > 0 {
+		if err := config.ValidateSharedProfile(doc.SharedProfile); err != nil {
+			return step, err
+		}
+		if err := config.SaveProfile(name, doc.SharedProfile); err != nil {
+			return step, err
+		}
+		step.Status, step.Detail = "changed", name+" guardado desde shared_profile de bflow.yaml"
+		return step, nil
+	}
+	if yes {
+		return step, fmt.Errorf("el perfil %q de bflow.yaml no existe en tu config global y el repo no trae shared_profile: importa uno con `bflow profile import <archivo>` o créalo con `bflow profile add <p> --tracker ... --url ... --workspace ... --host ... --base ...` (con <p> = %s)", name, name)
+	}
+	vals := map[string]any{}
+	tr := map[string]any{"adapter": p.ask("Tracker del perfil "+name+" (local, plane, github)", "local")}
+	if tr["adapter"] == "plane" {
+		tr["url"] = p.ask("URL de Plane", "")
+		tr["workspace"] = p.ask("Workspace de Plane (slug)", "")
+	}
+	vals["tracker"] = tr
+	vals["vcs"] = map[string]any{"host": p.ask("Host del repo (github, gitlab, none)", "github"), "base_branch": p.ask("Rama base de los PR", "main")}
+	if err := config.SaveProfile(name, vals); err != nil {
+		return step, err
+	}
+	step.Status, step.Detail = "changed", name+" creado con tus respuestas"
+	return step, nil
 }

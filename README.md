@@ -48,6 +48,8 @@ Los scripts verifican el SHA-256 del archivo antes de instalar. Versión fija, G
 
 ## Inicio rápido
 
+¿Primera vez o te sumas a un repo? Sigue la [guía de inicio](docs/es/inicio.md): dos rutas con los comandos y la salida esperada.
+
 ```bash
 cd mi-repo
 bflow setup                # bflow.yaml, credenciales, tracker, skill, hooks, guard de git y doctor

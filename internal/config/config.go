@@ -43,6 +43,9 @@ type Config struct {
 	Doctor  Doctor               `yaml:"doctor,omitempty"`
 	Share   Share                `yaml:"share,omitempty"` // bflow share: estado del equipo por refs de git
 	UI      UI                   `yaml:"ui,omitempty"`    // preferencias de la persona; también en la config global
+	// SharedProfile son los datos no secretos del perfil, versionados para quien
+	// se suma al repo sin tener el perfil en su config global.
+	SharedProfile map[string]any `yaml:"shared_profile,omitempty"`
 	// Models traduce los alias de modelo de los agentes (sonnet, haiku) al
 	// proveedor/modelo de cada herramienta: models.<herramienta>.<alias>.
 	Models map[string]map[string]string `yaml:"models,omitempty"`
@@ -51,6 +54,9 @@ type Config struct {
 	PersonalModels map[string]map[string]string `yaml:"-"`
 	// ProfileModelsIgnored avisa que el perfil activo definía models y se ignoraron.
 	ProfileModelsIgnored bool `yaml:"-"`
+	// ProfileFromRepo dice que el perfil salió del bloque shared_profile de
+	// bflow.yaml porque la config global no lo tiene.
+	ProfileFromRepo bool `yaml:"-"`
 
 	Root string `yaml:"-"` // raíz del repo
 	// StateRoot es donde vive .bflow/: el árbol principal, aunque bflow corra
@@ -481,6 +487,7 @@ func Load(dir string) (*Config, error) {
 	}
 
 	profile, _ := repoMap["profile"].(string)
+	repoProfile := profile
 	if env := os.Getenv("BFLOW_PROFILE"); env != "" {
 		profile = env
 	}
@@ -499,6 +506,12 @@ func Load(dir string) (*Config, error) {
 	}
 	if profile != "" {
 		pm, ok := globalProfiles[profile]
+		if !ok {
+			if sp, _ := repoMap["shared_profile"].(map[string]any); sp != nil && profile == repoProfile {
+				pm, ok = sp, true
+				c.ProfileFromRepo = true
+			}
+		}
 		if !ok {
 			return nil, fmt.Errorf("perfil %q no existe en %s (disponibles: %s)", profile, GlobalPath(), strings.Join(sortedKeys(globalProfiles), ", "))
 		}
@@ -584,6 +597,15 @@ func readRepo(path string) (map[string]any, error) {
 	}
 	if err := strictDecode(data, &Config{}); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	if sp, ok := m["shared_profile"]; ok {
+		spm, _ := sp.(map[string]any)
+		if spm == nil && sp != nil {
+			return nil, fmt.Errorf("%s: shared_profile debe ser un mapa", path)
+		}
+		if err := ValidateSharedProfile(spm); err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
 	}
 	return m, nil
 }
@@ -742,7 +764,9 @@ func (c *Config) Validate() error {
 	if !slices.Contains(Known.Trackers, c.Tracker.Adapter) {
 		add("tracker.adapter %q no existe (disponibles: %s)", c.Tracker.Adapter, strings.Join(Known.Trackers, ", "))
 	}
-	if c.Tracker.Adapter == "plane" {
+	// Un repo con shared_profile se prepara en setup, que completa lo que falte
+	// (el bloque no lleva project): la carga no lo exige y doctor lo revisa.
+	if c.Tracker.Adapter == "plane" && !c.ProfileFromRepo {
 		if c.Tracker.URL == "" {
 			add("tracker.url es obligatorio con plane")
 		}
