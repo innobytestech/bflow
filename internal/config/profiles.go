@@ -68,6 +68,28 @@ func SaveProfile(name string, values map[string]any) error {
 	return nil
 }
 
+// ReplaceProfile guarda values como el perfil completo: a diferencia de
+// SaveProfile no conserva claves que el perfil ya tenía.
+func ReplaceProfile(name string, values map[string]any) error {
+	if err := findSecrets(values, "profiles."+name); err != nil {
+		return err
+	}
+	m, err := readGlobalMap()
+	if err != nil {
+		return err
+	}
+	profiles, _ := m["profiles"].(map[string]any)
+	if profiles == nil {
+		profiles = map[string]any{}
+	}
+	profiles[name] = values
+	m["profiles"] = profiles
+	if err := writeGlobal(m); err != nil {
+		return fmt.Errorf("perfil inválido: %w", err)
+	}
+	return nil
+}
+
 // UIDecided dice si la persona ya eligió qué se abre al empezar una tarea
 // (ui.watch o ui.web en la configuración global, aunque sea en false).
 func UIDecided() (bool, error) {

@@ -76,7 +76,9 @@ func runProfileImport(c *Ctx) output.Envelope {
 	if err != nil {
 		return output.Fail("config", err)
 	}
-	if cur, ok := ps[name]; ok && str(c.Flags, "force") != "true" {
+	cur, exists := ps[name]
+	force := str(c.Flags, "force") == "true"
+	if exists && !force {
 		neu, err := profileFromValues(values)
 		if err != nil {
 			return output.Fail("invalid", err)
@@ -85,7 +87,11 @@ func runProfileImport(c *Ctx) output.Envelope {
 			return output.Fail("profile_exists", fmt.Errorf("el perfil %s ya existe con otros valores; usa --force para reemplazarlo", name))
 		}
 	}
-	if err := config.SaveProfile(name, values); err != nil {
+	save := config.SaveProfile
+	if exists && force {
+		save = config.ReplaceProfile
+	}
+	if err := save(name, values); err != nil {
 		return output.Fail("profile", err)
 	}
 	env := output.OK("profile_saved", map[string]any{"name": name, "path": config.GlobalPath()}, nil)

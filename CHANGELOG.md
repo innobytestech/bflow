@@ -37,6 +37,7 @@ Los cambios de bflow que ve quien lo usa. Las versiones siguen [semver](https://
 
 ### Corregido
 
+- **`bflow profile import --force` reemplaza el perfil.** Antes fusionaba los valores con los del perfil existente y una clave vieja (p. ej. `tracker.project`) sobrevivía; ahora el perfil queda exactamente como el archivo.
 - **Procesos `cli.test.exe` huérfanos.** `bflow doctor` ya no relanza el binario de `go test` (`*.test`/`*.test.exe`) para medir el arranque; con `BFLOW_AS_CLI=1` mide como antes. Al correr `go test ./internal/cli/...` no quedan procesos vivos.
 
 - **`guard --post` no corre `vcs.worktree_setup` al recrear el worktree.** Si el hook recrea un worktree borrado a mano, el setup (hasta 15 min) ya no corre dentro del hook: bflow avisa la carpeta y el comando para correrlo a mano. Además, si la rama de la tarea no existe ni local ni en el remoto, la recreación falla sin dejar una carpeta vacía, y una rama solo en el remoto se recrea con seguimiento.
