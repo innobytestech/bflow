@@ -30,6 +30,11 @@ func TestMain(m *testing.M) {
 		os.Exit(Run(os.Args[1:], &Env{Stdout: os.Stdout, Stderr: os.Stderr, Stdin: os.Stdin, Version: "v9.9.9",
 			Dir: dir, Agent: claudeagent.Agent{}, Tools: []ToolAdapter{claudeagent.Agent{}, opencodeagent.Agent{}}}))
 	}
+	// Red de seguridad: si algo relanza este binario como `bflow ...` sin
+	// BFLOW_AS_CLI, que salga en vez de correr todas las pruebas otra vez.
+	if len(os.Args) > 1 && os.Args[1] == "version" {
+		os.Exit(99)
+	}
 	os.Exit(m.Run())
 }
 
@@ -449,5 +454,16 @@ func TestDoctorTestPatternsNoMatch(t *testing.T) {
 	gitCommit(t, env.Dir, "uno@example.com")
 	if s := status(env); s != "ok" {
 		t.Fatalf("con coincidencia: %s", s)
+	}
+}
+
+func TestDoctorDoesNotRelaunchTestBinary(t *testing.T) {
+	t.Setenv("BFLOW_AS_CLI", "")
+	env := installEnv(t, "tracker: { adapter: local }\n")
+	_, out, raw := runJSON(t, env, "doctor")
+	for _, it := range dataOf(out)["checks"].([]any) {
+		if it.(map[string]any)["area"] == "arranque" {
+			t.Fatalf("doctor relanzó el binario de pruebas: %s", raw)
+		}
 	}
 }
