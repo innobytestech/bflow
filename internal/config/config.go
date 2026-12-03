@@ -766,7 +766,7 @@ func (c *Config) Validate() error {
 	}
 	// Un repo con shared_profile se prepara en setup, que completa lo que falte
 	// (el bloque no lleva project): la carga no lo exige y doctor lo revisa.
-	if c.Tracker.Adapter == "plane" && c.SharedProfile == nil {
+	if c.Tracker.Adapter == "plane" && !c.ProfileFromRepo {
 		if c.Tracker.URL == "" {
 			add("tracker.url es obligatorio con plane")
 		}
