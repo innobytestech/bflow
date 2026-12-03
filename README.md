@@ -1,6 +1,6 @@
 # Byteflow · `bflow`
 
-<p align="center"><img src="docs/img/banner.svg" alt="bflow by innobytes.tech" width="560"></p>
+<p align="center"><img src="docs/img/es/banner.svg" alt="bflow" width="560"></p>
 
 [![Release](https://img.shields.io/github/v/release/innobytestech/bflow)](https://github.com/innobytestech/bflow/releases/latest) [![CI](https://github.com/innobytestech/bflow/actions/workflows/ci.yml/badge.svg)](https://github.com/innobytestech/bflow/actions/workflows/ci.yml) [![Licencia](https://img.shields.io/badge/licencia-Apache%202.0-blue)](LICENSE) [![Go](https://img.shields.io/github/go-mod/go-version/innobytestech/bflow)](go.mod)
 
@@ -78,11 +78,11 @@ Cada comando imprime el siguiente paso; con `--json`, ese paso llega en `next`. 
 
 Cada tarea recorre un carril de fases; elige el carril según el tamaño del cambio. En cada gate, bflow le dice al agente qué hacer y a la persona qué decidir.
 
-![Carriles de bflow: full, light, plan y hotfix con sus fases](docs/img/carriles.svg)
+![Carriles de bflow: full, light, plan y hotfix con sus fases](docs/img/es/carriles.svg)
 
 Esto es lo que ve el agente en una gate (la del plan): una pregunta y el comando exacto de cada opción.
 
-![Salida de bflow status --json en la gate plan](docs/img/terminal.svg)
+![Salida de bflow status --json en la gate plan](docs/img/es/terminal.svg)
 
 ## Qué garantiza
 
@@ -101,7 +101,7 @@ Gates humanas fijas por carril: `full` tiene 5 (carril, discovery, spec, pregunt
 
 Hay dos mediciones. La del equipo (rc.9): 51 tareas terminadas en 6 repos, 48 de ellas del autor y 3 de otros devs, con calidad tras el merge todavía sin medir; la tabla y sus notas están en [Cifras del equipo](docs/es/por-que-y-rumbo.md#cifras-del-equipo). La de bflow construyendo bflow (90 tareas, corte al 2026-12-03): mediana de 49m de reloj, 17m de agente y 18m esperando a una persona; tabla por tarea en [Cifras](docs/es/cifras.md).
 
-![Medianas por tarea de bflow construyendo bflow](docs/img/metricas.svg)
+![Medianas por tarea de bflow construyendo bflow](docs/img/es/metricas.svg)
 
 No hay comparación con/sin bflow, y no es una promesa de ahorro. Para medir el tuyo: `bflow stats`.
 

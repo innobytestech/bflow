@@ -1,7 +1,7 @@
 # Memoria GH-243
 
 ## Mapa del repo
-- `scripts/readme-img/`: genera docs/img/*.svg con `go run ./scripts/readme-img`; lee banner.go, flow.DefaultLanes, terminal.json y `bflow stats --json`.
+- `scripts/readme-img/`: genera docs/img/{es,en}/*.svg con `go run ./scripts/readme-img`; lee banner.go, flow.DefaultLanes, terminal.json y `bflow stats --json`.
 - `scripts/readme-img/terminal.json`: fuente fija de terminal.svg (salida de status en carril plan).
 - `docs/img/`: SVG generados; no editar a mano.
 

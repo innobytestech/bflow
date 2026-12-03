@@ -1,6 +1,6 @@
 # Byteflow · `bflow`
 
-<p align="center"><img src="docs/img/banner.svg" alt="bflow by innobytes.tech" width="560"></p>
+<p align="center"><img src="docs/img/en/banner.svg" alt="bflow" width="560"></p>
 
 [![Release](https://img.shields.io/github/v/release/innobytestech/bflow)](https://github.com/innobytestech/bflow/releases/latest) [![CI](https://github.com/innobytestech/bflow/actions/workflows/ci.yml/badge.svg)](https://github.com/innobytestech/bflow/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE) [![Go](https://img.shields.io/github/go-mod/go-version/innobytestech/bflow)](go.mod)
 
@@ -78,11 +78,11 @@ Each command prints the next step; with `--json`, that step arrives in `next`. I
 
 Each task goes through a lane of phases; pick the lane by the size of the change. At each gate, bflow tells the agent what to do and the human what to decide.
 
-![bflow lanes: full, light, plan and hotfix with their phases](docs/img/carriles.svg)
+![bflow lanes: full, light, plan and hotfix with their phases](docs/img/en/carriles.svg)
 
 This is what the agent sees at a gate (the plan one): a question and the exact command for each option.
 
-![Output of bflow status --json at the plan gate](docs/img/terminal.svg)
+![Output of bflow status --json at the plan gate](docs/img/en/terminal.svg)
 
 ## What it guarantees
 
@@ -101,7 +101,7 @@ Fixed human gates per lane: `full` has 5 (lane, discovery, spec, product questio
 
 There are two benchmarks. The team benchmark (rc.9): 51 tasks completed across 6 repos, 48 by the author and 3 by other devs, with post-merge quality not yet measured; the table and notes are in [Team numbers](docs/en/why-and-roadmap.md#team-numbers). The benchmark of bflow building bflow (90 tasks, cutoff 2026-12-03): median 49m wall-clock time, 17m agent time, and 18m waiting for a human; per-task breakdown in [Numbers](docs/en/numbers.md).
 
-![Medians per task of bflow building bflow](docs/img/metricas.svg)
+![Medians per task of bflow building bflow](docs/img/en/metricas.svg)
 
 There is no comparison with/without bflow, and this is not a savings guarantee. To measure yours: `bflow stats`.
 
