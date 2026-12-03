@@ -55,7 +55,7 @@ func TestSharedProfileIgnoredWithGlobal(t *testing.T) {
 	if c, err := Load(dir); err != nil || !c.ProfileFromRepo {
 		t.Fatalf("antes de existir el global se usa el bloque: %v", err)
 	}
-	if err := SaveProfile("acme", map[string]any{"tracker": map[string]any{"adapter": "plane", "url": "https://plane.local", "workspace": "otro"}}); err != nil {
+	if err := SaveProfile("acme", map[string]any{"tracker": map[string]any{"adapter": "plane", "url": "https://plane.local", "workspace": "otro", "project": "API"}}); err != nil {
 		t.Fatal(err)
 	}
 	c, err := Load(dir)
