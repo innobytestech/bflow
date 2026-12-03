@@ -6,38 +6,38 @@
     "SessionStart": [
       {
         "matcher": "startup|resume|clear|compact",
-        "hooks": [{ "type": "command", "command": "bflow hook session-start", "timeout": 30 }]
+        "hooks": [{ "type": "command", "command": "command -v bflow >/dev/null 2>&1 || { echo '{\"systemMessage\": \"bflow no está instalado en esta máquina: instálalo (https://github.com/innobytestech/bflow#instalar) y corre bflow setup en el repo\"}'; exit 0; }; bflow hook session-start", "timeout": 30 }]
       }
     ],
     "PreToolUse": [
       {
         "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit|Read|Task|Agent",
-        "hooks": [{ "type": "command", "command": "bflow guard --reads", "timeout": 10 }]
+        "hooks": [{ "type": "command", "command": "command -v bflow >/dev/null 2>&1 || exit 0; bflow guard --reads", "timeout": 10 }]
       },
       {
         "matcher": "AskUserQuestion",
-        "hooks": [{ "type": "command", "command": "bflow hook notify", "timeout": 15 }]
+        "hooks": [{ "type": "command", "command": "command -v bflow >/dev/null 2>&1 || exit 0; bflow hook notify", "timeout": 15 }]
       }
     ],
     "Notification": [
-      { "hooks": [{ "type": "command", "command": "bflow hook notify", "timeout": 15 }] }
+      { "hooks": [{ "type": "command", "command": "command -v bflow >/dev/null 2>&1 || exit 0; bflow hook notify", "timeout": 15 }] }
     ],
     "PostToolUse": [
       {
         "matcher": "Bash",
-        "hooks": [{ "type": "command", "command": "bflow guard --post", "timeout": 10 }]
+        "hooks": [{ "type": "command", "command": "command -v bflow >/dev/null 2>&1 || exit 0; bflow guard --post", "timeout": 10 }]
       }
     ],
     "Stop": [
-      { "hooks": [{ "type": "command", "command": "bflow hook tokens", "timeout": 20 }] }
+      { "hooks": [{ "type": "command", "command": "command -v bflow >/dev/null 2>&1 || exit 0; bflow hook tokens", "timeout": 20 }] }
     ],
     "SubagentStop": [
-      { "hooks": [{ "type": "command", "command": "bflow hook tokens", "timeout": 20 }] },
+      { "hooks": [{ "type": "command", "command": "command -v bflow >/dev/null 2>&1 || exit 0; bflow hook tokens", "timeout": 20 }] },
       {
         "matcher": "bflow-.*",
-        "hooks": [{ "type": "command", "command": "bflow hook subagent-stop", "timeout": 20 }]
+        "hooks": [{ "type": "command", "command": "command -v bflow >/dev/null 2>&1 || exit 0; bflow hook subagent-stop", "timeout": 20 }]
       }
     ]
   },
-  "statusLine": { "type": "command", "command": "bflow statusline" }
+  "statusLine": { "type": "command", "command": "command -v bflow >/dev/null 2>&1 || exit 0; bflow statusline" }
 }

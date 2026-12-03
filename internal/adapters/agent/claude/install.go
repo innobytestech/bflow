@@ -364,10 +364,114 @@ const HookGuard = "command -v bflow >/dev/null 2>&1 ||"
 
 // IsBflowCommand dice si un comando de settings.json lo puso bflow, sea en su
 // forma vieja (`bflow ...`) o envuelto con HookGuard.
-func IsBflowCommand(s string) bool { return strings.HasPrefix(s, "bflow ") }
+func IsBflowCommand(s string) bool {
+	if strings.HasPrefix(s, "bflow ") {
+		return true
+	}
+	if !strings.HasPrefix(s, HookGuard) {
+		return false
+	}
+	i := strings.LastIndex(s, "; ")
+	return i >= 0 && strings.HasPrefix(s[i+2:], "bflow ")
+}
 
-// RemoveSettings quita de root/.claude/settings.json lo que puso bflow.
-func (Agent) RemoveSettings(root string) (changed bool, err error) { return false, nil }
+// RemoveSettings quita de root/.claude/settings.json lo que puso bflow y deja
+// lo del usuario; si el archivo queda en {} lo borra.
+func (Agent) RemoveSettings(root string) (changed bool, err error) {
+	p := filepath.Join(root, ".claude", "settings.json")
+	cur, err := os.ReadFile(p)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("no se pudo leer %s: %w", p, err)
+	}
+	doc, err := parseDoc(cur)
+	if err != nil || doc.kind != 'o' {
+		return false, fmt.Errorf("%s no es un objeto JSON válido", p)
+	}
+	if hooks := doc.get("hooks"); hooks != nil && hooks.kind == 'o' {
+		var keepEv []member
+		for _, ev := range hooks.mem {
+			if ev.val.kind != 'a' {
+				keepEv = append(keepEv, ev)
+				continue
+			}
+			var kept []*node
+			for _, e := range ev.val.arr {
+				if onlyBflow(e) {
+					changed = true
+					continue
+				}
+				before := len(e.get("hooks").arrOrNil())
+				dropBflow(e)
+				if len(e.get("hooks").arrOrNil()) != before {
+					changed = true
+				}
+				kept = append(kept, e)
+			}
+			if len(kept) > 0 {
+				ev.val.arr = kept
+				keepEv = append(keepEv, ev)
+			}
+		}
+		hooks.mem = keepEv
+		if len(keepEv) == 0 {
+			doc.del("hooks")
+		}
+	}
+	if perms := doc.get("permissions"); perms != nil && perms.kind == 'o' {
+		if allow := perms.get("allow"); allow != nil && allow.kind == 'a' {
+			var kept []*node
+			for _, a := range allow.arr {
+				if a.str() == "Bash(bflow *)" {
+					changed = true
+					continue
+				}
+				kept = append(kept, a)
+			}
+			allow.arr = kept
+			if len(kept) == 0 {
+				perms.del("allow")
+			}
+		}
+		if len(perms.mem) == 0 {
+			doc.del("permissions")
+		}
+	}
+	if sl := doc.get("statusLine"); sl != nil && sl.kind == 'o' && IsBflowCommand(sl.get("command").str()) {
+		doc.del("statusLine")
+		changed = true
+	}
+	if !changed {
+		return false, nil
+	}
+	if len(doc.mem) == 0 {
+		return true, os.Remove(p)
+	}
+	var b strings.Builder
+	doc.write(&b, 0)
+	b.WriteString("\n")
+	return true, writeAtomic(p, []byte(b.String()))
+}
+
+func (n *node) arrOrNil() []*node {
+	if n == nil {
+		return nil
+	}
+	return n.arr
+}
+
+func (n *node) del(key string) {
+	for i := range n.mem {
+		if n.mem[i].key == key {
+			n.mem = append(n.mem[:i], n.mem[i+1:]...)
+			return
+		}
+	}
+}
 
 // SkillDir es la carpeta de la skill de bflow en home.
-func (Agent) SkillDir(home string) (string, error) { return "", nil }
+func (Agent) SkillDir(home string) (string, error) {
+	return filepath.Dir(skillPath(home)), nil
+}

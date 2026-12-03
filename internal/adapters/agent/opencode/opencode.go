@@ -211,4 +211,4 @@ func writeAtomic(path string, data []byte) error {
 }
 
 // SkillDir es el comando /bflow instalado en home.
-func (Agent) SkillDir(home string) (string, error) { return "", nil }
+func (Agent) SkillDir(home string) (string, error) { return commandPath(home) }
