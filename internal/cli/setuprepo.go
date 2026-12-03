@@ -249,11 +249,13 @@ func setupEnvelope(c *Ctx, steps []setupStep, joined bool, agents []string) outp
 		}
 		fmt.Fprintf(&b, "%s %-11s %s\n", mark, s.Step, s.Detail)
 	}
-	data := map[string]any{"steps": steps, "failed": failed}
+	data := map[string]any{"steps": steps, "failed": failed, "joined": joined}
 	if root := config.FindRoot(c.Dir); root != "" {
 		if pending := uncommitted(root); len(pending) > 0 {
 			data["commit"] = pending
 			fmt.Fprintf(&b, "\ncommitea para que el equipo tenga lo mismo:\n  %s\n", strings.Join(pending, "\n  "))
+		} else if joined && failed == 0 {
+			fmt.Fprintf(&b, "\nsin cambios en archivos versionados\nlisto: %s\n", readyLine(agents))
 		}
 	}
 	env := output.OK("setup", data, nil)
