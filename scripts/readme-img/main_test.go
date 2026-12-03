@@ -165,11 +165,7 @@ func TestRunWritesOneSetPerLanguage(t *testing.T) {
 	if err := os.WriteFile(fake, []byte("#!/bin/sh\necho '{\"data\":{\"tasks\":[]}}'\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	wd, _ := os.Getwd()
-	if err := os.Chdir(filepath.Join("..", "..")); err != nil {
-		t.Fatal(err)
-	}
-	defer os.Chdir(wd)
+	t.Chdir(filepath.Join("..", ".."))
 	out := filepath.Join(root, "img")
 	if err := run(fake, out); err != nil {
 		t.Fatal(err)
