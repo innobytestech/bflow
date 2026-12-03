@@ -111,7 +111,7 @@ func TestHooksWithBflowKeepExit(t *testing.T) {
 	if code != 2 || !strings.Contains(errOut, "dev") {
 		t.Errorf("el guard sigue bloqueando con exit 2 y su mensaje: %d %q", code, errOut)
 	}
-	out, errOut, code = shRun(t, sh, path, r.dir, preToolUse(r.dir, "Bash", map[string]any{"command": "go test ./..."}), guard)
+	out, errOut, code := shRun(t, sh, path, r.dir, preToolUse(r.dir, "Bash", map[string]any{"command": "go test ./..."}), guard)
 	if code != 0 || out != "" || errOut != "" {
 		t.Errorf("lo permitido sigue en silencio: %d %q %q", code, out, errOut)
 	}
