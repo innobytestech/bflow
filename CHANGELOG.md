@@ -4,6 +4,8 @@ Los cambios de bflow que ve quien lo usa. Las versiones siguen [semver](https://
 
 ## Sin publicar
 
+## v0.3.0 (2026-12-03)
+
 ### Agregado
 
 - **`bflow stats --json` trae `done_at`.** Cada tarea en done lleva la marca de tiempo del evento que la dejó ahí; las que no están en done no lo traen. Es aditivo: los consumidores que ignoran claves nuevas no cambian. Ver [consumer changelog](specs/GH-243-readme-con-imagenes-y-metricas-docs-y-sitio-al/consumer-changelog.md).
