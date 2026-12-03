@@ -403,3 +403,17 @@ func TestComputeNoRepro(t *testing.T) {
 		t.Errorf("sin aprobar no hay motivo: %q", none.NoRepro)
 	}
 }
+
+func TestDoneAtIsTheClosingEvent(t *testing.T) {
+	open := Compute("T-1", []store.Entry{e(0, "start", flow.Backlog, flow.Implementing)}, at(90))
+	if !open.DoneAt.IsZero() {
+		t.Errorf("una tarea abierta no tiene done_at: %v", open.DoneAt)
+	}
+	st := Compute("T-1", []store.Entry{
+		e(0, "start", flow.Backlog, flow.Implementing),
+		e(20, "approve", flow.Implementing, flow.Done),
+	}, at(500))
+	if !st.DoneAt.Equal(at(20)) {
+		t.Errorf("done_at = %v, quiero %v", st.DoneAt, at(20))
+	}
+}

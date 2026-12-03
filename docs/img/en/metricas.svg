@@ -2,7 +2,7 @@
 <rect width="640" height="290" rx="10" fill="#0d1117"/>
 <g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13">
 <text x="30" y="36" font-size="18" font-weight="bold" fill="#e6edf3">bflow building bflow</text>
-<text x="30" y="58" fill="#8b949e">median per task · done tasks only · 90 tasks · 2026-12-03</text>
+<text x="30" y="58" fill="#8b949e">median per task · done tasks only · 90 tasks · </text>
 <text x="30" y="96" fill="#e6edf3">Total time</text>
 <rect x="120" y="80" width="340" height="24" rx="4" fill="#6e7681"/>
 <text x="470" y="96" fill="#e6edf3">49m</text>

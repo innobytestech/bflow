@@ -97,7 +97,7 @@ func run(bin, out string) error {
 			"banner.svg":   bannerSVG(logo, word),
 			"carriles.svg": lanesSVG(flow.DefaultConfig(), l),
 			"terminal.svg": termSVG,
-			"metricas.svg": metricsSVG(m, l, time.Now().Format("2006-01-02")),
+			"metricas.svg": metricsSVG(m, l, m.Date),
 		}
 		dir := filepath.Join(out, l.dir)
 		if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -368,17 +368,20 @@ type metrics struct {
 	TotalNs, AgentNs, HumanNs int64
 	NewTokens                 int64
 	WithRejections            int
+	// Date es el día de la última tarea done que entra en las medianas; vacío sin tareas.
+	Date string
 }
 
 type statsOut struct {
 	Data struct {
 		Tasks []struct {
-			Phase      string `json:"phase"`
-			AgentNs    int64  `json:"agent_ns"`
-			HumanNs    int64  `json:"human_ns"`
-			TotalNs    int64  `json:"total_ns"`
-			Rejections int    `json:"rejections"`
-			Rounds     int    `json:"rounds"`
+			Phase      string    `json:"phase"`
+			DoneAt     time.Time `json:"done_at"`
+			AgentNs    int64     `json:"agent_ns"`
+			HumanNs    int64     `json:"human_ns"`
+			TotalNs    int64     `json:"total_ns"`
+			Rejections int       `json:"rejections"`
+			Rounds     int       `json:"rounds"`
 			Tokens     struct {
 				Input      int64 `json:"input"`
 				Output     int64 `json:"output"`
@@ -398,9 +401,13 @@ func computeMetrics(raw []byte) (metrics, error) {
 	}
 	var total, agent, human, tok []int64
 	var m metrics
+	var latest time.Time
 	for _, t := range s.Data.Tasks {
 		if t.Phase != "done" {
 			continue
+		}
+		if t.DoneAt.After(latest) {
+			latest = t.DoneAt
 		}
 		total = append(total, t.TotalNs)
 		agent = append(agent, t.AgentNs)
@@ -412,6 +419,9 @@ func computeMetrics(raw []byte) (metrics, error) {
 	}
 	if len(total) == 0 {
 		return m, nil
+	}
+	if !latest.IsZero() {
+		m.Date = latest.UTC().Format("2006-01-02")
 	}
 	m.Tasks, m.TotalNs, m.AgentNs, m.HumanNs, m.NewTokens = len(total), median(total), median(agent), median(human), median(tok)
 	return m, nil

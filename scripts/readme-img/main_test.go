@@ -113,10 +113,10 @@ func TestTerminalSVGErrors(t *testing.T) {
 
 func TestMetrics(t *testing.T) {
 	raw := `{"data":{"tasks":[
-	{"phase":"done","agent_ns":60000000000,"human_ns":120000000000,"total_ns":180000000000,"rejections":1,"tokens":{"input":1,"output":2,"cache_write":3}},
-	{"phase":"done","agent_ns":180000000000,"human_ns":60000000000,"total_ns":240000000000,"rounds":2,"tokens":{"input":10,"output":20,"cache_write":30}},
+	{"phase":"done","done_at":"2026-12-01T10:00:00Z","agent_ns":60000000000,"human_ns":120000000000,"total_ns":180000000000,"rejections":1,"tokens":{"input":1,"output":2,"cache_write":3}},
+	{"phase":"done","done_at":"2026-12-02T23:30:00Z","agent_ns":180000000000,"human_ns":60000000000,"total_ns":240000000000,"rounds":2,"tokens":{"input":10,"output":20,"cache_write":30}},
 	{"phase":"done","agent_ns":120000000000,"human_ns":0,"total_ns":120000000000,"tokens":{"input":100,"output":0,"cache_write":0}},
-	{"phase":"implementing","agent_ns":999999999999,"human_ns":1,"total_ns":1,"rejections":9,"tokens":{"input":999999}}]}}`
+	{"phase":"implementing","done_at":"2026-12-09T00:00:00Z","agent_ns":999999999999,"human_ns":1,"total_ns":1,"rejections":9,"tokens":{"input":999999}}]}}`
 	m, err := computeMetrics([]byte(raw))
 	if err != nil {
 		t.Fatal(err)
@@ -124,8 +124,14 @@ func TestMetrics(t *testing.T) {
 	if m.Tasks != 3 || m.AgentNs != 120e9 || m.HumanNs != 60e9 || m.TotalNs != 180e9 || m.NewTokens != 60 || m.WithRejections != 2 {
 		t.Errorf("medianas inesperadas: %+v", m)
 	}
+	if m.Date != "2026-12-02" {
+		t.Errorf("la fecha debe ser la de la última tarea done: %q", m.Date)
+	}
 	for _, l := range langs {
-		s := metricsSVG(m, l, "2026-12-03")
+		s := metricsSVG(m, l, m.Date)
+		if !strings.Contains(s, "2026-12-02") {
+			t.Errorf("%s: falta la fecha de la última tarea done", l.dir)
+		}
 		validXML(t, "metricas.svg", s)
 		for _, want := range []string{l.total, l.agent, l.human, l.tokens, l.withRejections, l.metOnlyDone, "2 / 3"} {
 			if !strings.Contains(s, want) {
@@ -147,7 +153,10 @@ func TestMetricsWithoutDoneTasksAreZero(t *testing.T) {
 	if err != nil || m != (metrics{}) {
 		t.Errorf("stats vacío: %+v %v", m, err)
 	}
-	validXML(t, "metricas.svg", metricsSVG(m, langs[1], "2026-12-03"))
+	if m.Date != "" || strings.Contains(metricsSVG(m, langs[1], m.Date), "· ·") {
+		t.Errorf("sin tareas done no hay fecha")
+	}
+	validXML(t, "metricas.svg", metricsSVG(m, langs[1], m.Date))
 }
 
 func TestMetricsBadJSON(t *testing.T) {

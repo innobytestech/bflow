@@ -84,19 +84,21 @@ type PhaseStats struct {
 
 // TaskStats son las métricas de una tarea.
 type TaskStats struct {
-	ID              string        `json:"id"`
-	Phase           flow.Phase    `json:"phase"`
-	Phases          []PhaseStats  `json:"phases"`
-	Agent           time.Duration `json:"agent_ns"`
-	Human           time.Duration `json:"human_ns"`
-	Blocked         time.Duration `json:"blocked_ns"`
-	Total           time.Duration `json:"total_ns"`
-	Rejections      int           `json:"rejections"`
-	Rounds          int           `json:"rounds"`
-	Decisions       int           `json:"decisions"`
-	Splits          int           `json:"splits"`
-	Tokens          Usage         `json:"tokens"`
-	TokensAvailable bool          `json:"tokens_available"`
+	ID      string        `json:"id"`
+	Phase   flow.Phase    `json:"phase"`
+	Phases  []PhaseStats  `json:"phases"`
+	Agent   time.Duration `json:"agent_ns"`
+	Human   time.Duration `json:"human_ns"`
+	Blocked time.Duration `json:"blocked_ns"`
+	Total   time.Duration `json:"total_ns"`
+	// DoneAt es el instante en que la tarea llegó a done; cero si no está en done.
+	DoneAt          time.Time `json:"done_at,omitzero"`
+	Rejections      int       `json:"rejections"`
+	Rounds          int       `json:"rounds"`
+	Decisions       int       `json:"decisions"`
+	Splits          int       `json:"splits"`
+	Tokens          Usage     `json:"tokens"`
+	TokensAvailable bool      `json:"tokens_available"`
 	// ClosedOutside es el motivo ("tracker" | "pr") si la tarea se cerró
 	// porque se terminó fuera de esta copia.
 	ClosedOutside string `json:"closed_outside,omitempty"`
@@ -265,6 +267,9 @@ func Compute(id string, entries []store.Entry, now time.Time) TaskStats {
 	}
 	add(now)
 	st.Phase = cur
+	if cur == flow.Done && started {
+		st.DoneAt = last
+	}
 	st.Total = st.Agent + st.Human + st.Blocked
 
 	order := append(append([]flow.Phase{flow.Backlog}, flow.Order...), flow.Blocked)
