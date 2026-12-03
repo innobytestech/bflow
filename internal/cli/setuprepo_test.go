@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -46,5 +47,20 @@ func TestUncommittedKeepsFirstPath(t *testing.T) {
 	want := []string{".claude/agents/a.md", "AGENTS.md"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("uncommitted = %q, quiero %q", got, want)
+	}
+}
+
+func TestSetupEnvelopeJoinedWarnDoctorIsReady(t *testing.T) {
+	dir := t.TempDir()
+	cmd := exec.Command("git", "init", "-q")
+	cmd.Dir = dir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v %s", err, out)
+	}
+	c := &Ctx{Env: &Env{Dir: dir}}
+	steps := []setupStep{{Step: "doctor", Status: "warn", Detail: "arranque lento"}}
+	env := setupEnvelope(c, steps, true, []string{"claude"})
+	if env.ExitCode() != 0 || !strings.Contains(env.Text, "sin cambios en archivos versionados") || !strings.Contains(env.Text, "listo:") {
+		t.Errorf("un warn del doctor no impide el listo: %q", env.Text)
 	}
 }

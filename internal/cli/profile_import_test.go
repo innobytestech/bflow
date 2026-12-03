@@ -112,6 +112,21 @@ func TestProfileImportExistsNeedsForce(t *testing.T) {
 	}
 }
 
+func TestProfileImportForceReplacesWholeProfile(t *testing.T) {
+	env := profileEnv(t)
+	if err := config.SaveProfile("acme", map[string]any{"tracker": map[string]any{"adapter": "plane", "url": "https://plane.local", "workspace": "otro", "project": "VIEJO"}}); err != nil {
+		t.Fatal(err)
+	}
+	file := writeIn(t, env.Dir, "otro.yaml", importRepoFile)
+	if code, out, raw := runJSON(t, env, "profile", "import", file, "--force"); code != 0 || out["code"] != "profile_saved" {
+		t.Fatalf("--force: %d %s", code, raw)
+	}
+	ps, _ := config.LoadProfiles()
+	if ps["acme"].Tracker.Project != "" || ps["acme"].Tracker.URL != "https://plane.acme.dev" {
+		t.Errorf("--force reemplaza, no fusiona: %+v", ps["acme"].Tracker)
+	}
+}
+
 func TestProfileImportRejectsURL(t *testing.T) {
 	env := profileEnv(t)
 	for _, arg := range []string{"https://example.com/bflow.yaml", "http://example.com/p.yaml"} {

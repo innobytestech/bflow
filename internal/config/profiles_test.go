@@ -87,3 +87,23 @@ func TestSetRepoProfileKeepsComments(t *testing.T) {
 		t.Errorf("sin archivo: %q", b)
 	}
 }
+
+func TestReplaceProfile(t *testing.T) {
+	t.Setenv("BFLOW_CONFIG_HOME", t.TempDir())
+	if err := SaveProfile("acme", map[string]any{"tracker": map[string]any{"adapter": "plane", "url": "https://p", "workspace": "w", "project": "API"}, "vcs": map[string]any{"base_branch": "dev"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ReplaceProfile("acme", map[string]any{"tracker": map[string]any{"adapter": "plane", "url": "https://q", "workspace": "w"}}); err != nil {
+		t.Fatal(err)
+	}
+	ps, err := LoadProfiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := ps["acme"]; p.Tracker.URL != "https://q" || p.Tracker.Project != "" || p.VCS.BaseBranch != "" {
+		t.Errorf("reemplaza el perfil completo: %+v", p)
+	}
+	if err := ReplaceProfile("x", map[string]any{"tracker": map[string]any{"token": "s"}}); err == nil {
+		t.Error("un perfil no guarda secretos")
+	}
+}
