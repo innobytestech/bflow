@@ -267,7 +267,6 @@ func setupEnvelope(c *Ctx, steps []setupStep, joined bool, agents []string) outp
 	return env
 }
 
-// readyLine es el cierre de setup en modo joined, según las herramientas del repo.
 func readyLine(agents []string) string {
 	var tools []string
 	for _, a := range agents {
