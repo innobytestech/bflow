@@ -107,7 +107,7 @@ func TestHooksWithBflowKeepExit(t *testing.T) {
 	if !strings.HasPrefix(guard, "command -v bflow >/dev/null 2>&1 ||") {
 		t.Fatalf("el hook del guard va envuelto: %q", guard)
 	}
-	out, errOut, code := shRun(t, sh, path, r.dir, preToolUse(r.dir, "Bash", map[string]any{"command": "git push origin dev"}), guard)
+	_, errOut, code := shRun(t, sh, path, r.dir, preToolUse(r.dir, "Bash", map[string]any{"command": "git push origin dev"}), guard)
 	if code != 2 || !strings.Contains(errOut, "dev") {
 		t.Errorf("el guard sigue bloqueando con exit 2 y su mensaje: %d %q", code, errOut)
 	}
