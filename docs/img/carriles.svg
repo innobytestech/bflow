@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1238" height="304" viewBox="0 0 1238 304" role="img" aria-label="Carriles de bflow y sus fases">
+<rect width="1238" height="304" rx="10" fill="#0d1117"/>
+<g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13">
+<text x="30" y="38" font-size="18" font-weight="bold" fill="#e6edf3">Carriles y fases</text>
+<text x="30" y="89" font-weight="bold" fill="#38B6FF">full</text>
+<rect x="120" y="70" width="112" height="28" rx="6" fill="#161b22" stroke="#38B6FF"/>
+<text x="176" y="89" text-anchor="middle" fill="#e6edf3">discovery</text>
+<rect x="242" y="70" width="112" height="28" rx="6" fill="#161b22" stroke="#38B6FF"/>
+<text x="298" y="89" text-anchor="middle" fill="#e6edf3">spec</text>
+<rect x="364" y="70" width="112" height="28" rx="6" fill="#161b22" stroke="#38B6FF"/>
+<text x="420" y="89" text-anchor="middle" fill="#e6edf3">contract</text>
+<rect x="486" y="70" width="112" height="28" rx="6" fill="#161b22" stroke="#38B6FF"/>
+<text x="542" y="89" text-anchor="middle" fill="#e6edf3">implementing</text>
+<rect x="608" y="70" width="112" height="28" rx="6" fill="#161b22" stroke="#38B6FF"/>
+<text x="664" y="89" text-anchor="middle" fill="#e6edf3">quality</text>
+<rect x="730" y="70" width="112" height="28" rx="6" fill="#161b22" stroke="#38B6FF"/>
+<text x="786" y="89" text-anchor="middle" fill="#e6edf3">documenting</text>
+<rect x="852" y="70" width="112" height="28" rx="6" fill="#161b22" stroke="#38B6FF"/>
+<text x="908" y="89" text-anchor="middle" fill="#e6edf3">walkthrough</text>
+<rect x="974" y="70" width="112" height="28" rx="6" fill="#161b22" stroke="#38B6FF"/>
+<text x="1030" y="89" text-anchor="middle" fill="#e6edf3">in_review</text>
+<rect x="1096" y="70" width="112" height="28" rx="6" fill="#1B2CF2" stroke="#38B6FF"/>
+<text x="1152" y="89" text-anchor="middle" fill="#e6edf3">done</text>
+<text x="30" y="145" font-weight="bold" fill="#38B6FF">light</text>
+<rect x="120" y="126" width="112" height="28" rx="6" fill="#161b22" stroke="#38B6FF"/>
+<text x="176" y="145" text-anchor="middle" fill="#e6edf3">spec</text>
+<rect x="242" y="126" width="112" height="28" rx="6" fill="#161b22" stroke="#38B6FF"/>
+<text x="298" y="145" text-anchor="middle" fill="#e6edf3">implementing</text>
+<rect x="364" y="126" width="112" height="28" rx="6" fill="#161b22" stroke="#38B6FF"/>
+<text x="420" y="145" text-anchor="middle" fill="#e6edf3">quality</text>
+<rect x="486" y="126" width="112" height="28" rx="6" fill="#161b22" stroke="#38B6FF"/>
+<text x="542" y="145" text-anchor="middle" fill="#e6edf3">documenting</text>
+<rect x="608" y="126" width="112" height="28" rx="6" fill="#161b22" stroke="#38B6FF"/>
+<text x="664" y="145" text-anchor="middle" fill="#e6edf3">walkthrough</text>
+<rect x="730" y="126" width="112" height="28" rx="6" fill="#161b22" stroke="#38B6FF"/>
+<text x="786" y="145" text-anchor="middle" fill="#e6edf3">in_review</text>
+<rect x="852" y="126" width="112" height="28" rx="6" fill="#1B2CF2" stroke="#38B6FF"/>
+<text x="908" y="145" text-anchor="middle" fill="#e6edf3">done</text>
+<text x="30" y="201" font-weight="bold" fill="#38B6FF">plan</text>
+<rect x="120" y="182" width="112" height="28" rx="6" fill="#161b22" stroke="#38B6FF"/>
+<text x="176" y="201" text-anchor="middle" fill="#e6edf3">plan</text>
+<rect x="242" y="182" width="112" height="28" rx="6" fill="#161b22" stroke="#38B6FF"/>
+<text x="298" y="201" text-anchor="middle" fill="#e6edf3">implementing</text>
+<rect x="364" y="182" width="112" height="28" rx="6" fill="#161b22" stroke="#38B6FF"/>
+<text x="420" y="201" text-anchor="middle" fill="#e6edf3">quality</text>
+<rect x="486" y="182" width="112" height="28" rx="6" fill="#161b22" stroke="#38B6FF"/>
+<text x="542" y="201" text-anchor="middle" fill="#e6edf3">documenting</text>
+<rect x="608" y="182" width="112" height="28" rx="6" fill="#161b22" stroke="#38B6FF"/>
+<text x="664" y="201" text-anchor="middle" fill="#e6edf3">walkthrough</text>
+<rect x="730" y="182" width="112" height="28" rx="6" fill="#161b22" stroke="#38B6FF"/>
+<text x="786" y="201" text-anchor="middle" fill="#e6edf3">in_review</text>
+<rect x="852" y="182" width="112" height="28" rx="6" fill="#1B2CF2" stroke="#38B6FF"/>
+<text x="908" y="201" text-anchor="middle" fill="#e6edf3">done</text>
+<text x="30" y="257" font-weight="bold" fill="#38B6FF">hotfix</text>
+<rect x="120" y="238" width="112" height="28" rx="6" fill="#161b22" stroke="#38B6FF"/>
+<text x="176" y="257" text-anchor="middle" fill="#e6edf3">implementing</text>
+<rect x="242" y="238" width="112" height="28" rx="6" fill="#161b22" stroke="#38B6FF"/>
+<text x="298" y="257" text-anchor="middle" fill="#e6edf3">quality</text>
+<rect x="364" y="238" width="112" height="28" rx="6" fill="#161b22" stroke="#38B6FF"/>
+<text x="420" y="257" text-anchor="middle" fill="#e6edf3">documenting</text>
+<rect x="486" y="238" width="112" height="28" rx="6" fill="#161b22" stroke="#38B6FF"/>
+<text x="542" y="257" text-anchor="middle" fill="#e6edf3">walkthrough</text>
+<rect x="608" y="238" width="112" height="28" rx="6" fill="#161b22" stroke="#38B6FF"/>
+<text x="664" y="257" text-anchor="middle" fill="#e6edf3">in_review</text>
+<rect x="730" y="238" width="112" height="28" rx="6" fill="#1B2CF2" stroke="#38B6FF"/>
+<text x="786" y="257" text-anchor="middle" fill="#e6edf3">done</text>
+</g>
+</svg>

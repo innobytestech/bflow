@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="716" height="182" viewBox="0 0 716 182" role="img" aria-label="Salida de bflow en la gate plan">
+<rect width="716" height="182" rx="10" fill="#0d1117"/>
+<g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13.5" xml:space="preserve">
+<text x="30" y="38" fill="#8b949e">$ bflow status LOCAL-1 --json</text>
+<text x="30" y="60" fill="#e6edf3">tarea LOCAL-1 · carril plan · fase plan · gate plan</text>
+<text x="30" y="82" fill="#38B6FF">next.action  ask (gate plan)</text>
+<text x="30" y="104" fill="#e6edf3">pregunta Arma el plan con el humano (modo plan de tu herramienta o bflow-planner).</text>
+<text x="30" y="126" fill="#e6edf3">          Cuando lo apruebe, pásalo completo por stdin.</text>
+<text x="30" y="148" fill="#7ee787">-&gt; Aprobar el plan:  bflow approve LOCAL-1 --gate plan --stdin</text>
+</g>
+</svg>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="792" height="222" viewBox="0 0 792 222" role="img" aria-label="bflow by innobytes.tech">
+<rect width="792" height="222" rx="10" fill="#0d1117"/>
+<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="30" y1="0" x2="762" y2="0"><stop offset="0" stop-color="#1B2CF2"/><stop offset="1" stop-color="#38B6FF"/></linearGradient></defs>
+<g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="20" fill="url(#g)" xml:space="preserve">
+<text x="30" y="40" textLength="732" lengthAdjust="spacing">      • ━━━━      ██████╗ ███████╗██╗      ██████╗ ██╗    ██╗</text>
+<text x="30" y="62" textLength="732" lengthAdjust="spacing">       ━━━━━━━    ██╔══██╗██╔════╝██║     ██╔═══██╗██║    ██║</text>
+<text x="30" y="84" textLength="732" lengthAdjust="spacing">  • ━━━━━━━━━━━   ██████╔╝█████╗  ██║     ██║   ██║██║ █╗ ██║</text>
+<text x="30" y="106" textLength="732" lengthAdjust="spacing"> ━━━━━━━━━━━━━━━  ██╔══██╗██╔══╝  ██║     ██║   ██║██║███╗██║</text>
+<text x="30" y="128" textLength="732" lengthAdjust="spacing">  • ━━━━━━━━━━━━  ██████╔╝██║     ███████╗╚██████╔╝╚███╔███╔╝</text>
+<text x="30" y="150" textLength="720" lengthAdjust="spacing">                  ╚═════╝ ╚═╝     ╚══════╝ ╚═════╝  ╚══╝╚══╝</text>
+</g>
+<text x="30" y="198" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="15" fill="#e6edf3">by innobytes.tech · flow engine Spec-Driven Development</text>
+</svg>

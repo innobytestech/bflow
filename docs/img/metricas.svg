@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="230" viewBox="0 0 640 230" role="img" aria-label="Medianas por tarea de bflow construyendo bflow">
+<rect width="640" height="230" rx="10" fill="#0d1117"/>
+<g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13">
+<text x="30" y="36" font-size="18" font-weight="bold" fill="#e6edf3">bflow construyendo bflow</text>
+<text x="30" y="58" fill="#8b949e">mediana por tarea · 90 tareas terminadas · 2026-12-03</text>
+<text x="30" y="100" fill="#e6edf3">Agente</text>
+<rect x="110" y="84" width="341" height="24" rx="4" fill="#1B2CF2"/>
+<text x="461" y="100" fill="#e6edf3">17m</text>
+<text x="30" y="140" fill="#e6edf3">Persona</text>
+<rect x="110" y="124" width="360" height="24" rx="4" fill="#38B6FF"/>
+<text x="480" y="140" fill="#e6edf3">18m</text>
+<text x="30" y="190" fill="#e6edf3">Tiempo total: 49m · Tokens nuevos por tarea: 241.4k</text>
+</g>
+</svg>

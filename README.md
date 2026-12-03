@@ -1,10 +1,14 @@
 # Byteflow · `bflow`
 
+<p align="center"><img src="docs/img/banner.svg" alt="bflow by innobytes.tech" width="560"></p>
+
+[![Release](https://img.shields.io/github/v/release/innobytestech/bflow)](https://github.com/innobytestech/bflow/releases/latest) [![CI](https://github.com/innobytestech/bflow/actions/workflows/ci.yml/badge.svg)](https://github.com/innobytestech/bflow/actions/workflows/ci.yml) [![Licencia](https://img.shields.io/badge/licencia-Apache%202.0-blue)](LICENSE) [![Go](https://img.shields.io/github/go-mod/go-version/innobytestech/bflow)](go.mod)
+
 > 🌐 **Language / Idioma:** **Español** · [English](README.en.md)
 
 **Motor de flujo Spec-Driven Development para trabajar con agentes de IA.** Un solo binario en Go que lleva cada tarea de la idea al PR mergeado (discovery, spec, implementación, revisión, walkthrough; en el carril full, también un contrato de pruebas de aceptación que se congela antes del código), decide las transiciones, habla con tu tracker y con git, y le dice al agente exactamente qué hacer después, en pocas líneas de JSON.
 
-> Estado: **v0.2.0**. Funciona de punta a punta con el tracker local, Plane y GitHub, y con Claude Code y OpenCode como agente o con cualquier otra herramienta de IA mediante `bflow prompt`. La API de comandos puede cambiar antes de la 1.0. Si lo vas a probar, empieza por [cómo probar y reportar](docs/es/como-probar-y-reportar.md).
+> Estado: **v0.3.0**. Funciona de punta a punta con el tracker local, Plane y GitHub, y con Claude Code y OpenCode como agente o con cualquier otra herramienta de IA mediante `bflow prompt`. La API de comandos puede cambiar antes de la 1.0. Si lo vas a probar, empieza por [cómo probar y reportar](docs/es/como-probar-y-reportar.md).
 
 ---
 
@@ -70,6 +74,16 @@ bflow status
 
 Cada comando imprime el siguiente paso; con `--json`, ese paso llega en `next`. En la práctica le dices a tu agente "qué sigue" y él lo corre. Para conectar Plane o GitHub: [Configuración](docs/es/configuracion.md).
 
+## El flujo
+
+Cada tarea recorre un carril de fases; elige el carril según el tamaño del cambio. En cada gate, bflow le dice al agente qué hacer y a la persona qué decidir.
+
+![Carriles de bflow: full, light, plan y hotfix con sus fases](docs/img/carriles.svg)
+
+Esto es lo que ve el agente en una gate (la del plan): una pregunta y el comando exacto de cada opción.
+
+![Salida de bflow status --json en la gate plan](docs/img/terminal.svg)
+
 ## Qué garantiza
 
 Lo que vive en el CLI se cumple con cualquier herramienta (el estado y las gates los maneja bflow, `DONE` exige un check verde, las pruebas del contrato no cambian). Lo que depende de hooks, solo donde hay hooks (Claude Code y OpenCode): bloquear `git reset --hard`, push forzado, `.env` y `.bflow/`. bflow no garantiza la calidad del código ni contiene a un agente malintencionado. La tabla completa: [Conceptos](docs/es/conceptos.md#qué-garantiza-y-qué-no).
@@ -85,13 +99,15 @@ Gates humanas fijas por carril: `full` tiene 5 (carril, discovery, spec, pregunt
 
 ## Cifras reales
 
-Hay dos mediciones. La del equipo (rc.9): 51 tareas terminadas en 6 repos, 48 de ellas del autor y 3 de otros devs, con calidad tras el merge todavía sin medir; la tabla y sus notas están en [Cifras del equipo](docs/es/por-que-y-rumbo.md#cifras-del-equipo). La de bflow construyendo bflow (58 tareas, corte al 2026-10-16): mediana de 33m de reloj, 14m de agente y 15m esperando a una persona; tabla por tarea en [Cifras](docs/es/cifras.md).
+Hay dos mediciones. La del equipo (rc.9): 51 tareas terminadas en 6 repos, 48 de ellas del autor y 3 de otros devs, con calidad tras el merge todavía sin medir; la tabla y sus notas están en [Cifras del equipo](docs/es/por-que-y-rumbo.md#cifras-del-equipo). La de bflow construyendo bflow (90 tareas, corte al 2026-12-03): mediana de 49m de reloj, 17m de agente y 18m esperando a una persona; tabla por tarea en [Cifras](docs/es/cifras.md).
+
+![Medianas por tarea de bflow construyendo bflow](docs/img/metricas.svg)
 
 No hay comparación con/sin bflow, y no es una promesa de ahorro. Para medir el tuyo: `bflow stats`.
 
 ## Rumbo
 
-Hoy: v0.2.0. Previsto: [mejoras pendientes de v0.1.0](https://github.com/innobytestech/bflow/milestone/8); [Bloque 2 · Difusión](https://github.com/innobytestech/bflow/milestone/6); [Bloque 3 · Después de publicar](https://github.com/innobytestech/bflow/milestone/7); y la 1.0 con la API de comandos estable. El criterio de cada hito: [Por qué y rumbo](docs/es/por-que-y-rumbo.md#rumbo).
+Hoy: v0.3.0. Previsto: [mejoras pendientes de v0.1.0](https://github.com/innobytestech/bflow/milestone/8); [Bloque 2 · Difusión](https://github.com/innobytestech/bflow/milestone/6); [Bloque 3 · Después de publicar](https://github.com/innobytestech/bflow/milestone/7); y la 1.0 con la API de comandos estable. El criterio de cada hito: [Por qué y rumbo](docs/es/por-que-y-rumbo.md#rumbo).
 
 ## Documentación
 

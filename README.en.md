@@ -1,10 +1,14 @@
 # Byteflow · `bflow`
 
+<p align="center"><img src="docs/img/banner.svg" alt="bflow by innobytes.tech" width="560"></p>
+
+[![Release](https://img.shields.io/github/v/release/innobytestech/bflow)](https://github.com/innobytestech/bflow/releases/latest) [![CI](https://github.com/innobytestech/bflow/actions/workflows/ci.yml/badge.svg)](https://github.com/innobytestech/bflow/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE) [![Go](https://img.shields.io/github/go-mod/go-version/innobytestech/bflow)](go.mod)
+
 > 🌐 **Language / Idioma:** [Español](README.md) · **English**
 
 **Spec-Driven Development workflow engine for AI agents.** A single Go binary that takes each task from idea to merged PR (discovery, spec, implementation, review, walkthrough; in the full lane, also an acceptance test contract frozen before code), decides transitions, speaks to your tracker and git, and tells the agent exactly what to do next in a few lines of JSON.
 
-> Status: **v0.2.0**. Works end-to-end with the local tracker, Plane, and GitHub, and with Claude Code and OpenCode as agents or any other AI tool through `bflow prompt`. The command API may change before 1.0. If you are going to test it, start with [how to test and report](docs/en/how-to-test-and-report.md).
+> Status: **v0.3.0**. Works end-to-end with the local tracker, Plane, and GitHub, and with Claude Code and OpenCode as agents or any other AI tool through `bflow prompt`. The command API may change before 1.0. If you are going to test it, start with [how to test and report](docs/en/how-to-test-and-report.md).
 
 ---
 
@@ -70,6 +74,16 @@ bflow status
 
 Each command prints the next step; with `--json`, that step arrives in `next`. In practice, you tell your agent "what's next" and it runs it. To connect Plane or GitHub: [Configuration](docs/en/configuration.md).
 
+## The flow
+
+Each task goes through a lane of phases; pick the lane by the size of the change. At each gate, bflow tells the agent what to do and the human what to decide.
+
+![bflow lanes: full, light, plan and hotfix with their phases](docs/img/carriles.svg)
+
+This is what the agent sees at a gate (the plan one): a question and the exact command for each option.
+
+![Output of bflow status --json at the plan gate](docs/img/terminal.svg)
+
 ## What it guarantees
 
 What lives in the CLI is enforced with any tool (state and gates are managed by bflow, `DONE` requires a green check, contract tests cannot change). What depends on hooks only applies where hooks exist (Claude Code and OpenCode): blocking `git reset --hard`, force push, `.env`, and `.bflow/`. bflow does not guarantee code quality or contain a malicious agent. Full table: [Concepts](docs/en/concepts.md#what-it-guarantees-and-what-it-does-not).
@@ -85,13 +99,15 @@ Fixed human gates per lane: `full` has 5 (lane, discovery, spec, product questio
 
 ## Real numbers
 
-There are two benchmarks. The team benchmark (rc.9): 51 tasks completed across 6 repos, 48 by the author and 3 by other devs, with post-merge quality not yet measured; the table and notes are in [Team numbers](docs/en/why-and-roadmap.md#team-numbers). The benchmark of bflow building bflow (58 tasks, cutoff 2026-10-16): median 33m wall-clock time, 14m agent time, and 15m waiting for a human; per-task breakdown in [Numbers](docs/en/numbers.md).
+There are two benchmarks. The team benchmark (rc.9): 51 tasks completed across 6 repos, 48 by the author and 3 by other devs, with post-merge quality not yet measured; the table and notes are in [Team numbers](docs/en/why-and-roadmap.md#team-numbers). The benchmark of bflow building bflow (90 tasks, cutoff 2026-12-03): median 49m wall-clock time, 17m agent time, and 18m waiting for a human; per-task breakdown in [Numbers](docs/en/numbers.md).
+
+![Medians per task of bflow building bflow](docs/img/metricas.svg)
 
 There is no comparison with/without bflow, and this is not a savings guarantee. To measure yours: `bflow stats`.
 
 ## Roadmap
 
-Today: v0.2.0. Planned: [pending improvements from v0.1.0](https://github.com/innobytestech/bflow/milestone/8); [Milestone 2 · Outreach](https://github.com/innobytestech/bflow/milestone/6); [Milestone 3 · Post-launch](https://github.com/innobytestech/bflow/milestone/7); and 1.0 with a stable command API. Criteria for each milestone: [Why and roadmap](docs/en/why-and-roadmap.md#roadmap).
+Today: v0.3.0. Planned: [pending improvements from v0.1.0](https://github.com/innobytestech/bflow/milestone/8); [Milestone 2 · Outreach](https://github.com/innobytestech/bflow/milestone/6); [Milestone 3 · Post-launch](https://github.com/innobytestech/bflow/milestone/7); and 1.0 with a stable command API. Criteria for each milestone: [Why and roadmap](docs/en/why-and-roadmap.md#roadmap).
 
 ## Documentation
 

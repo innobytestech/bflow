@@ -67,7 +67,7 @@ Notes:
 - **Post-merge quality:** not measured yet. Pending for v0.1.1.
 - **No comparables:** no equivalent tasks performed without bflow.
 - **Missing data from 2 people.**
-- bflow building bflow is measured separately, with another cutoff date (2026-10-16): [Numbers](numbers.md).
+- bflow building bflow is measured separately, with another cutoff date (2026-12-03): [Numbers](numbers.md).
 
 ## The goal
 
