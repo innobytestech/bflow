@@ -127,7 +127,7 @@ func TestProfileImportRejectsURL(t *testing.T) {
 
 func TestProfileUseShare(t *testing.T) {
 	env := profileEnv(t)
-	if err := config.SaveProfile("acme", map[string]any{"tracker": map[string]any{"adapter": "plane", "url": "https://plane.acme.dev", "workspace": "acme"}, "vcs": map[string]any{"host": "github", "base_branch": "main"}, "agent": "claude"}); err != nil {
+	if err := config.SaveProfile("acme", map[string]any{"tracker": map[string]any{"adapter": "plane", "url": "https://plane.acme.dev", "workspace": "acme", "project": "API"}, "vcs": map[string]any{"host": "github", "base_branch": "main"}, "agent": "claude"}); err != nil {
 		t.Fatal(err)
 	}
 	yml := writeIn(t, env.Dir, "bflow.yaml", "# comentario importante\nstack: go # el stack\nshared_profile:\n  tracker: {adapter: local}\n")
