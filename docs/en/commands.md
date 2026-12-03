@@ -90,7 +90,8 @@ Cases live in `.bflow/evals/reviewer/<case>/case.yaml`: `base` and `head` (commi
 | `connect plane\|github [--token t] [--url u] [--workspace w] [--from-gh]` | Saves validated credential into keychain. |
 | `profile add <name> [--tracker --url --workspace --host --base --agent]` | Creates or updates a global profile. |
 | `profile list` | Lists global profiles. |
-| `profile use <name>` | Uses a profile in this repo. |
+| `profile use <name> [--share]` | Uses a profile in this repo; with `--share` it writes a `shared_profile` with its non-secret data into `bflow.yaml`. |
+| `profile import <file> [--name n] [--force]` | Imports a profile from a `bflow.yaml` (takes `shared_profile`) or a YAML with the profile keys (requires `--name`). Fails with `profile_exists` if it exists with other values, unless `--force`; URLs are not accepted. |
 | `tracker setup [--dry-run]` | Creates required states in tracker for each phase. |
 | `tracker states` | Tracker states and phase mapping used by bflow for reading and writing (read-only). |
 
@@ -110,6 +111,8 @@ Installed by `bflow install`; not run manually.
 | Command | What it does |
 |---|---|
 | `update [--check] [--force]` | Updates bflow to latest published release. |
+| `uninstall --repo [--purge] [--yes] [--dry-run]` | Removes bflow from the repo; `--purge` also deletes `.bflow/`. See [uninstalling](installation.md#uninstalling). |
+| `uninstall --machine [--yes] [--dry-run]` | Removes the skill, the OpenCode command, keychain credentials, and global config. It does not delete the binary. |
 | `version` | bflow version. |
 | `help` | Lists commands. |
 

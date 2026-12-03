@@ -90,7 +90,8 @@ Los casos viven en `.bflow/evals/reviewer/<caso>/case.yaml`: `base` y `head` (co
 | `connect plane\|github [--token t] [--url u] [--workspace w] [--from-gh]` | Guarda una credencial en el llavero tras validarla. |
 | `profile add <nombre> [--tracker --url --workspace --host --base --agent]` | Crea o completa un perfil global. |
 | `profile list` | Lista los perfiles globales. |
-| `profile use <nombre>` | Usa un perfil en este repo. |
+| `profile use <nombre> [--share]` | Usa un perfil en este repo; con `--share` escribe en `bflow.yaml` un `shared_profile` con sus datos no secretos. |
+| `profile import <archivo> [--name n] [--force]` | Importa un perfil desde un `bflow.yaml` (toma `shared_profile`) o un YAML con las claves del perfil (exige `--name`). Falla con `profile_exists` si ya existe con otros valores, salvo `--force`; no acepta URL. |
 | `tracker setup [--dry-run]` | Crea en el tracker los estados que las fases necesitan. |
 | `tracker states` | Estados del tracker y la fase con la que bflow los lee y escribe (solo lectura). |
 
@@ -110,6 +111,8 @@ Los instala `bflow install`; no se corren a mano.
 | Comando | Qué hace |
 |---|---|
 | `update [--check] [--force]` | Actualiza bflow a la última versión publicada. |
+| `uninstall --repo [--purge] [--yes] [--dry-run]` | Quita bflow del repo; `--purge` borra también `.bflow/`. Ver [desinstalar](instalacion.md#desinstalar). |
+| `uninstall --machine [--yes] [--dry-run]` | Quita la skill, el comando de OpenCode, las credenciales del llavero y la config global. No borra el binario. |
 | `version` | Versión de bflow. |
 | `help` | Lista los comandos. |
 

@@ -47,6 +47,20 @@ check:
     - { name: vulns, run: "govulncheck ./...", needs: govulncheck, optional: true }
 ```
 
+#### Perfil compartido (`shared_profile`)
+
+Para que quien se suma no cree el perfil a mano, `bflow.yaml` puede traer el bloque `shared_profile` con los datos no secretos del perfil. `bflow profile use <p> --share` lo escribe; `bflow profile import <archivo>` lo guarda como perfil global.
+
+```yaml
+profile: acme
+shared_profile:
+  tracker: { adapter: plane, url: https://plane.example.com, workspace: acme }
+  vcs: { host: github, base_branch: dev, api_url: https://api.github.com }
+  agent: [claude]
+```
+
+Solo admite `tracker.adapter`, `tracker.url`, `tracker.workspace`, `vcs.host`, `vcs.base_branch`, `vcs.api_url` y `agent`; cualquier otra clave o un secreto falla con `shared_profile.<clave>`. Si el perfil `acme` no existe en tu config global, bflow usa el bloque como ese perfil sin escribir nada en disco (`bflow setup` lo guarda); si existe, el bloque se ignora. El bloque no lleva `tracker.project`, que va en el `bflow.yaml` del repo.
+
 ### Validación
 
 La validación junta todos los problemas en un solo mensaje, indica la línea de los campos desconocidos y rechaza cualquier clave que parezca un secreto.

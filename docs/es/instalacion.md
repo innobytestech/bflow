@@ -118,11 +118,15 @@ bflow update --force    # reemplaza aunque este binario no venga de una versión
 
 ## Desinstalar
 
-No hay un comando `uninstall`. A mano:
+`bflow uninstall` lista lo que va a quitar y pregunta "¿Borro todo esto? (s/n)" (por defecto no); `--yes` omite la pregunta y `--dry-run` solo lista. Funciona aunque `bflow.yaml` esté inválido o no exista.
 
-1. Borra el binario `bflow` (la carpeta de instalación de arriba).
-2. Borra la skill: `~/.claude/skills/bflow` y, si usas OpenCode, `bflow.md` en la carpeta `commands` de OpenCode.
-3. En cada repo, quita las entradas de bflow de `.claude/settings.json` (hooks, permiso y barra de estado).
-4. Borra lo que escribió `bflow render`: los archivos `bflow-*.md` de `.claude/agents/` y `.opencode/agents/`, `.opencode/plugins/bflow.js`, `.opencode/plugins/bflow2/` y el bloque de bflow en `AGENTS.md`.
-5. Borra `bflow.yaml` y la carpeta `.bflow/` del repo, y la config global (`~/.config/bflow/`, en Windows `%AppData%\bflow\`) si ya no la quieres.
-6. Quita las credenciales del llavero del sistema (Credential Manager, Keychain o Secret Service): las que guardó `bflow connect`.
+```bash
+bflow uninstall --repo            # quita bflow de este repo
+bflow uninstall --repo --purge    # y además .bflow/ y sus líneas de .gitignore
+bflow uninstall --machine         # quita lo de tu máquina
+```
+
+- `--repo` quita las entradas de bflow de `.claude/settings.json` (hooks, permiso y barra de estado), los agentes y el plugin que escribió `bflow render`, el bloque de bflow de `AGENTS.md`, los hooks de git de bflow (devuelve el que había antes), `bflow.yaml` y el repo de `repos.json`. Conserva `.bflow/` y su línea en `.gitignore`, salvo con `--purge`.
+- `--machine` quita la skill de Claude Code, el comando de OpenCode, las credenciales del llavero de los perfiles y repos que bflow conoce, y la carpeta de config global. Si la carpeta de config global es tu home o la raíz de un disco, no borra nada (`unsafe_path`).
+
+Sigue siendo a mano: el binario `bflow` (la carpeta de instalación de arriba; `uninstall --machine` te dice su ruta) y los modelos personales que bflow haya escrito en el `opencode.json` de tu usuario.
