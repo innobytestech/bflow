@@ -487,6 +487,7 @@ func Load(dir string) (*Config, error) {
 	}
 
 	profile, _ := repoMap["profile"].(string)
+	repoProfile := profile
 	if env := os.Getenv("BFLOW_PROFILE"); env != "" {
 		profile = env
 	}
@@ -505,6 +506,12 @@ func Load(dir string) (*Config, error) {
 	}
 	if profile != "" {
 		pm, ok := globalProfiles[profile]
+		if !ok {
+			if sp, _ := repoMap["shared_profile"].(map[string]any); sp != nil && profile == repoProfile {
+				pm, ok = sp, true
+				c.ProfileFromRepo = true
+			}
+		}
 		if !ok {
 			return nil, fmt.Errorf("perfil %q no existe en %s (disponibles: %s)", profile, GlobalPath(), strings.Join(sortedKeys(globalProfiles), ", "))
 		}
@@ -590,6 +597,15 @@ func readRepo(path string) (map[string]any, error) {
 	}
 	if err := strictDecode(data, &Config{}); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	if sp, ok := m["shared_profile"]; ok {
+		spm, _ := sp.(map[string]any)
+		if spm == nil && sp != nil {
+			return nil, fmt.Errorf("%s: shared_profile debe ser un mapa", path)
+		}
+		if err := ValidateSharedProfile(spm); err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
 	}
 	return m, nil
 }
@@ -748,7 +764,9 @@ func (c *Config) Validate() error {
 	if !slices.Contains(Known.Trackers, c.Tracker.Adapter) {
 		add("tracker.adapter %q no existe (disponibles: %s)", c.Tracker.Adapter, strings.Join(Known.Trackers, ", "))
 	}
-	if c.Tracker.Adapter == "plane" {
+	// Un repo con shared_profile se prepara en setup, que completa lo que falte
+	// (el bloque no lleva project): la carga no lo exige y doctor lo revisa.
+	if c.Tracker.Adapter == "plane" && c.SharedProfile == nil {
 		if c.Tracker.URL == "" {
 			add("tracker.url es obligatorio con plane")
 		}

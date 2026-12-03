@@ -49,7 +49,11 @@ func RememberRepo(root string) error {
 	if slices.ContainsFunc(repos, func(r string) bool { return samePath(r, abs) }) {
 		return nil
 	}
-	b, err := json.MarshalIndent(reposFile{Repos: append(repos, abs)}, "", "  ")
+	return writeRepos(append(repos, abs))
+}
+
+func writeRepos(repos []string) error {
+	b, err := json.MarshalIndent(reposFile{Repos: repos}, "", "  ")
 	if err != nil {
 		return err
 	}
