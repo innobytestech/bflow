@@ -462,24 +462,40 @@ func runProfileList(c *Ctx) output.Envelope {
 
 func runProfileUse(c *Ctx) output.Envelope {
 	if len(c.Args) != 1 {
-		return output.Fail("usage", errors.New("uso: bflow profile use <nombre>"))
+		return output.Fail("usage", errors.New("uso: bflow profile use <nombre> [--share]"))
 	}
 	ps, err := config.LoadProfiles()
 	if err != nil {
 		return output.Fail("config", err)
 	}
-	if _, ok := ps[c.Args[0]]; !ok {
+	p, ok := ps[c.Args[0]]
+	if !ok {
 		return output.Fail("profile", fmt.Errorf("el perfil %q no existe (bflow profile list)", c.Args[0]))
 	}
 	root := config.FindRoot(c.Dir)
+	share := str(c.Flags, "share") == "true"
+	var shared map[string]any
+	if share {
+		if shared = config.ProfileValues(p); len(shared) == 0 {
+			return output.Fail("usage", fmt.Errorf("el perfil %s no tiene datos que compartir (tracker, vcs ni agent)", c.Args[0]))
+		}
+	}
 	if err := config.SetRepoProfile(root, c.Args[0]); err != nil {
 		return output.Fail("write", err)
+	}
+	if share {
+		if err := config.SetSharedProfile(root, shared); err != nil {
+			return output.Fail("write", err)
+		}
 	}
 	if _, err := config.Load(root); err != nil {
 		return output.Fail("invalid", err)
 	}
 	env := output.OK("profile_used", map[string]any{"name": c.Args[0]}, nil)
 	env.Text = "este repo usa el perfil " + c.Args[0]
+	if share {
+		env.Text += " y lo comparte en bflow.yaml (shared_profile, sin secretos): quien se sume lo recibe con bflow setup"
+	}
 	return env
 }
 
