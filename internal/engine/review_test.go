@@ -255,6 +255,7 @@ func qualityToWalkthrough(t *testing.T, v *env, id string) Outcome {
 	if _, err := approve(v, id); err != nil {
 		t.Fatal(err)
 	}
+	okMemory(t, v, id)
 	o := mustT(t)(v.e.Report(ctx, id, ReportOpts{Agent: "documenter", Verdict: flow.DoneV}))
 	if o.Next.Gate == "questions" {
 		o = mustT(t)(v.e.Approve(ctx, id, ApproveOpts{Note: "sí"}))
@@ -301,6 +302,7 @@ func TestDocumenterDocsPending(t *testing.T) {
 		return v, id
 	}
 	done := func(v *env, id string) error {
+		okMemory(t, v, id)
 		_, err := v.e.Report(ctx, id, ReportOpts{Agent: "documenter", Verdict: flow.DoneV})
 		return err
 	}
@@ -338,6 +340,7 @@ func withTests(v *env) { v.e.Cfg.Guard.TestPatterns = []string{"*_test.go"} }
 func TestReviewerApprovedNeedsAllCode(t *testing.T) {
 	m := "## 🔴 Primero\n- `internal/b.go`: lógica\n  - caminos: sin ramas nuevas\n## Docs\n- `README.md`\n"
 	v, id, _ := inQuality(t, m, []string{"internal/a.go", "internal/b.go", "internal/b_test.go", "README.md"}, 300)
+	strictCoverage(v)
 	withTests(v)
 	addReads(t, v, id, readOf("internal/a.go"))
 	_, err := approve(v, id)
@@ -380,6 +383,7 @@ func TestReviewerPendingListCapped(t *testing.T) {
 	}
 
 	v, id, _ := inQuality(t, m, diff, 3000)
+	strictCoverage(v)
 	base := v.e.diffBase()
 	if base == "" {
 		t.Fatal("la config por defecto trae base")
@@ -394,11 +398,13 @@ func TestReviewerPendingListCapped(t *testing.T) {
 	}
 
 	v, id, _ = inQuality(t, m, diff, 1499)
+	strictCoverage(v)
 	if r := reject(v, id); !strings.Contains(r, "basta un `git diff "+v.e.diffBase()+"...HEAD` completo") {
 		t.Errorf("con menos de 1,500 líneas sugiere el diff completo:\n%s", r)
 	}
 
 	v, id, _ = inQuality(t, m, diff, 3000)
+	strictCoverage(v)
 	v.e.Cfg.VCS.BaseBranch = ""
 	if r := reject(v, id); !strings.Contains(r, "`git diff <base>...HEAD -- <ruta>`") {
 		t.Errorf("sin base el texto dice <base>:\n%s", r)
@@ -417,6 +423,7 @@ func TestReviewerExemptNotRequired(t *testing.T) {
 	}
 	// Sin la lista de binarios, el que no es exento sí queda pendiente.
 	v, id, g = inQuality(t, m, diff, 3000)
+	strictCoverage(v)
 	g.binary = nil
 	addReads(t, v, id, readOf("internal/a.go"))
 	rj := rejection(t, func() error { _, err := approve(v, id); return err }(), "review_incomplete")
@@ -437,6 +444,7 @@ func TestReviewerSmallDiffWholeCovers(t *testing.T) {
 	// Con 1500 líneas el diff entero no cubre; la 🔴 está fuera del diff, así que solo cuentan los pendientes.
 	m = "## 🔴 Primero\n- `gone.go`: ya no está\n  - caminos: sin ramas nuevas\n## Docs\n- `README.md`\n"
 	v, id, _ = inQuality(t, m, []string{"internal/a.go", "internal/a_test.go"}, review.WholeDiffMax)
+	strictCoverage(v)
 	withTests(v)
 	addReads(t, v, id, review.Read{Tool: guard.Bash, Whole: true, ReadHook: true})
 	_ = rejection(t, func() error { _, err := approve(v, id); return err }(), "review_incomplete")
@@ -537,6 +545,12 @@ func docsDone(v *env, id string) error {
 	return err
 }
 
+// docsDoneM es docsDone con un fragmento de memoria válido ya escrito.
+func docsDoneM(t *testing.T, v *env, id string) error {
+	okMemory(t, v, id)
+	return docsDone(v, id)
+}
+
 func TestChangelogRequiredRejects(t *testing.T) {
 	v, id, _ := publicToDocumenting(t, []string{"internal/cli/a.go", "internal/cli/a_test.go", "internal/x/b.go"}, []string{"internal/cli/", "!*_test.go"})
 	rj := rejection(t, docsDone(v, id), "changelog_required")
@@ -556,23 +570,23 @@ func TestChangelogRequiredPassesWithChangelog(t *testing.T) {
 	if changelogOf(t, v, id) != cl {
 		t.Fatalf("ruta del changelog inesperada: %s", changelogOf(t, v, id))
 	}
-	if err := docsDone(v, id); err != nil {
+	if err := docsDoneM(t, v, id); err != nil {
 		t.Fatalf("changelog en el diff: %v", err)
 	}
 	v, id, g := publicToDocumenting(t, []string{"cmd/x.go"}, []string{"cmd/"})
 	g.dirty, g.onlyFor = []string{cl}, cl
-	if err := docsDone(v, id); err != nil {
+	if err := docsDoneM(t, v, id); err != nil {
 		t.Fatalf("changelog sin commitear: %v", err)
 	}
 }
 
 func TestChangelogRequiredIgnoredWithoutPublicPaths(t *testing.T) {
 	v, id, _ := publicToDocumenting(t, []string{"cmd/x.go"}, nil)
-	if err := docsDone(v, id); err != nil {
+	if err := docsDoneM(t, v, id); err != nil {
 		t.Fatalf("sin public_paths: %v", err)
 	}
 	v, id, _ = publicToDocumenting(t, []string{"internal/x/y.go"}, []string{"cmd/"})
-	if err := docsDone(v, id); err != nil {
+	if err := docsDoneM(t, v, id); err != nil {
 		t.Fatalf("sin ruta pública tocada: %v", err)
 	}
 }
@@ -601,7 +615,7 @@ func TestUnblockNoChangelogExempts(t *testing.T) {
 	if phaseOf(t, v, id) != flow.Documenting {
 		t.Fatal("vuelve a documenting")
 	}
-	if err := docsDone(v, id); err != nil {
+	if err := docsDoneM(t, v, id); err != nil {
 		t.Fatalf("con exención pasa: %v", err)
 	}
 	log, _ := v.e.Store.Log(id)
@@ -690,5 +704,32 @@ func TestDoneNarrativeCommentsDisabled(t *testing.T) {
 	v, id := narrativeImpl(t, "flow: { narrative_comments: false }\n", vcs.AddedLine{Path: "a.go", Line: 5, Text: "// T3: según R4"})
 	if err := implDone(v, id); err != nil {
 		t.Fatalf("apagada la regla, pasa: %v", err)
+	}
+}
+
+// strictCoverage vuelve al modo anterior: todo el código y las pruebas del diff se exigen.
+func strictCoverage(v *env) { v.e.Cfg.Flow.ReviewCoverage = "all" }
+
+// Por defecto solo bloquean las 🔴 sin abrir; lo demás sin abrir pasa y queda
+// en la cobertura que ve la persona en el walkthrough.
+func TestReviewerDefaultBlocksOnlyRed(t *testing.T) {
+	m := "## 🔴 Primero\n- `internal/b.go`: lógica\n  - caminos: sin ramas nuevas\n## Docs\n- `README.md`\n"
+	diff := []string{"internal/a.go", "internal/b.go", "internal/b_test.go", "README.md"}
+
+	v, id, _ := inQuality(t, m, diff, 300)
+	withTests(v)
+	addReads(t, v, id, readOf("internal/a.go"))
+	rj := rejection(t, func() error { _, err := approve(v, id); return err }(), "review_incomplete")
+	if !strings.Contains(rj.Reason, "internal/b.go") || strings.Contains(rj.Reason, "internal/b_test.go") {
+		t.Errorf("solo la 🔴 sin abrir bloquea:\n%s", rj.Reason)
+	}
+
+	addReads(t, v, id, readOf("internal/b.go"))
+	if o, err := approve(v, id); err != nil || o.To != flow.Documenting {
+		t.Fatalf("con la 🔴 abierta pasa aunque falte la prueba: %+v %v", o, err)
+	}
+	cov, ok := v.e.lastCoverage(id)
+	if !ok || !slices.Contains(cov.Pending, "internal/b_test.go") {
+		t.Errorf("la prueba sin abrir queda en la cobertura del walkthrough: %+v", cov)
 	}
 }

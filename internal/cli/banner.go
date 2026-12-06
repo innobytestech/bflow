@@ -85,9 +85,11 @@ func modeFor(isTTY, asJSON bool, getenv func(string) string) bannerMode {
 
 // bannerFor decide el modo para la salida de c y, en Windows, activa las
 // secuencias de color de la consola.
-func bannerFor(c *Ctx) bannerMode {
-	f, ok := c.Stdout.(*os.File)
-	m := modeFor(ok && isTerminal(f), c.JSON, os.Getenv)
+func bannerFor(c *Ctx) bannerMode { return bannerForWriter(c.Stdout, c.JSON) }
+
+func bannerForWriter(w io.Writer, asJSON bool) bannerMode {
+	f, ok := w.(*os.File)
+	m := modeFor(ok && isTerminal(f), asJSON, os.Getenv)
 	if m == bannerColor && !enableVT(f) {
 		m = bannerPlain
 	}
@@ -172,7 +174,7 @@ func runHome(c *Ctx) output.Envelope {
 	default:
 		ctx := context.Background()
 		if id, err := e.Active(ctx); err != nil {
-			dimLabel(&b, m, "tarea", "ninguna en curso · bflow start <ID> --lane full|light|hotfix")
+			dimLabel(&b, m, "tarea", "ninguna en curso · bflow start <ID> --lane <carril>"+lanesHint(e.LaneNames()))
 		} else if v, err := e.Status(ctx, id); err == nil {
 			task := v.ID + " · " + string(v.Phase)
 			if sc := engine.ReadStatusCache(e.Cfg.Root); sc != nil && sc.ID == id {

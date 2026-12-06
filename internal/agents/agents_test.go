@@ -31,7 +31,7 @@ func TestBuildDefaultFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := byName(t, specs)
-	if len(m) != 4 || m["security-auditor"].Name != "" {
+	if len(m) != 5 || m["security-auditor"].Name != "" {
 		t.Fatalf("agentes del flujo por defecto (el reviewer revisa también seguridad): %v", m)
 	}
 	imp := m["implementer"]
@@ -44,8 +44,8 @@ func TestBuildDefaultFlow(t *testing.T) {
 		"`bflow check <id>`",
 		"frozen",
 		"`bflow freeze --allow <file>`",
-		"`.bflow/tasks/<id>/contract.md`",
-		"`.bflow/tasks/<id>/reports/impl.md`",
+		"`<task_dir>/contract.md`",
+		"`<task_dir>/reports/impl.md`",
 		"`bflow report`",
 		"## Craft\n",
 	} {
@@ -92,8 +92,8 @@ func TestBuildSpanishFlow(t *testing.T) {
 		"en implementing: `bflow report <id> --agent implementer --verdict DONE|NEEDS_DECISION|BLOCKED`",
 		"DONE exige `bflow check <id>`",
 		"quedan congeladas",
-		"comando literal `bflow freeze --allow <archivo>`",
-		"`.bflow/tasks/<id>/contract.md` y `.bflow/tasks/<id>/reports/impl.md`",
+		"una línea `bflow freeze --allow <archivo>` por cada prueba",
+		"`<task_dir>/contract.md` y `<task_dir>/reports/impl.md`",
 		"Tu respuesta final es solo la salida de `bflow report`",
 		"## Oficio\n",
 	} {
@@ -138,7 +138,7 @@ func TestBuildRepoCraftAndCustomAgent(t *testing.T) {
 		t.Error("omit_claude_md: false manda sobre el default de read")
 	}
 	perf := m["perf-auditor"]
-	if !strings.Contains(perf.Body, "`.bflow/tasks/<id>/reports/perf-auditor.md`") || !strings.Contains(perf.Body, "Mide p95") ||
+	if !strings.Contains(perf.Body, "`<task_dir>/reports/perf-auditor.md`") || !strings.Contains(perf.Body, "Mide p95") ||
 		strings.Contains(perf.Body, "## Oficio\n") || strings.Contains(perf.Body, "## Craft\n") {
 		t.Errorf("agente propio: contrato de bflow + su oficio, sin oficio por defecto:\n%s", perf.Body)
 	}
@@ -221,8 +221,8 @@ func TestDocumenterWritesDocsReport(t *testing.T) {
 		t.Fatal(err)
 	}
 	doc := byName(t, specs)["documenter"].Body
-	wantEn := "- You write `.bflow/tasks/<id>/walkthrough.md` and `.bflow/tasks/<id>/reports/docs.md`. In `.bflow/` do not touch anything else."
-	wantEs := "- Escribes `.bflow/tasks/<id>/walkthrough.md` y `.bflow/tasks/<id>/reports/docs.md`. En `.bflow/` no tocas nada más."
+	wantEn := "- You write `<task_dir>/walkthrough.md` and `<task_dir>/reports/docs.md`. In `.bflow/` do not touch anything else."
+	wantEs := "- Escribes `<task_dir>/walkthrough.md` y `<task_dir>/reports/docs.md`. En `.bflow/` no tocas nada más."
 	if !strings.Contains(doc, wantEn) && !strings.Contains(doc, wantEs) {
 		t.Errorf("el contrato del documenter no lista reports/docs.md:\n%s", doc)
 	}
@@ -279,7 +279,7 @@ func TestAgentBodiesHaveNoTaskData(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(specs) != 8 {
+	if len(specs) != 9 {
 		t.Fatalf("todos los agentes del catálogo y el scout: %d", len(specs))
 	}
 	for _, s := range specs {
@@ -334,7 +334,7 @@ func TestCatalogDefaultModels(t *testing.T) {
 	fc := flow.DefaultConfig()
 	fc.Scout = flow.ScoutAgent
 	got := Models(fc, nil)
-	want := map[string]string{"spec-author": "opus", "reviewer": "opus", "implementer": "sonnet", "documenter": "haiku", "scout": "haiku"}
+	want := map[string]string{"spec-author": "opus", "reviewer": "opus", "implementer": "sonnet", "documenter": "haiku", "scout": "haiku", "planner": "sonnet"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Models por defecto = %v, quiero %v", got, want)
 	}
@@ -406,5 +406,88 @@ func TestEvalReviewerSpec(t *testing.T) {
 	def := EvalReviewerSpec(config.AgentConf{}, nil)
 	if def.Model != "opus" || def.Effort != "medium" {
 		t.Errorf("sin ajustes toma el catálogo del reviewer: %q %q", def.Model, def.Effort)
+	}
+}
+
+func TestImplementerCraftExistingTests(t *testing.T) {
+	specs, err := Build(flow.DefaultConfig(), nil, testutil.TempDir(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := byName(t, specs)["implementer"].Body
+	for _, pair := range [][2]string{
+		{"Modified existing tests", "Pruebas existentes modificadas"},
+		{"final state (red)", "estado final (rojo)"},
+		{"compatibility only", "solo compatibilidad"},
+		{"intermediate state", "estado intermedio"},
+	} {
+		if !strings.Contains(body, pair[0]) && !strings.Contains(body, pair[1]) {
+			t.Errorf("el oficio del implementer no dice %q / %q", pair[0], pair[1])
+		}
+	}
+}
+
+// Los artefactos se escriben bajo task_dir (el .bflow del árbol principal), no
+// en un .bflow/tasks/<id>/ relativo que con un worktree caería en el equivocado.
+func TestContractWritesTaskDir(t *testing.T) {
+	specs, err := Build(allCatalogConfig(), nil, testutil.TempDir(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := byName(t, specs)
+	for _, name := range []string{"implementer", "documenter", "reviewer", "security-auditor"} {
+		body := m[name].Body
+		if !strings.Contains(body, "`task_dir`") || (!strings.Contains(body, "- You write `<task_dir>/") && !strings.Contains(body, "- Escribes `<task_dir>/")) {
+			t.Errorf("%s: debe escribir bajo `<task_dir>/`: %s", name, body)
+		}
+		if strings.Contains(body, ".bflow/tasks/<id>/") {
+			t.Errorf("%s: no debe nombrar .bflow/tasks/<id>/ relativo: %s", name, body)
+		}
+	}
+	if !strings.Contains(m["implementer"].Body, "`task_dir`") || !strings.Contains(m["documenter"].Body, "`<task_dir>`") {
+		t.Error("el implementer recibe task_dir y el oficio del documenter lo nombra")
+	}
+}
+
+func planFlow() flow.Config {
+	fc := flow.DefaultConfig()
+	fc.Lanes[flow.LanePlan] = []flow.Phase{flow.Plan, flow.Implementing, flow.Quality, flow.Documenting, flow.Walkthrough, flow.InReview, flow.Done}
+	return fc
+}
+
+func TestPlannerRenderedWithPlanLane(t *testing.T) {
+	specs, err := Build(planFlow(), nil, testutil.TempDir(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pl, ok := byName(t, specs)["planner"]
+	if !ok || pl.Subagent != "bflow-planner" {
+		t.Fatalf("con un carril con plan debe generarse bflow-planner: %+v", pl)
+	}
+	// Sin ningún carril con plan no se genera.
+	fc := flow.DefaultConfig()
+	delete(fc.Lanes, flow.LanePlan)
+	specs, err = Build(fc, nil, testutil.TempDir(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, has := byName(t, specs)["planner"]; has {
+		t.Error("sin carril con plan no se genera el planner")
+	}
+}
+
+func TestPlannerReadOnly(t *testing.T) {
+	sp, err := plannerSpec(config.AgentConf{}, testutil.TempDir(t), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(sp.Tools, []string{Read, Bash}) {
+		t.Errorf("el planner solo lee: %v", sp.Tools)
+	}
+	if sp.Model != "sonnet" || sp.Effort != "medium" || sp.Subagent != "bflow-planner" {
+		t.Errorf("planner: %+v", sp)
+	}
+	if (!strings.Contains(sp.Body, "## Craft\n") && !strings.Contains(sp.Body, "## Oficio\n")) || !strings.Contains(sp.Body, "bflow show") {
+		t.Errorf("cuerpo:\n%s", sp.Body)
 	}
 }

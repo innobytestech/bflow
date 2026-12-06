@@ -140,6 +140,10 @@ func (t *tx) enter(p Phase) {
 		if s.Scout != ScoutPending {
 			s.Gate = &PendingGate{Name: GateDiscovery}
 		}
+	case Plan:
+		if s.Scout != ScoutPending {
+			s.Gate = &PendingGate{Name: GatePlan}
+		}
 	case Spec:
 		s.Round = 0
 	case Paused:
@@ -161,7 +165,7 @@ func (t *tx) pause() error {
 	switch phase {
 	case Backlog:
 		return reject("not_started", "la tarea %s no ha empezado", s.ID)
-	case Discovery, Spec, Contract, Implementing:
+	case Discovery, Plan, Spec, Contract, Implementing:
 		s.PauseRequested = true
 		return nil
 	}
@@ -186,7 +190,7 @@ func (t *tx) start(ev Event) error {
 	}
 	phases, ok := t.cfg.Lanes[ev.Lane]
 	if !ok {
-		return reject("unknown_lane", "carril desconocido %q (disponibles: %s)", ev.Lane, laneNames(t.cfg))
+		return reject("unknown_lane", "carril desconocido %q (disponibles: %s)", ev.Lane, strings.Join(LaneNames(t.cfg), ", "))
 	}
 	if ev.Fixes != "" && ev.Lane != Hotfix {
 		return reject("fixes_needs_hotfix", "--fixes solo aplica al carril hotfix (se pidió %s)", ev.Lane)
@@ -269,6 +273,11 @@ func (t *tx) approve(ev Event) error {
 			t.comments = append(t.comments, "## Discovery\n\n"+strings.TrimSpace(ev.Attachment))
 		}
 		t.enter(t.cfg.after(s.Lane, Discovery))
+	case GatePlan:
+		if strings.TrimSpace(ev.Attachment) == "" {
+			return reject("plan_empty", "el plan llega por stdin o --file y no puede ir vacío")
+		}
+		t.enter(t.cfg.after(s.Lane, Plan))
 	case GateSpec:
 		t.enter(t.cfg.after(s.Lane, Spec))
 	case GateSplit:
@@ -316,6 +325,13 @@ func (t *tx) approve(ev Event) error {
 		s.NoRepro = g.Note
 		t.comments = append(t.comments, "**Hotfix sin prueba de reproducción (aprobado):** "+g.Note)
 		t.afterImplementing()
+	case GateHandoff:
+		note := strings.TrimSpace(ev.Note)
+		if note == "" {
+			return reject("note_required", "aprobar handoff necesita --note con lo que se hizo y cómo se verificó")
+		}
+		t.comments = append(t.comments, "**Tareas de handoff hechas:** "+note)
+		t.afterImplementing()
 	case GateWalkthrough:
 		t.openPR = true
 		t.enter(t.cfg.after(s.Lane, Walkthrough))
@@ -328,13 +344,15 @@ func (t *tx) approve(ev Event) error {
 // rejectTargets: destino por defecto y destinos permitidos de cada gate.
 var rejectTargets = map[Gate][]Phase{
 	GateDiscovery:   {Discovery},
+	GatePlan:        {Plan},
 	GateSpec:        {Spec},
 	GateSplit:       {Spec},
 	GateContract:    {Contract, Spec},
 	GatePause:       {Implementing},
-	GateRounds:      {Spec},
-	GateWalkthrough: {Implementing, Spec},
+	GateRounds:      {Spec, Plan},
+	GateWalkthrough: {Implementing, Spec, Plan},
 	GateRepro:       {Implementing},
+	GateHandoff:     {Implementing, Quality},
 }
 
 // RejectTargets devuelve los destinos válidos de un rechazo en el carril.
@@ -356,7 +374,7 @@ func decisionTargets(cfg Config, lane Lane, phase Phase) []Phase {
 	phases := cfg.Lanes[lane]
 	cur := slices.Index(phases, phase)
 	var out []Phase
-	for _, p := range []Phase{Contract, Spec} {
+	for _, p := range []Phase{Contract, Spec, Plan} {
 		if i := slices.Index(phases, p); i >= 0 && i < cur {
 			out = append(out, p)
 		}
@@ -406,9 +424,15 @@ func (t *tx) reject(ev Event) error {
 	if g.Name == GateRepro {
 		s.ReproRejected = true
 	}
+	if g.Name == GateHandoff && to == Quality {
+		t.comments = t.comments[:len(t.comments)-1]
+		t.comments = append(t.comments, "**Tareas de handoff descartadas:** "+note)
+		t.afterImplementing()
+		return nil
+	}
 	switch {
-	case to == s.Phase && g.Name == GateDiscovery:
-		// el discovery sigue abierto; el gate se mantiene
+	case to == s.Phase && (g.Name == GateDiscovery || g.Name == GatePlan):
+		// discovery y plan no tienen agentes: el gate se mantiene abierto
 	case to == s.Phase:
 		s.Gate = nil
 		s.Resume = true
@@ -478,8 +502,11 @@ func (t *tx) scoutReport(ev Event) error {
 		return reject("unexpected_verdict", "el scout no puede reportar %s (válidos: %s)", ev.Verdict, joinVerdicts(ScoutVerdicts))
 	}
 	s.Scout = ScoutDone
-	if s.Phase == Discovery {
+	switch s.Phase {
+	case Discovery:
 		s.Gate = &PendingGate{Name: GateDiscovery}
+	case Plan:
+		s.Gate = &PendingGate{Name: GatePlan}
 	}
 	return nil
 }
@@ -548,6 +575,10 @@ func (t *tx) report(ev Event) error {
 		}
 		if ev.NoRepro != "" {
 			s.Gate = &PendingGate{Name: GateRepro, Agent: ev.Agent, Note: ev.NoRepro}
+			return nil
+		}
+		if len(ev.Handoff) > 0 {
+			s.Gate = &PendingGate{Name: GateHandoff, Agent: ev.Agent, Note: strings.Join(ev.Handoff, "\n")}
 			return nil
 		}
 		t.afterImplementing()
@@ -670,15 +701,6 @@ func clone(s State) State {
 		c.BudgetAck = maps.Clone(s.BudgetAck)
 	}
 	return c
-}
-
-func laneNames(cfg Config) string {
-	var ls []string
-	for l := range cfg.Lanes {
-		ls = append(ls, string(l))
-	}
-	slices.Sort(ls)
-	return strings.Join(ls, ", ")
 }
 
 func joinPhases(ps []Phase) string {

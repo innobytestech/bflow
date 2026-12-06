@@ -174,7 +174,7 @@ func TestGitAndGitHubEndToEnd(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(r.dir, ".bflow", "tasks", id, "reports", "review-map.md"), []byte("🔴 internal/b.go: validación nueva\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	r.ok("report", "--agent", "documenter", "--verdict", "DONE")
+	r.docDone("report", "--agent", "documenter", "--verdict", "DONE")
 	r.ok("approve", "--gate", "questions") // saltar las preguntas de producto
 	env = r.ok("approve", "--gate", "walkthrough")
 	pr, _ := env.Data["pr"].(map[string]any)
@@ -219,7 +219,7 @@ func TestPRDegradesWithoutToken(t *testing.T) {
 	r.ok("start", id, "--lane", "hotfix")
 	r.ok("report", "--agent", "implementer", "--verdict", "DONE")
 	r.ok("report", "--agent", "reviewer", "--verdict", "APPROVED")
-	r.ok("report", "--agent", "documenter", "--verdict", "DONE")
+	r.docDone("report", "--agent", "documenter", "--verdict", "DONE")
 	r.ok("approve", "--gate", "questions")
 	env := r.ok("approve", "--gate", "walkthrough")
 	pr, _ := env.Data["pr"].(map[string]any)
@@ -313,7 +313,7 @@ func TestUncommittedChangesNeverMissThePR(t *testing.T) {
 		t.Fatalf("documenter sin commit: exit %d %s %v", env.exit, env.Code, env.Data)
 	}
 	git(t, r.dir, "commit", "-am", "doc")
-	r.ok("report", id, "--agent", "documenter", "--verdict", "DONE")
+	r.docDone("report", id, "--agent", "documenter", "--verdict", "DONE")
 	r.ok("approve", id, "--gate", "questions")
 
 	if err := os.WriteFile(code, []byte("package a\n\n// A hace algo más.\nfunc A() {}\n"), 0o644); err != nil {

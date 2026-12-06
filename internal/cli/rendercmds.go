@@ -47,7 +47,7 @@ const agentsMD = "AGENTS.md"
 const (
 	agentsMDStart = "<!-- bflow:inicio (generado por bflow render) -->"
 	agentsMDEnd   = "<!-- bflow:fin -->"
-	agentsMDBody  = "Este repo usa bflow para llevar cada tarea de la idea al PR. Si hay una tarea en curso o te piden avanzar una, corre `bflow status --json` y sigue `next`."
+	agentsMDBody  = "Este repo usa bflow para llevar cada tarea de la idea al PR. Si hay una tarea en curso o te piden avanzar una, corre `bflow status --json` y sigue `next`. Si tu herramienta no tiene adaptador de bflow, corre antes `bflow prompt leader`: es el protocolo completo, y cada agente que pida `next` trae en `prompt` el comando con su oficio."
 )
 
 // upsertBlock pone el bloque de bflow en doc: lo reemplaza si ya está o lo

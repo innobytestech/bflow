@@ -64,10 +64,10 @@ Notas:
 - **Tiempo de persona:** es la espera en las gates (incluye noches y fines de semana), no tiempo trabajado.
 - **Medianas:** solo por fila. No hay mediana global: la mediana de medianas no es la mediana real.
 - **Muestra de otros devs:** 3 tareas terminadas; no es una tendencia.
-- **Calidad tras el merge:** no se midió. Queda pendiente para v0.1.1.
+- **Calidad tras el merge:** no se midió. Sigue pendiente.
 - **Sin comparables:** no hay tareas equivalentes hechas sin bflow.
 - **Faltan datos de 2 personas.**
-- bflow construyendo bflow se mide aparte, con otro corte (2026-10-16): [Cifras](cifras.md).
+- bflow construyendo bflow se mide aparte, con otro corte (2026-12-03): [Cifras](cifras.md).
 
 ## La meta
 
@@ -84,7 +84,7 @@ El agente no tiene que recordar el proceso: le pregunta a `bflow` qué sigue y l
 
 ## Estado
 
-bflow va en la **v0.1.0**, la primera versión publicada. Funciona de punta a punta con el tracker local, Plane y GitHub Issues, y con Claude Code y OpenCode. La API de comandos puede cambiar antes de la 1.0.
+bflow va en la **v0.3.0**. Funciona de punta a punta con el tracker local, Plane y GitHub Issues, y con Claude Code y OpenCode. La API de comandos puede cambiar antes de la 1.0.
 
 ## Rumbo
 
@@ -92,8 +92,8 @@ Lo de abajo es el plan, no lo ya hecho. Cada hito enlaza su milestone en GitHub.
 
 | Hito | Criterio de salida | Milestone |
 |---|---|---|
-| v0.1.1 | Mejoras que salieron de v0.1.0 para no retrasar la publicación: amarillos en el walkthrough (#154) y métricas en el PR (#74). | [v0.1.1](https://github.com/innobytestech/bflow/milestone/8) |
-| Bloque 2 · Difusión | Después de publicar v0.1.0: video (#69), topics (#67), README en inglés (#62), repo de ejemplo (#76), artículo en español (#161) y en inglés (#68), comparativas (#70). | [Bloque 2](https://github.com/innobytestech/bflow/milestone/6) |
+| Pendiente | Mejoras que quedaron fuera de las primeras versiones: amarillos en el walkthrough (#154) y métricas en el PR (#74). | [Pendiente](https://github.com/innobytestech/bflow/milestone/8) |
+| Bloque 2 · Difusión | Después de publicar: video (#69), topics (#67), README en inglés (#62), repo de ejemplo (#76), artículo en español (#161) y en inglés (#68), comparativas (#70). | [Bloque 2](https://github.com/innobytestech/bflow/milestone/6) |
 | Bloque 3 · Después de publicar | Sin orden fijo: memoria por repo (#156, se decide con datos de uso), política de estabilidad (#72) y bflow completo en inglés (#191, cuando lleguen usuarios que no hablen español). Los adaptadores de Linear (#73) y Codex (#75) están abiertos para quien quiera contribuirlos. | [Bloque 3](https://github.com/innobytestech/bflow/milestone/7) |
 | 1.0 | API de comandos estable. | Sin milestone todavía |
 

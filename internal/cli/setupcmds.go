@@ -19,6 +19,8 @@ import (
 	"innobytes.tech/bflow/internal/agents"
 	"innobytes.tech/bflow/internal/config"
 	"innobytes.tech/bflow/internal/envcheck"
+	"innobytes.tech/bflow/internal/flow"
+	"innobytes.tech/bflow/internal/guard"
 	"innobytes.tech/bflow/internal/i18n"
 	"innobytes.tech/bflow/internal/metrics"
 	"innobytes.tech/bflow/internal/output"
@@ -119,7 +121,11 @@ func init() {
 		},
 		Run: runProfileAdd})
 	Register(&Command{Name: "profile list", Summary: "lista los perfiles globales", Run: runProfileList})
-	Register(&Command{Name: "profile use", Summary: "usa un perfil en este repo: profile use <nombre>", Run: runProfileUse})
+	Register(&Command{Name: "profile use", Summary: "usa un perfil en este repo: profile use <nombre> [--share]",
+		Setup: func(fs *flag.FlagSet) {
+			fs.Bool("share", false, "escribe los datos no secretos del perfil en bflow.yaml (shared_profile)")
+		},
+		Run: runProfileUse})
 	Register(&Command{Name: "doctor", Summary: "valida config, herramientas, conexiones, entorno y hooks", Run: runDoctor})
 }
 
@@ -410,6 +416,7 @@ func runInit(c *Ctx) output.Envelope {
 		next = append(next, "bflow install opencode (comando /bflow y agentes en .opencode/agents; define models.opencode en bflow.yaml (equipo) o en "+config.GlobalPath()+" (solo tú; va a tu opencode.json, no al repo))")
 	}
 	next = append(next, "bflow doctor")
+	next = append([]string{"bflow setup (hace todo lo de abajo de una vez)"}, next...)
 	env := output.OK("initialized", data, nil)
 	env.Text = fmt.Sprintf("%s\n%s\n  %s",
 		loc.T("init.created", orDash(a.Stack), a.Tracker, orDash(a.BaseBranch), len(a.Steps), panelText),
@@ -500,24 +507,40 @@ func runProfileList(c *Ctx) output.Envelope {
 
 func runProfileUse(c *Ctx) output.Envelope {
 	if len(c.Args) != 1 {
-		return output.Fail("usage", errors.New("uso: bflow profile use <nombre>"))
+		return output.Fail("usage", errors.New("uso: bflow profile use <nombre> [--share]"))
 	}
 	ps, err := config.LoadProfiles()
 	if err != nil {
 		return output.Fail("config", err)
 	}
-	if _, ok := ps[c.Args[0]]; !ok {
+	p, ok := ps[c.Args[0]]
+	if !ok {
 		return output.Fail("profile", fmt.Errorf("el perfil %q no existe (bflow profile list)", c.Args[0]))
 	}
 	root := config.FindRoot(c.Dir)
+	share := str(c.Flags, "share") == "true"
+	var shared map[string]any
+	if share {
+		if shared = config.ProfileValues(p); len(shared) == 0 {
+			return output.Fail("usage", fmt.Errorf("el perfil %s no tiene datos que compartir (tracker, vcs ni agent)", c.Args[0]))
+		}
+	}
 	if err := config.SetRepoProfile(root, c.Args[0]); err != nil {
 		return output.Fail("write", err)
+	}
+	if share {
+		if err := config.SetSharedProfile(root, shared); err != nil {
+			return output.Fail("write", err)
+		}
 	}
 	if _, err := config.Load(root); err != nil {
 		return output.Fail("invalid", err)
 	}
 	env := output.OK("profile_used", map[string]any{"name": c.Args[0]}, nil)
 	env.Text = "este repo usa el perfil " + c.Args[0]
+	if share {
+		env.Text += " y lo comparte en bflow.yaml (shared_profile, sin secretos): quien se sume lo recibe con bflow setup"
+	}
 	return env
 }
 
@@ -553,6 +576,7 @@ func runDoctor(c *Ctx) output.Envelope {
 		src = fmt.Sprintf(loc.T("doctor.config_profile"), src, cfg.Sources.Profile)
 	}
 	add("config", "ok", "%s", src)
+	doctorLanes(e.FlowConfig(), cfg.Flow.Lanes, add)
 
 	if cfg.Sources.Repo != "" && cfg.UI.Lang == "" {
 		add("idioma", "warn", loc.T("doctor.ui_lang_missing"), cfg.Sources.Repo, cfg.Lang())
@@ -564,6 +588,25 @@ func runDoctor(c *Ctx) output.Envelope {
 		add("git", "warn", loc.T("doctor.git_no_remote"), cfg.VCS.Remote)
 	} else {
 		add("git", "ok", loc.T("doctor.git_remote_base"), r, orDash(cfg.VCS.BaseBranch))
+	}
+
+	if tf, ok := e.Git.(interface {
+		TrackedFiles(context.Context) ([]string, error)
+	}); ok && e.Git != nil {
+		if files, err := tf.TrackedFiles(ctx); err == nil {
+			n := 0
+			for _, f := range files {
+				if guard.MatchesTest(cfg.Guard.TestPatterns, f) {
+					n++
+				}
+			}
+			pats := strings.Join(cfg.Guard.TestPatterns, ", ")
+			if n == 0 {
+				add("test-patterns", "warn", "ningún archivo coincide con guard.test_patterns (%s): el contrato no podrá validar T1; configúralo en bflow.yaml", pats)
+			} else {
+				add("test-patterns", "ok", "%d archivos coinciden con guard.test_patterns (%s)", n, pats)
+			}
+		}
 	}
 
 	if log, err := e.Store.Log(""); err != nil {
@@ -732,7 +775,7 @@ func runDoctor(c *Ctx) output.Envelope {
 		}
 	}
 
-	if exe, err := os.Executable(); err == nil {
+	if exe, err := os.Executable(); err == nil && (os.Getenv("BFLOW_AS_CLI") == "1" || !isTestBinary(exe)) {
 		var best time.Duration
 		for i := 0; i < 2; i++ {
 			t0 := time.Now()
@@ -748,6 +791,13 @@ func runDoctor(c *Ctx) output.Envelope {
 		}
 	}
 	return doctorEnvelope(items)
+}
+
+// isTestBinary dice si exe es un binario de `go test`; relanzarlo como bflow
+// correría la suite entera otra vez.
+func isTestBinary(exe string) bool {
+	b := strings.ToLower(filepath.Base(exe))
+	return strings.HasSuffix(b, ".test") || strings.HasSuffix(b, ".test.exe")
 }
 
 func doctorTracker(ctx context.Context, t tracker.Tracker, cfg *config.Config, add func(string, string, string, ...any), locs ...*i18n.Localizer) {
@@ -1021,4 +1071,29 @@ func checkRepo(ctx context.Context, h vcs.Host) error {
 		return r.CheckRepo(ctx)
 	}
 	return nil
+}
+
+// doctorLanes emite una línea por carril con sus fases en orden. Marca
+// `propio` el que no es de los de por defecto y `redefinido` el de por defecto
+// con otras fases (lo que decide es la comparación con DefaultLanes, no el yaml).
+func doctorLanes(core flow.Config, _ map[string][]string, add func(area, status, format string, a ...any)) {
+	defaults := flow.DefaultLanes()
+	var names []string
+	for _, o := range flow.LaneOrder(core) {
+		names = append(names, string(o))
+	}
+	for _, name := range names {
+		lane := flow.Lane(name)
+		phases := make([]string, len(core.Lanes[lane]))
+		for i, ph := range core.Lanes[lane] {
+			phases[i] = string(ph)
+		}
+		line := name + ": " + strings.Join(phases, " > ")
+		if def, ok := defaults[lane]; !ok {
+			line += " · propio"
+		} else if !slices.Equal(def, core.Lanes[lane]) {
+			line += " · redefinido"
+		}
+		add("carril", "ok", "%s", line)
+	}
 }

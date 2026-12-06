@@ -49,7 +49,8 @@ type watchData struct {
 	// Calls son las corridas de calls.jsonl de la tarea activa; CallsFile dice si el archivo existe.
 	Calls     []metrics.Run
 	CallsFile bool
-	Stale     bool // el binario instalado cambió desde que arrancó este panel
+	Lanes     []string // carriles configurados, para sugerir cómo empezar
+	Stale     bool     // el binario instalado cambió desde que arrancó este panel
 	// Budget es el presupuesto por fase configurado (GH-16); vacío = no mostrar la línea.
 	Budget map[flow.Phase]int64
 }
@@ -89,7 +90,15 @@ func runWatch(c *Ctx) output.Envelope {
 		web = startWeb(c)
 		defer web.close()
 	}
+	var throttle notifyThrottle
 	for {
+		if storeDir != "" {
+			throttle.fire(time.Now(), func() {
+				if e, err := engineFor(c); err == nil {
+					notifyAll(e)
+				}
+			})
+		}
 		frame := ""
 		if d, err := readWatch(c); err != nil {
 			frame = "bflow watch: " + err.Error()
@@ -125,7 +134,7 @@ func readWatch(c *Ctx) (watchData, error) {
 // readWatchIn lee el panel del repo de e.
 func readWatchIn(e *engine.Engine) (watchData, error) {
 	ctx := context.Background()
-	d := watchData{Repo: filepath.Base(e.Cfg.Root), Unassigned: metrics.UnassignedUsage(e.Store.Dir()), Budget: e.Budgets()}
+	d := watchData{Repo: filepath.Base(e.Cfg.Root), Unassigned: metrics.UnassignedUsage(e.Store.Dir()), Budget: e.Budgets(), Lanes: e.LaneNames()}
 	views, err := e.Views(ctx)
 	if err != nil {
 		return d, err
@@ -337,7 +346,7 @@ func renderWatch(m bannerMode, version string, d watchData, now time.Time, rows 
 	}
 	var events []string
 	if d.Active == nil {
-		line("Ninguna tarea en curso. Empieza una con bflow start <ID> --lane full|light|hotfix")
+		line("Ninguna tarea en curso. Empieza una con bflow start <ID> --lane <carril>" + lanesHint(d.Lanes))
 	} else {
 		v, st := *d.Active, d.Stats
 		task := paint(m, cBold, v.ID)
@@ -479,7 +488,11 @@ func watchOthers(b *strings.Builder, m bannerMode, others []engine.View) {
 		if i == 0 {
 			l = "otras"
 		}
-		dimLabel(b, m, l, o.ID+" · "+string(o.Phase)+" · "+nextLabel(o))
+		step := nextLabel(o)
+		if w, ok := waitingFor(o); ok && !w.Since.IsZero() {
+			step = "espera " + w.Action + w.age(time.Now(), " · hace ")
+		}
+		dimLabel(b, m, l, o.ID+" · "+string(o.Phase)+" · "+step)
 	}
 }
 

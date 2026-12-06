@@ -102,6 +102,7 @@ var catalog = map[string]base{
 	"reviewer":         {"Revisa trazabilidad, pruebas, arquitectura y seguridad del diff y escribe el review-map.", "opus", "medium", []string{"reports/review-map.md"}, false, false},
 	"security-auditor": {"Audita seguridad, resiliencia y rendimiento del código nuevo de la rama.", "sonnet", "medium", []string{"reports/security.md"}, false, false},
 	"ux-auditor":       {"Audita la interfaz nueva contra el UI blueprint y las guías del repo.", "sonnet", "medium", []string{"reports/ux.md"}, false, false},
+	"planner":          {"Lee el repo y propone un plan de implementación para aprobar con el humano.", "sonnet", "medium", nil, false, false},
 	"scout":            {"Lee el repo y resume lo que toca la tarea antes del discovery o la spec.", "haiku", "low", nil, false, false},
 	"documenter":       {"Documenta el cambio y escribe el walkthrough del PR.", "haiku", "low", []string{"walkthrough.md", "reports/docs.md"}, false, true},
 }
@@ -199,6 +200,14 @@ func Build(fc flow.Config, conf map[string]config.AgentConf, root string) ([]Spe
 			specs = append(specs, sp)
 		}
 	}
+	if fc.HasPhase(flow.Plan) {
+		sp, err := plannerSpec(conf["planner"], root, loc)
+		if err != nil {
+			problems = append(problems, err.Error())
+		} else {
+			specs = append(specs, sp)
+		}
+	}
 	if len(problems) > 0 {
 		return nil, fmt.Errorf("agentes: %s", strings.Join(problems, "; "))
 	}
@@ -207,6 +216,16 @@ func Build(fc flow.Config, conf map[string]config.AgentConf, root string) ([]Spe
 
 // scoutSpec arma el agente scout: solo lee y reporta por stdin, no escribe.
 func scoutSpec(name string, c config.AgentConf, root string, loc *i18n.Localizer) (Spec, error) {
+	return readOnlySpec(name, c, root, scoutContract(name, loc), loc)
+}
+
+// plannerSpec arma el agente planner: solo lee y devuelve el plan como respuesta.
+func plannerSpec(c config.AgentConf, root string, loc *i18n.Localizer) (Spec, error) {
+	return readOnlySpec("planner", c, root, plannerContract(loc), loc)
+}
+
+// readOnlySpec arma un agente con Read y Bash y el contrato fijo head.
+func readOnlySpec(name string, c config.AgentConf, root, head string, loc *i18n.Localizer) (Spec, error) {
 	if loc == nil {
 		loc = i18n.DefaultLocalizer()
 	}
@@ -235,7 +254,7 @@ func scoutSpec(name string, c config.AgentConf, root string, loc *i18n.Localizer
 		Model:        pick(c.Model, b.model),
 		Effort:       pick(c.Effort, b.effort),
 		OmitClaudeMd: len(c.Read) > 0,
-		Body:         bodyWith(scoutContract(name, loc), craft, c.Read, extra, loc),
+		Body:         bodyWith(head, craft, c.Read, extra, loc),
 	}
 	if c.OmitClaudeMd != nil {
 		s.OmitClaudeMd = *c.OmitClaudeMd
@@ -253,10 +272,28 @@ func scoutContract(name string, loc *i18n.Localizer) string {
 	w.WriteString(loc.T("agent.scout_intro"))
 	w.WriteString(loc.T("agent.scout_receive"))
 	w.WriteString(loc.T("agent.scout_read_task"))
+	w.WriteString(loc.T("agent.scout_read_memory"))
 	w.WriteString(loc.T("agent.scout_no_write"))
 	w.WriteString(loc.T("agent.scout_report", name))
 	w.WriteString(loc.T("agent.scout_exit2"))
 	w.WriteString(loc.T("agent.contract_final_response"))
+	return w.String()
+}
+
+// plannerContract es fijo: el planner no escribe archivos ni reporta; su
+// respuesta final es el plan y la sesión principal lo lleva al humano.
+func plannerContract(loc *i18n.Localizer) string {
+	if loc == nil {
+		loc = i18n.DefaultLocalizer()
+	}
+	var w strings.Builder
+	w.WriteString(loc.T("agent.contract_header"))
+	w.WriteString(loc.T("agent.planner_intro"))
+	w.WriteString(loc.T("agent.planner_receive"))
+	w.WriteString(loc.T("agent.planner_read_task"))
+	w.WriteString(loc.T("agent.scout_read_memory"))
+	w.WriteString(loc.T("agent.planner_no_write"))
+	w.WriteString(loc.T("agent.planner_final_response"))
 	return w.String()
 }
 
@@ -313,6 +350,7 @@ func contract(name string, phases []flow.Phase, b base, loc *i18n.Localizer) str
 	w.WriteString(loc.T("agent.contract_header"))
 	w.WriteString(loc.T("agent.contract_intro"))
 	w.WriteString(loc.T("agent.contract_receive"))
+	w.WriteString(loc.T("agent.contract_worktree"))
 	w.WriteString(loc.T("agent.contract_read"))
 	w.WriteString(loc.T("agent.contract_pasted"))
 
@@ -321,7 +359,7 @@ func contract(name string, phases []flow.Phase, b base, loc *i18n.Localizer) str
 		writes = append(writes, loc.T("agent.contract_spec_part"))
 	}
 	for _, f := range b.writes {
-		writes = append(writes, "`.bflow/tasks/<id>/"+f+"`")
+		writes = append(writes, "`<task_dir>/"+f+"`")
 	}
 	if len(writes) > 0 {
 		w.WriteString(loc.T("agent.contract_writes", strings.Join(writes, loc.T("agent.contract_and"))))
@@ -330,6 +368,7 @@ func contract(name string, phases []flow.Phase, b base, loc *i18n.Localizer) str
 	}
 	if b.changelog {
 		w.WriteString(loc.T("agent.contract_changelog_writer"))
+		w.WriteString(loc.T("agent.contract_memory_writer"))
 	} else if slices.Contains(phases, flow.Implementing) {
 		w.WriteString(loc.T("agent.contract_changelog_prohibited"))
 	}
@@ -390,6 +429,9 @@ func Models(fc flow.Config, conf map[string]config.AgentConf) map[string]string 
 	names := fc.AgentNames()
 	if fc.Scout != "" {
 		names = append(names, fc.Scout)
+	}
+	if fc.HasPhase(flow.Plan) {
+		names = append(names, "planner")
 	}
 	for _, name := range names {
 		out[name] = pick(conf[name].Model, catalog[name].model)

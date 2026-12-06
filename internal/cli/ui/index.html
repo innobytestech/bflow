@@ -730,7 +730,7 @@ function renderBoard() {
     head.append(el("span"), el("span"), clockEl);
     body.append(el("p", "b-msg", "Vía libre en " + state.repo));
     const h = el("p", "b-hint", "Sin tarea en curso. Empieza una con ");
-    h.append(el("code", "", "bflow start <ID> --lane full|light|hotfix"));
+    h.append(el("code", "", "bflow start <ID> --lane <carril>"));
     body.append(h);
     lastNow = "";
     if (lost) body.prepend(lost);

@@ -47,9 +47,46 @@ check:
     - { name: vulns, run: "govulncheck ./...", needs: govulncheck, optional: true }
 ```
 
+#### Shared profile (`shared_profile`)
+
+So that people joining do not create the profile by hand, `bflow.yaml` can carry a `shared_profile` block with the profile's non-secret data. `bflow profile use <p> --share` writes it; `bflow profile import <file>` saves it as a global profile.
+
+```yaml
+profile: acme
+shared_profile:
+  tracker: { adapter: plane, url: https://plane.example.com, workspace: acme }
+  vcs: { host: github, base_branch: dev, api_url: https://api.github.com }
+  agent: [claude]
+```
+
+It only accepts `tracker.adapter`, `tracker.url`, `tracker.workspace`, `vcs.host`, `vcs.base_branch`, `vcs.api_url`, and `agent`; any other key or a secret fails with `shared_profile.<key>`. If profile `acme` does not exist in your global config, bflow uses the block as that profile without writing anything to disk (`bflow setup` saves it); if it exists, the block is ignored. The block carries no `tracker.project`, which lives in the repo's `bflow.yaml`.
+
 ### Validation
 
 Validation aggregates all problems into a single message, indicates line numbers for unknown fields, and rejects any key that resembles a secret.
+
+## Lanes (`flow.lanes`)
+
+Out of the box there are four lanes: `full`, `light`, `plan` and `hotfix`. `flow.lanes` adds your own lanes or redefines the default ones: each is a list of phases.
+
+```yaml
+flow:
+  lanes:
+    docs: [spec, implementing, quality, walkthrough, in_review, done]
+```
+
+`bflow start <ID> --lane docs` accepts it and the task goes through those phases until `done`. A default lane only changes if you name it. `bflow doctor` lists each lane with its phases and marks it `propio` (custom) or `redefinido` (redefined).
+
+Rules, checked when the configuration loads (the error names the lane and the reason):
+
+- Valid phases, in this order: `discovery`, `plan`, `spec`, `contract`, `implementing`, `paused`, `quality`, `documenting`, `walkthrough`, `in_review`, `done`. No repeats, no reordering.
+- Required: `implementing`, `quality`, `walkthrough`, `in_review` and `done`. No lane skips quality review or the merge close.
+- `contract` requires `spec`. `plan` and `spec` are mutually exclusive, and `plan` does not allow `contract`: tests are written in `implementing`.
+- The name matches `^[a-z][a-z0-9-]*$`.
+
+Hotfix rules (the `hotfix/` branch, `--fixes`, the reproduction test and `--no-repro`) stay tied to the name `hotfix`; custom lanes use a `feature/` branch and the reproduction test is not required.
+
+**The `plan` phase.** A lane without a spec: the session builds a plan with the person (the plan mode of the tool or the read-only `bflow-planner` agent) and, once approved with `bflow approve <ID> --gate plan --stdin`, bflow saves it to `specs/<ID>-<slug>/plan.md`, versioned with the code. The reviewer traces against that plan and `bflow show <ID> plan` prints it. The plan cannot be empty or exceed 64 KiB, and must not contain secrets.
 
 ## Check
 
@@ -58,8 +95,55 @@ Validation aggregates all problems into a single message, indicates line numbers
 - `--quick <package>`: only fast steps on a package, for quick iterations. Does not record results, so it does not count toward reporting DONE.
 - `check.test_step` (defaults to `test`): the step whose failure counts as reproducing a hotfix. Each `bflow check` with a task ID also saves its result per commit in `.bflow/tasks/<ID>/checks/<sha>.json` (not with uncommitted changes).
 - `--verify`: does not run steps; verifies that the last check passed and corresponds to the current code (and that frozen tests have not changed).
+- `--tests`: runs only the `check.test_step` step, to see the contract T1 tests or a hotfix reproduction test fail without paying for the full check. It is saved only if it fails; a partial result never counts for DONE or `--verify`.
+- Before running, `bflow check <ID>` does a seconds-long preflight: if there are comments narrating the task or changed frozen tests (which DONE would reject anyway), it does not run and exits with `preflight`.
+- `check.step_timeout` (default `30m`) cuts a hung step; `timeout` on a step overrides it for that step only, and `"0"` turns it off. A cut step fails with exit 124.
+- `{pkgs_db_affected}` and `{pkgs_nodb_affected}` (Go): like `{pkgs_db}`/`{pkgs_nodb}`, but only the packages touched by the branch diff (plus uncommitted changes) and the ones that depend on them, including through their tests. If the diff touches `go.mod`, `go.sum` or a file outside any package, all of them run and the check says so. `check.affected_ignore` lists paths that do not count (besides `*.md`, `docs/`, `specs/`, `.claude/`, `.opencode/`, `.github/`), and `check.affected_all` lists paths that force running everything (e.g. migrations that DB tests see without importing them). With no affected packages the step is `skip`.
+- `exclusive: true` on a step: what it uses is shared by every worktree (the test DB on a fixed port). Two checks never run it at once; the second waits its turn and the check says so.
 - A step with `needs` depends on an external tool: if missing and the step is `optional: true`, it is skipped with a warning; if not optional, it fails.
 - A vulnerability check step marks preexisting vulnerabilities untouched by the task as preexisting (see [guide](guide.md#when-something-gets-stuck)).
+
+## Contract tests (`guard.test_patterns`)
+
+`guard.test_patterns` is the list of globs that says which files are tests. The full lane's contract T1 tests (the task's files that match) and what gets frozen on approval come from it.
+
+- A pattern without `/` is matched against the file name: `test_*.py` matches `pkg/test_a.py`.
+- A pattern with `/` is matched against the full relative path, and `*` does not cross folders: `src/tests/modTest*.bas` matches `src/tests/modTestA.bas` and not `other/modTestA.bas`.
+- `dir/**` is anything under a `dir` folder.
+- If you set it, it **replaces** the stack values (go, angular, node); they are not added.
+
+```yaml
+guard:
+  test_patterns: ["modTest*.bas", "test_*.py", "*Tests.cs", "*.Tests.ps1"]
+```
+
+Outside Go, a failure line counts as T1 if it names the file path or its name without extension (`--- FAIL: modTestOrderQuote.Test_X`), followed by `.`, `:` or a separator. If no file of the task matches, CONTRACT_READY is not rejected: the `contract` gate opens and a person approves it. `bflow doctor` warns (`test-patterns`) when no tracked file matches.
+
+## Worktrees
+
+With `vcs.worktrees: true`, when the spec is approved bflow checks out the task branch in its own worktree instead of switching the branch of the current tree. Several tasks can run at once, each in its folder.
+
+```yaml
+vcs:
+  worktrees: true
+  worktree_dir: ../{repo}-{id_lower}   # the default; accepts {repo}, {id}, {id_lower} and {slug}
+  worktree_copy: [.env, certs]          # untracked files the worktree needs; copied if missing
+  worktree_setup: npm ci                # runs inside the newly created worktree
+check:
+  steps:
+    - { name: test, run: "go test {pkgs_db_affected}", exclusive: true }
+```
+
+- There is a single `.bflow/`: it lives in the main tree and every worktree reads and writes it there. A worktree never has its own `.bflow/`.
+- The spec is born in the main tree; when the worktree is created, bflow carries it over, commits it on the branch, and removes it from the main tree if it was untracked.
+- Commands with an ID (or without one, if a single task is in progress) work on that task's worktree from any tree: git, the check and the frozen tests go to its folder.
+- Agents receive `worktree` in their arguments: they read and edit with absolute paths under that folder and start every command with `cd <worktree> &&`.
+- The guard protects each task's frozen tests in its worktree and the main tree's `.bflow/`, even when the action comes from another tree.
+- When the task closes (merge, PR closed outside bflow, or `drop`), bflow removes the worktree and its folder. If it has uncommitted changes (ignored files do not count), it leaves them, warns with the path and up to 5 files, and deletes nothing. It never deletes the main tree or the tree bflow runs from.
+- Agents write their artifacts to the main `.bflow/`: `task_dir` in their `args`. If one leaves `contract.md`, `walkthrough.md` or `reports/*.md` in the worktree, `bflow report` moves them to the main tree (newest wins) and warns. The guard denies editing `.bflow/tasks/` from a worktree (`bflow_in_worktree`).
+- Uncommitted changes in the main tree do not block creating the worktree.
+- Git does not bring untracked files. `worktree_copy` (relative paths, globs allowed) copies whatever is missing from the main tree without overwriting; `worktree_setup` runs once, when the worktree is created (15 min max). If it fails, bflow warns and keeps the worktree: run it there by hand.  If the hook recreates a worktree you deleted by hand, `worktree_setup` does not run there (the hook has a time limit): bflow warns with the folder and the command to run by hand. Without them, bflow warns if it notices `.env*` or `node_modules` missing.
+- The new branch does not track the base (`--no-track`), with or without worktrees: an editor "sync" no longer pushes it to `dev`.
 
 ## Connecting a tracker
 
@@ -171,6 +255,16 @@ flow:
   loop_repeats: 2              # Stops on second identical repetition (0 = disabled).
 ```
 
+## Any tool, without an adapter
+
+Claude Code and OpenCode have an adapter (skill, subagents, hooks, tokens). Any other tool (Codex, Antigravity, Gemini, Cursor…) uses bflow without one, and on the same team each person can use their own:
+
+1. `bflow prompt leader` prints the main session protocol. The bflow block in `AGENTS.md` (kept by `bflow render` if the file exists) points the tool to it.
+2. On every `spawn`, each agent carries `prompt` (e.g. `bflow prompt implementer LOCAL-1`): its contract, craft and assignment. If the tool launches subagents, that text is their instruction; if not, the session plays the role, runs its `report` and continues.
+3. `bflow install git` puts the guard in git hooks: do not track `.bflow/` or `.env`, do not touch frozen tests, the maximum diff size, no `Co-Authored-By`, and nothing to protected branches or forced. It applies to anyone who commits; `--no-verify` skips it, like any hook. It goes to the folder git runs (it respects `core.hooksPath`) and chains any existing hook. With husky, `core.hooksPath` is `.husky/_` and husky rewrites it on every `npm install`: bflow warns, and the stable option is adding `bflow hook git pre-commit` (and the other two) to the files in `.husky/`. Frozen tests are those of the current branch's task; on another branch they do not apply. It costs about 0.35 s per commit on Windows.
+
+What you do not get without an adapter: the guard on every edit (only the git one), the reviewer's read coverage, and tokens. Time, rejection and round metrics still work.
+
 ## Claude Code and OpenCode
 
 ### Claude Code
@@ -212,11 +306,35 @@ Each `start` logs the model of each agent. `bflow stats` (under `models:` and `d
 
 Values containing `/` are used verbatim. An alias without an equivalent in either configuration leaves the agent without `model:` (falling back to your OpenCode default) and `render` and `bflow doctor` issue a warning; `doctor` also warns if your `opencode.json` is out of date (`bflow render`). Source files are located in `adapters/opencode/`.
 
+## Shared state
+
+`.bflow/` is local and never enters the repo. `bflow share push` publishes a clean copy to `refs/bflow/<you>` on the remote (your git name or `BFLOW_USER` in lowercase, never the email), and `bflow share pull` fetches everyone else's into `.bflow/team/`. `bflow stats --team` then compares the team without a separate server.
+
+Only a whitelist goes out:
+
+- `log.jsonl` (flow events) and each task's `state.json`.
+- `walkthrough`, `decisions`, `contract`, `discovery`, `consumer-changelog` and `scout` (.md) and the agents' reports.
+- `frozen-tests.json` (paths and hashes, not the test contents).
+- `check.json` and its history, without the step output (`tail`, `fails`): names, results and times remain.
+- `calls.jsonl` with token counts, model, agent and date only.
+
+Never goes out: `check.md`, the frozen test copies, `reads.jsonl`, `cache/`, `evals/`, the local tracker or `team/`.
+
+Everything that goes out is redacted first: private keys, AWS, GitHub, Slack, Google, Stripe and Mercado Pago keys, `sk-…`, JWTs, `Bearer`/`Basic`, the password in a URL (`postgres://user:[REDACTED]@host`), variables whose name ends in `PASSWORD`, `SECRET`, `TOKEN`, `API_KEY`… and emails. On the `.bflow/` of a real repo with 70 tasks it caught a DSN with a password and a couple of tokens quoted in reports.
+
+```yaml
+share:
+  redact: ['\b[A-Z]{4}\d{6}[A-Z0-9]{3}\b']   # extra: tax ids, customer ids
+  exclude: ["tasks/*/discovery.md"]          # .bflow/ paths that never go out
+```
+
+Run `bflow share push --dry-run` to see what would go out and how much was redacted before publishing for the first time. Anyone with read access to the remote can read these refs.
+
 ## Panels and notifications
 
 - `bflow watch` is a live terminal dashboard: who is working and since when, pending human gates, next step, time per phase, tokens per agent, friction, and recent events. `bflow watch --open` opens it in another tab or window if not already running. With `ui: { watch: true }`, `bflow start` opens it automatically (never in CI or headless environments).
 - `bflow ui` provides a read-only browser UI: kanban board, lane roadmap, metrics, and all repositories grouped by profile. With `ui: { web: true }`, the browser opens automatically upon task start; if already open, it does not open a duplicate.
-- When a task awaits a human decision (gate or blocked state) and Claude ends its turn, bflow sends a system notification once per waiting state. `ui: { notify: false }` disables this.
+- When a task awaits a human decision (a gate, a block, `freeze --allow` or the budget), bflow sends one system notification per waiting task, not just the active one, and repeats it as a reminder every `ui.notify_remind` (30m by default; `0` turns it off; `1h`, `45m`...). The check runs when the main session ends its turn, when Claude or OpenCode is about to ask you a question (the `bflow hook notify` hook), and every 30 s while `bflow watch` is open. `ui: { notify: false }` disables all of it. There is no daemon: with no open session and no `bflow watch`, there is no reminder. Run `bflow install` (or `bflow render`) to get the new hooks.
 
 As `watch`, `web`, and `notify` are personal preferences, they belong in global configuration, not `bflow.yaml`. The initial `bflow init` on a machine asks what to open (terminal and browser, terminal only, or none) and persists it there. You can customize it at any time by editing `ui:`.
 

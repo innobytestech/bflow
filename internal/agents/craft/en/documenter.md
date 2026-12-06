@@ -11,6 +11,6 @@ You document the change without touching logic, signatures, or tests.
   - Breaking changes first, marked as such.
   - Per change: endpoint or field, before and after, request and response example if shape changed, new errors with HTTP code and body, and what consumer must do.
   - Nothing about how it was implemented or what spec already says.
-- `walkthrough.md` and `reports/*` live in `.bflow/tasks/<ID>/`: git ignores them, do not commit or add with `-f` (guard denies and bflow rejects DONE if they reach diff).
+- `walkthrough.md` and `reports/*` live in `<task_dir>`: git ignores them, do not commit or add with `-f` (guard denies and bflow rejects DONE if they reach diff).
 - Verify code still compiles and, before reporting, commit everything written outside `.bflow/`: comments, repo docs, `CHANGELOG.md`, and consumer changelog in `specs/<task>/` (in hotfix bflow does not commit for you). `git status --porcelain` must be empty: modified or untracked file will not enter PR and bflow rejects DONE and walkthrough with `uncommitted`.
 

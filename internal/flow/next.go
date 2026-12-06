@@ -1,6 +1,7 @@
 package flow
 
 import (
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
@@ -17,23 +18,46 @@ func SpecPath(id, slug string) string {
 	return "specs/" + id + "-" + slug + "/spec.md"
 }
 
+// MemoryPath es la ruta del fragmento de memoria de una tarea, en su carpeta de specs/.
+func MemoryPath(id, slug string) string { return path.Dir(SpecPath(id, slug)) + "/memory.md" }
+
 // TaskDir es la carpeta de trabajo (ignorada por git) de una tarea.
 func TaskDir(id string) string { return ".bflow/tasks/" + id }
 
 // AllowRe encuentra `freeze --allow <archivo>` en el texto de una decisión.
 var AllowRe = regexp.MustCompile("freeze\\s+--allow\\s+[`'\"]?([^\\s`'\"]+)")
 
+// safeAllowRe fija los caracteres de una ruta que puede terminar en un
+// comando que una persona corre en su shell.
+var safeAllowRe = regexp.MustCompile(`^[A-Za-z0-9._][A-Za-z0-9._/-]*$`)
+
+// SafeAllowPath dice si f es una ruta relativa sin metacaracteres de shell ni "..".
+func SafeAllowPath(f string) bool {
+	return safeAllowRe.MatchString(f) && !strings.Contains(f, "..")
+}
+
 // AllowFiles son los archivos que el texto pide dejar cambiar con
-// `freeze --allow`, con `/`, sin repetidos y en orden de aparición.
+// `freeze --allow`, con `/`, sin repetidos y en orden de aparición. Solo
+// devuelve rutas seguras; AllowInvalid avisa de las que se descartaron.
 func AllowFiles(text string) []string {
 	var out []string
 	for _, m := range AllowRe.FindAllStringSubmatch(text, -1) {
 		f := strings.ReplaceAll(m[1], `\`, "/")
-		if !slices.Contains(out, f) {
+		if SafeAllowPath(f) && !slices.Contains(out, f) {
 			out = append(out, f)
 		}
 	}
 	return out
+}
+
+// AllowInvalid dice si el texto pide liberar algo que no es una ruta segura.
+func AllowInvalid(text string) bool {
+	for _, m := range AllowRe.FindAllStringSubmatch(text, -1) {
+		if !SafeAllowPath(strings.ReplaceAll(m[1], `\`, "/")) {
+			return true
+		}
+	}
+	return false
 }
 
 // NextFor dice qué debe hacer la sesión principal con la tarea en el estado s.
@@ -75,6 +99,10 @@ func NextFor(cfg Config, s State) output.Next {
 	return spawnNext(cfg, s)
 }
 
+// PromptCmd es el comando que da a cualquier herramienta el oficio del agente
+// con el encargo de la tarea id.
+func PromptCmd(agent, id string) string { return "bflow prompt " + agent + " " + id }
+
 func cmd(verb, id string, extra ...string) string {
 	return strings.Join(append([]string{"bflow", verb, id}, extra...), " ")
 }
@@ -85,24 +113,36 @@ func laneHelp(cfg Config, l Lane) string {
 		return cfg.t("flow.lane_full_desc")
 	case Light:
 		return cfg.t("flow.lane_light_desc")
+	case LanePlan:
+		return cfg.t("flow.lane_plan_desc")
 	case Hotfix:
 		return cfg.t("flow.lane_hotfix_desc")
 	}
 	return ""
 }
 
-func laneOptions(cfg Config, id string) []output.Option {
-	var out []output.Option
-	for _, l := range []Lane{Full, Light, Hotfix} {
+// LaneOrder lista los carriles configurados: los de por defecto en su orden y
+// después los propios, por nombre.
+func LaneOrder(cfg Config) []Lane {
+	var out []Lane
+	for _, l := range []Lane{Full, Light, LanePlan, Hotfix} {
 		if _, ok := cfg.Lanes[l]; ok {
-			out = append(out, output.Option{ID: string(l), Label: string(l), Description: laneHelp(cfg, l),
-				Command: cmd("start", id, "--lane", string(l))})
+			out = append(out, l)
 		}
 	}
-	for l := range cfg.Lanes {
-		if l != Full && l != Light && l != Hotfix {
-			out = append(out, output.Option{ID: string(l), Label: string(l), Command: cmd("start", id, "--lane", string(l))})
+	for _, name := range LaneNames(cfg) {
+		if l := Lane(name); !slices.Contains(out, l) {
+			out = append(out, l)
 		}
+	}
+	return out
+}
+
+func laneOptions(cfg Config, id string) []output.Option {
+	var out []output.Option
+	for _, l := range LaneOrder(cfg) {
+		out = append(out, output.Option{ID: string(l), Label: string(l), Description: laneHelp(cfg, l),
+			Command: cmd("start", id, "--lane", string(l))})
 	}
 	return out
 }
@@ -150,6 +190,11 @@ func gateNext(cfg Config, s State) output.Next {
 		n.Question = cfg.t("flow.gate_discovery_question")
 		n.Options = []output.Option{{ID: "approve", Label: cfg.t("flow.gate_discovery_close"),
 			Command: cmd("approve", id, "--gate", "discovery", "--stdin")}}
+	case GatePlan:
+		n.Skill = "plan"
+		n.Question = "Arma el plan con el humano (modo plan de tu herramienta o bflow-planner). Cuando lo apruebe, pásalo completo por stdin."
+		n.Options = []output.Option{{ID: "approve", Label: "Aprobar el plan",
+			Command: cmd("approve", id, "--gate", "plan", "--stdin")}}
 	case GateSpec:
 		n.Skill = "approve"
 		n.Show = []string{cmd("show", id, "brief")}
@@ -183,11 +228,13 @@ func gateNext(cfg Config, s State) output.Next {
 		for i, o := range g.Options {
 			opt := output.Option{ID: "opt" + strconv.Itoa(i+1), Label: o,
 				Command: cmd("approve", id, "--gate", "decision", "--choice", strconv.Itoa(i+1))}
-			var lines []string
-			for _, f := range AllowFiles(o) {
-				lines = append(lines, cfg.t("flow.gate_decision_allow_instruction", f))
+			if AllowInvalid(o) {
+				opt.Description = cfg.t("flow.gate_decision_allow_invalid")
+			} else if files := AllowFiles(o); len(files) > 0 {
+				opt.Command = AllowCommand(id, files, i+1)
+				opt.Human = true
+				opt.Description = cfg.t("flow.gate_decision_allow_human", opt.Command)
 			}
-			opt.Description = strings.Join(lines, "\n")
 			n.Options = append(n.Options, opt)
 		}
 		n.Options = append(n.Options, output.Option{ID: "manual", Label: cfg.t("flow.option_manual_decision"), NeedsNote: true,
@@ -198,6 +245,9 @@ func gateNext(cfg Config, s State) output.Next {
 			label := cfg.t("flow.option_contract_redo")
 			if p == Spec {
 				label = cfg.t("flow.option_back_to_spec")
+			}
+			if p == Plan {
+				label = cfg.t("flow.option_back_to_plan")
 			}
 			n.Options = append(n.Options, rejectOpt(id, GateDecision, string(p), label, p))
 		}
@@ -213,7 +263,10 @@ func gateNext(cfg Config, s State) output.Next {
 			{ID: "split", Label: cfg.t("flow.option_split_feature"), Command: cmd("block", id, `--reason "dividir la feature"`)},
 		}
 		if cfg.has(s.Lane, Spec) {
-			n.Options = append(n.Options, rejectOpt(id, g.Name, "spec", cfg.t("flow.option_back_to_spec"), ""))
+			n.Options = append(n.Options, rejectOpt(id, g.Name, "spec", cfg.t("flow.option_back_to_spec"), Spec))
+		}
+		if cfg.has(s.Lane, Plan) {
+			n.Options = append(n.Options, rejectOpt(id, g.Name, "plan", cfg.t("flow.option_back_to_plan"), Plan))
 		}
 		n.Options = append(n.Options, approveOpt(id, g.Name, cfg.t("flow.option_one_more_round")))
 	case GateRepro:
@@ -221,6 +274,15 @@ func gateNext(cfg Config, s State) output.Next {
 		n.Options = []output.Option{
 			approveOpt(id, g.Name, cfg.t("flow.option_accept_no_test")),
 			rejectOpt(id, g.Name, "test", cfg.t("flow.option_request_repro_test"), ""),
+		}
+	case GateHandoff:
+		n.Question = g.Agent + " dejó tareas que un agente no puede hacer:\n" + g.Note + "\nHazlas o decide qué pasa con ellas."
+		n.Options = []output.Option{
+			{ID: "done", Label: "Ya las hice", NeedsNote: true, Command: cmd("approve", id, "--gate", string(g.Name), `--note "<qué se hizo y cómo se verificó>"`)},
+			{ID: "relaunch", Label: "Relanzar el implementer", NeedsNote: true, Command: cmd("reject", id, "--gate", string(g.Name), `--note "<qué falló>"`)},
+		}
+		if cfg.has(s.Lane, Quality) {
+			n.Options = append(n.Options, output.Option{ID: "discard", Label: "Descartarlas", NeedsNote: true, Command: cmd("reject", id, "--gate", string(g.Name), `--to quality --note "<motivo>"`)})
 		}
 	case GateQuestions:
 		n.Skill = "walkthrough"
@@ -241,6 +303,9 @@ func gateNext(cfg Config, s State) output.Next {
 		if cfg.has(s.Lane, Spec) {
 			n.Options = append(n.Options, rejectOpt(id, g.Name, "spec", cfg.t("flow.option_back_to_spec"), Spec))
 		}
+		if cfg.has(s.Lane, Plan) {
+			n.Options = append(n.Options, rejectOpt(id, g.Name, "plan", cfg.t("flow.option_back_to_plan"), Plan))
+		}
 	}
 	return n
 }
@@ -249,7 +314,8 @@ func scoutNext(s State) output.Next {
 	args := map[string]string{"id": s.ID, "lane": string(s.Lane), "phase": string(s.Phase)}
 	return output.Next{Action: output.ActionSpawn, Agents: []output.AgentCall{{
 		Agent: ScoutAgent, Subagent: SubagentPrefix + ScoutAgent, Args: args,
-		Report: cmd("report", s.ID, "--agent", ScoutAgent, "--verdict", joinVerdicts(ScoutVerdicts), "--stdin")}}}
+		Report: cmd("report", s.ID, "--agent", ScoutAgent, "--verdict", joinVerdicts(ScoutVerdicts), "--stdin"),
+		Prompt: PromptCmd(ScoutAgent, s.ID)}}}
 }
 
 func spawnNext(cfg Config, s State) output.Next {
@@ -277,6 +343,9 @@ func spawnNext(cfg Config, s State) output.Next {
 		if cfg.has(s.Lane, Spec) {
 			args["spec"] = SpecPath(s.ID, s.Slug)
 		}
+		if cfg.has(s.Lane, Plan) {
+			args["plan"] = PlanPath(s.ID, s.Slug)
+		}
 		if s.Round > 0 {
 			args["round"] = strconv.Itoa(s.Round)
 		}
@@ -288,12 +357,14 @@ func spawnNext(cfg Config, s State) output.Next {
 		}
 		if s.Phase == Documenting {
 			args["changelog"] = cfg.ChangelogPath(s.ID, s.Slug)
+			args["memory"] = MemoryPath(s.ID, s.Slug)
 		}
 		if s.Resume && !parallel {
 			args["resume"] = "true"
 		}
 		n.Agents = append(n.Agents, output.AgentCall{Agent: a, Subagent: SubagentPrefix + a, Args: args,
-			Report: cmd("report", s.ID, "--agent", a, "--verdict", joinVerdicts(Verdicts(s.Phase)))})
+			Report: cmd("report", s.ID, "--agent", a, "--verdict", joinVerdicts(Verdicts(s.Phase))),
+			Prompt: PromptCmd(a, s.ID)})
 	}
 	return n
 }
@@ -314,6 +385,8 @@ func Upcoming(cfg Config, s State) Step {
 		switch p {
 		case Discovery:
 			return Step{Phase: p, Gate: GateDiscovery}
+		case Plan:
+			return Step{Phase: p, Gate: GatePlan}
 		case Paused:
 			return Step{Phase: p, Gate: GatePause}
 		case Walkthrough:
@@ -332,6 +405,8 @@ func Upcoming(cfg Config, s State) Step {
 		switch g.Name {
 		case GateDiscovery:
 			return enter(cfg.after(s.Lane, Discovery))
+		case GatePlan:
+			return enter(cfg.after(s.Lane, Plan))
 		case GateSpec:
 			return enter(cfg.after(s.Lane, Spec))
 		case GateContract:
@@ -377,3 +452,20 @@ func Upcoming(cfg Config, s State) Step {
 func SuggestClear(to Phase, n output.Next) bool {
 	return to != "" && n.Action != output.ActionDone
 }
+
+// AllowCommand arma el comando con que una persona libera las pruebas
+// congeladas de una opción; sin --choice si choice es 0.
+func AllowCommand(id string, files []string, choice int) string {
+	var b strings.Builder
+	b.WriteString("bflow freeze " + id)
+	for _, f := range files {
+		b.WriteString(" --allow " + f)
+	}
+	if choice > 0 {
+		b.WriteString(" --choice " + strconv.Itoa(choice))
+	}
+	return b.String()
+}
+
+// PlanPath es la ruta versionada del plan de la tarea.
+func PlanPath(id, slug string) string { return path.Dir(SpecPath(id, slug)) + "/plan.md" }

@@ -7,7 +7,7 @@ bflow separates what **requires judgment** (understanding the problem, designing
 ## What it does
 
 - **State machine with human gates.** Each task travels through phases; at decision points (approving spec, answering product questions, approving PR…) the flow stops until a person decides.
-- **Lanes.** A standard feature (`full`), a minor change (`light`), or an already merged bug (`hotfix`) travel through different phases. None bypass quality review.
+- **Lanes.** A standard feature (`full`), a minor change (`light`), a clear change without a spec (`plan`), or an already merged bug (`hotfix`) travel through different phases, and `flow.lanes` adds custom lanes. None bypass quality review.
 - **`next`: a single instruction for the agent.** Every command responds with what to ask (with exact options and commands for each), what agents to spawn (with arguments and reporting requirements), what to wait for, or whether nothing is pending.
 - **Tracker and git without relying on the model.** Updates task state in tracker, stamps start date, posts rejection comments, creates branch when spec is approved, opens PR with review-map and walkthrough, and closes task when PR is merged.
 - **Deterministic quality gate (`bflow check`).** Runs project check steps (lint, tests, build, vulnerabilities, secrets), summarizes failures concisely, and binds results to a commit. The agent cannot report "done" without a green check on current code.
@@ -31,7 +31,7 @@ flowchart LR
   E -- Tracker --> T2[Plane]
   E -- VCSHost --> H1[GitHub]
   E -- Git --> GI[git]
-  A[Agent: Claude Code or OpenCode] -- "bflow ... --json" --> E
+  A[Your agent tool: Claude Code, OpenCode, Codex, Cursor…] -- "bflow ... --json" --> E
   E -- "next" --> A
 ```
 
@@ -39,7 +39,7 @@ flowchart LR
 |---|---|---|
 | Tracker | `local` (files in repo, no account needed), Plane, GitHub Issues and Projects | Jira, Linear, Notion |
 | Repository and PR | GitHub (without token, leaves compare URL and PR description ready) | GitLab, Gitea |
-| Agent | Claude Code and OpenCode (agents, `/bflow` command, and plugin with guard and tokens) | Codex |
+| Agent | Claude Code and OpenCode with an adapter (agents, `/bflow` command, and plugin with guard and tokens); any other tool via `bflow prompt` | Adapters for more tools |
 | Stack | Go, Angular, Node (check defaults and code paths) | others |
 
 ## Phases and lanes
@@ -49,9 +49,11 @@ stateDiagram-v2
   [*] --> backlog
   backlog --> discovery: start (full)
   backlog --> spec: start (light)
+  backlog --> plan: start (plan)
   backlog --> implementing: start (hotfix)
   discovery --> spec: gate, close discovery
   spec --> contract: gate, approve spec (creates branch)
+  plan --> implementing: gate, approve plan (creates branch)
   contract --> implementing: CONTRACT_READY validated by check (gate if unvalidated)
   implementing --> quality: DONE with green check
   implementing --> paused: DONE with green check and bflow pause
@@ -70,6 +72,7 @@ stateDiagram-v2
 |---|---|
 | `full` | discovery, spec, contract, implementing, quality, documenting, walkthrough, in_review, done |
 | `light` | spec, implementing, quality, documenting, walkthrough, in_review, done |
+| `plan` | plan, implementing, quality, documenting, walkthrough, in_review, done |
 | `hotfix` | implementing, quality, documenting, walkthrough, in_review, done |
 
 **Hotfixes and reproduction test.** In `hotfix`, implementer's `report DONE` requires a test-only commit (prior to the fix, not the latest commit) whose `bflow check` failed at `check.test_step` (defaults to `test`). The workflow consists of two runs: commit with test and `bflow check` (red); commits with fix and `bflow check` (green). Without that commit, DONE fails with `repro_test_missing`. If testing is genuinely impossible (docs, config, timing race conditions), `report DONE --no-repro "<reason>"` opens the `repro` gate for human decision: accept without test (reason recorded in `decisions.md`, tracker, and `bflow stats`) or request test.
@@ -80,11 +83,12 @@ A gate is a checkpoint where the flow pauses until a human decides. What is disp
 
 | Lane | Fixed gates | Conditional gates |
 |---|---|---|
-| `full` | 5: lane, discovery, spec, product questions, and walkthrough | decision, rounds, `contract`, `pause`, `budget` |
-| `light` | 4: lane, spec, product questions, and walkthrough | decision, rounds, `pause`, `budget` |
+| `full` | 5: lane, discovery, spec, product questions, and walkthrough | decision, rounds, `contract`, `pause`, `budget`, `handoff` |
+| `light` | 4: lane, spec, product questions, and walkthrough | decision, rounds, `pause`, `budget`, `handoff` |
+| `plan` | 4: lane, plan, product questions, and walkthrough | decision, rounds, `pause`, `budget`, `handoff` |
 | `hotfix` | 3: lane, product questions, and walkthrough | decision, rounds, `pause`, `budget`, `repro` |
 
-The lane gate is skipped if the task is created or started with `--lane`. Conditional gates:
+In the `plan` lane, the `plan` gate waits for the plan via stdin; the walkthrough and decisions offer "Back to plan". The lane gate is skipped if the task is created or started with `--lane`. Conditional gates:
 
 - **decision:** an agent returned `NEEDS_DECISION`.
 - **rounds:** quality review rejected twice in a row (defaults to 2; configured by `max_quality_rounds`).
@@ -92,10 +96,11 @@ The lane gate is skipped if the task is created or started with `--lane`. Condit
 - **`pause`:** only if a human ran `bflow pause <ID>` (or if a lane in `bflow.yaml` declares the `paused` phase). Pauses the task before quality review.
 - **`budget`:** only if `flow.budget` is configured and a phase exceeds it.
 - **`repro` (hotfix only):** only if implementer reports `DONE --no-repro "<reason>"`.
+- **`handoff` (full and light):** the implementer left tasks `- [ ] ... (requiere: sesión principal)` that it cannot do and reported DONE. An open task without that mark rejects DONE with `tasks_open`. Exits, all with `--note`: `approve --gate handoff` (done: bflow marks `[x]`), `reject --gate handoff` (relaunches the implementer) and `reject --gate handoff --to quality` (discarded: bflow marks `[x] ... (descartada)`). The note goes to `decisions.md`.
 
 ### T1 Contract: test-first by contract
 
-In `full`, T1 writes acceptance tests and stubs (interfaces and signatures) before production code. Upon reporting `CONTRACT_READY`, bflow requires the contract to be committed and a valid `bflow check` run where those tests fail, then freezes them. If unmet, it rejects with `contract_stale` (missing commit or check), `contract_broken` (failure prior to tests), `contract_green` (T1 tests do not fail), or `contract_hollow` (empty or always-skipped tests). Subsequently, only a human can approve changes to those tests via `bflow freeze`. This represents an acceptance contract locked before implementation, rather than unit test-driven cycles per function.
+In `full`, T1 writes acceptance tests and stubs (interfaces and signatures) before production code. Upon reporting `CONTRACT_READY`, bflow requires the contract to be committed and a valid `bflow check` run where those tests fail, then freezes them. If unmet, it rejects with `contract_stale` (missing commit or check), `contract_broken` (failure prior to tests), `contract_green` (T1 tests do not fail), `contract_hollow` (empty or always-skipped tests), or `contract_existing_tests` (an existing test was modified and `contract.md` does not declare its state under `## Pruebas existentes modificadas`, as `estado final (rojo)` or `solo compatibilidad`). On acceptance, the report lists those tests and their state in `warnings`. Subsequently, only a human can approve changes to those tests via `bflow freeze`. This represents an acceptance contract locked before implementation, rather than unit test-driven cycles per function.
 
 In `hotfix`, `report DONE` requires a test-only commit prior to the final commit that failed `check.test_step`, or `--no-repro` with the `repro` gate.
 

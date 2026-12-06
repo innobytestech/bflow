@@ -107,7 +107,7 @@ func isReviewer(agent string) bool {
 
 // reviewIncomplete arma el rechazo de APPROVED cuando falta cobertura o formato
 // en el review-map (R7, R8); nil si no falta nada.
-func reviewIncomplete(cov review.Coverage, m review.Map, hasMap bool, base string, locs ...*i18n.Localizer) *flow.Rejection {
+func reviewIncomplete(cov review.Coverage, m review.Map, hasMap bool, base string, requireAll bool, locs ...*i18n.Localizer) *flow.Rejection {
 	if !hasMap {
 		return nil
 	}
@@ -116,7 +116,11 @@ func reviewIncomplete(cov review.Coverage, m review.Map, hasMap bool, base strin
 	if cov.Measured && len(cov.RedMissing) > 0 {
 		blocks = append(blocks, loc.T("engine.review.red_unread", strings.Join(cov.RedMissing, "\n- ")))
 	}
-	if cov.Measured && len(cov.Pending) > 0 {
+	if cov.Measured && len(cov.PendingLogic) > 0 && !requireAll {
+		blocks = append(blocks, loc.T("engine.review.pending_logic", strings.Join(cov.PendingLogic, "\n- ")))
+	}
+	// Con requireAll, cualquier archivo del diff sin abrir bloquea.
+	if requireAll && cov.Measured && len(cov.Pending) > 0 {
 		if base == "" {
 			base = "<base>"
 		}
@@ -143,6 +147,15 @@ func reviewIncomplete(cov review.Coverage, m review.Map, hasMap bool, base strin
 	}
 	if len(m.QuestionTells) > 0 {
 		blocks = append(blocks, loc.T("engine.review.question_tells", strings.Join(m.QuestionTells, "\n- ")))
+	}
+	var globs []string
+	for _, d := range m.Docs {
+		if strings.ContainsAny(d, "*|?[") {
+			globs = append(globs, d)
+		}
+	}
+	if len(globs) > 0 {
+		blocks = append(blocks, "Estas rutas de `## Docs` son patrones; bflow no los expande. Lista cada archivo con su ruta literal:\n- "+strings.Join(globs, "\n- "))
 	}
 	if !m.HasDocs {
 		blocks = append(blocks, loc.T("engine.review.docs_missing"))

@@ -53,6 +53,7 @@ type Record struct {
 	Title     string            `json:"title,omitempty"`
 	URL       string            `json:"url,omitempty"` // la tarea en el tracker
 	Branch    string            `json:"branch,omitempty"`
+	Worktree  string            `json:"worktree,omitempty"`  // carpeta del worktree de la tarea (vcs.worktrees)
 	StartSHA  string            `json:"start_sha,omitempty"` // HEAD al crear la rama, o el merge-base con la principal si ya existía; base del rango de commits si no hay vcs.base_branch
 	PR        *PR               `json:"pr,omitempty"`
 	Adapter   map[string]string `json:"adapter,omitempty"`    // datos propios del adaptador del tracker
@@ -83,7 +84,9 @@ type Entry struct {
 
 // Store es el acceso a .bflow/ de un repo.
 type Store struct {
-	Root        string
+	Root string
+	// Base reemplaza a Root/.bflow (el estado de otra persona en .bflow/team/<slug>).
+	Base        string
 	Now         func() time.Time
 	LockTimeout time.Duration // cuánto esperar un lock ocupado
 	StaleAfter  time.Duration // antigüedad a partir de la cual un lock se considera huérfano
@@ -95,7 +98,19 @@ func Open(root string) *Store {
 }
 
 // Dir es la carpeta .bflow.
-func (s *Store) Dir() string { return filepath.Join(s.Root, ".bflow") }
+func (s *Store) Dir() string {
+	if s.Base != "" {
+		return s.Base
+	}
+	return filepath.Join(s.Root, ".bflow")
+}
+
+// OpenDir abre un estado que no vive en <raíz>/.bflow (solo para leer).
+func OpenDir(dir string) *Store {
+	s := Open("")
+	s.Base = dir
+	return s
+}
 
 var idRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 

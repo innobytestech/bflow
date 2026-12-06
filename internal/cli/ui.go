@@ -215,7 +215,7 @@ func humanStop(p flow.Phase, contractGate bool) bool {
 	return humanStops[p]
 }
 
-var humanStops = map[flow.Phase]bool{flow.Discovery: true, flow.Spec: true,
+var humanStops = map[flow.Phase]bool{flow.Discovery: true, flow.Plan: true, flow.Spec: true,
 	flow.Paused: true, flow.Walkthrough: true, flow.InReview: true}
 
 // buildPanel arma lo que muestra la página, con los mismos textos que watch.

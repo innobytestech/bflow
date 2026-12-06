@@ -53,6 +53,12 @@ type Engine struct {
 	Now      func() time.Time
 	User     string
 	Loc      *i18n.Localizer
+	// Rebind apunta git y el check a otra carpeta (el worktree de la tarea);
+	// nil si no hay git.
+	Rebind func(dir string)
+	// Here es el árbol desde donde se corrió bflow; UseTask lo llena al
+	// moverse al worktree de la tarea.
+	Here string
 }
 
 // Outcome es el resultado de un comando de flujo.
@@ -84,6 +90,12 @@ func (e *Engine) flowCfg() flow.Config {
 	fc.Loc = e.Loc
 	return fc
 }
+
+// FlowConfig es la configuración del núcleo con la que corre el motor.
+func (e *Engine) FlowConfig() flow.Config { return e.flowCfg() }
+
+// LaneNames devuelve los carriles configurados, ordenados.
+func (e *Engine) LaneNames() []string { return flow.LaneNames(e.flowCfg()) }
 
 // restoreFrozen deja frozen-tests.json como estaba antes de congelar.
 func (e *Engine) restoreFrozen(id string, prev map[string]string) {
@@ -125,7 +137,7 @@ func (e *Engine) applyWith(ctx context.Context, id string, ev flow.Event, slug s
 				if _, err := e.Tracker.Get(ctx, id); err != nil {
 					return e.trackerErr(id, err)
 				}
-				return &flow.Rejection{Code: "not_started", Reason: fmt.Sprintf("%s no ha empezado: bflow start %s --lane <full|light|hotfix>", id, id)}
+				return &flow.Rejection{Code: "not_started", Reason: fmt.Sprintf("%s no ha empezado: bflow start %s --lane <carril>", id, id)}
 			}
 			task, err := e.Tracker.Get(ctx, id)
 			if err != nil {
@@ -139,10 +151,17 @@ func (e *Engine) applyWith(ctx context.Context, id string, ev flow.Event, slug s
 		}
 
 		freeze := false
+		var existingLines, existingWarns []string
 		var prevFrozen map[string]string
 		froze := false
 		if ev.Kind == flow.EvReport && ev.Verdict == flow.ContractReady && rec.Flow.Phase == flow.Contract {
-			verified, rej := e.contractCheck(ctx, id)
+			var rej *flow.Rejection
+			existingLines, existingWarns, rej = e.existingTestsCheck(ctx, id)
+			if rej != nil {
+				return rej
+			}
+			var verified bool
+			verified, rej = e.contractCheck(ctx, id)
 			if rej != nil {
 				return rej
 			}
@@ -172,6 +191,9 @@ func (e *Engine) applyWith(ctx context.Context, id string, ev flow.Event, slug s
 				return rej
 			}
 			if rej := e.changelogRequired(ctx, rec); rej != nil {
+				return rej
+			}
+			if rej := e.memoryInvalid(rec); rej != nil {
 				return rej
 			}
 		}
@@ -208,6 +230,7 @@ func (e *Engine) applyWith(ctx context.Context, id string, ev flow.Event, slug s
 					return rej
 				}
 			}
+			ev.Handoff = handoffTasks(e, *rec)
 			ev.CheckOK = true
 			refreeze = true
 		}
@@ -216,7 +239,7 @@ func (e *Engine) applyWith(ctx context.Context, id string, ev flow.Event, slug s
 		if ev.Kind == flow.EvReport && rec.Flow.Phase == flow.Quality && isReviewer(ev.Agent) {
 			cov, m, hasMap := e.reviewCoverage(ctx, id)
 			if ev.Verdict == flow.Approved {
-				if rej := reviewIncomplete(cov, m, hasMap, e.diffBase(), e.Loc); rej != nil {
+				if rej := reviewIncomplete(cov, m, hasMap, e.diffBase(), e.Cfg.Flow.ReviewCoverage == "all", e.Loc); rej != nil {
 					return rej
 				}
 			}
@@ -249,6 +272,10 @@ func (e *Engine) applyWith(ctx context.Context, id string, ev flow.Event, slug s
 					out.Warnings = append(out.Warnings, e.loc().T("engine.core.tests_frozen", n))
 				}
 			}
+		}
+		out.Warnings = append(out.Warnings, existingWarns...)
+		if len(existingLines) > 0 {
+			out.Warnings = append(out.Warnings, "pruebas existentes modificadas (se congelan): "+strings.Join(existingLines, "; "))
 		}
 		rec.Flow = res.State
 		if before.Phase == flow.Quality && rec.Flow.Phase == flow.Implementing && e.Git != nil {
@@ -465,12 +492,17 @@ func (e *Engine) createBranch(ctx context.Context, rec *store.Record, _ bool) ([
 	if e.Git == nil {
 		return []string{e.loc().T("engine.core.no_git_branch_warn", name)}, nil
 	}
+	base := e.Cfg.VCS.BaseBranch
+	// En su propio worktree la tarea no toca el árbol actual: lo que haya sin
+	// commitear aquí no le estorba.
+	if wt, ok := e.Git.(vcs.Worktrees); ok && e.Cfg.VCS.Worktrees {
+		return e.createWorktree(ctx, rec, wt, name, base)
+	}
 	if dirty, err := e.Git.Dirty(ctx, e.Cfg.Check.CodePaths); err != nil {
 		return nil, fmt.Errorf("git: %w", err)
 	} else if len(dirty) > 0 {
 		return nil, &flow.Rejection{Code: "dirty_worktree", Reason: e.loc().T("engine.core.dirty_worktree", strings.Join(dirty, ", "))}
 	}
-	base := e.Cfg.VCS.BaseBranch
 	how, err := e.Git.EnsureBranch(ctx, name, base)
 	if err != nil {
 		return nil, fmt.Errorf("git: %w", err)
@@ -489,11 +521,18 @@ func (e *Engine) createBranch(ctx context.Context, rec *store.Record, _ bool) ([
 	return append(warns, e.commitSpec(ctx, rec.Flow, "spec")...), nil
 }
 
+// versionsDocs dice si el carril de la tarea genera documentos que bflow
+// versiona en el repo.
+func (e *Engine) versionsDocs(s flow.State) bool {
+	lane := e.flowCfg().Lanes[s.Lane]
+	return slices.Contains(lane, flow.Spec) || slices.Contains(lane, flow.Plan)
+}
+
 // commitSpec hace commit de la spec de la tarea, si el carril la tiene y
 // cambió: la spec es lo único del flujo que vive en el repo y tiene que llegar
 // al PR aunque ningún agente la commitee.
 func (e *Engine) commitSpec(ctx context.Context, s flow.State, summary string) []string {
-	if e.Git == nil || !slices.Contains(e.flowCfg().Lanes[s.Lane], flow.Spec) {
+	if e.Git == nil || !e.versionsDocs(s) {
 		return nil
 	}
 	paths := e.specFiles(s)
@@ -511,9 +550,18 @@ func (e *Engine) commitSpec(ctx context.Context, s flow.State, summary string) [
 // spec y, si ya existe, el changelog para consumidores.
 func (e *Engine) specFiles(s flow.State) []string {
 	paths := []string{flow.SpecPath(s.ID, s.Slug)}
+	if pp := flow.PlanPath(s.ID, s.Slug); e.fileExists(pp) {
+		paths = []string{pp}
+		if slices.Contains(e.flowCfg().Lanes[s.Lane], flow.Spec) {
+			paths = append(paths, flow.SpecPath(s.ID, s.Slug))
+		}
+	}
 	cl := e.flowCfg().ChangelogPath(s.ID, s.Slug)
 	if _, err := os.Stat(filepath.Join(e.Cfg.Root, filepath.FromSlash(cl))); err == nil {
 		paths = append(paths, cl)
+	}
+	if mp := flow.MemoryPath(s.ID, s.Slug); e.fileExists(mp) {
+		paths = append(paths, mp)
 	}
 	return paths
 }

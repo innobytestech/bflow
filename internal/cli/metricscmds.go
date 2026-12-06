@@ -19,6 +19,7 @@ import (
 	"innobytes.tech/bflow/internal/i18n"
 	"innobytes.tech/bflow/internal/metrics"
 	"innobytes.tech/bflow/internal/output"
+	"innobytes.tech/bflow/internal/share"
 	"innobytes.tech/bflow/internal/store"
 )
 
@@ -27,6 +28,7 @@ func init() {
 		Setup: func(fs *flag.FlagSet) {
 			fs.Bool("calls", false, "una tabla por llamada del modelo, por corrida (requiere ID)")
 			fs.Bool("reads", false, "lecturas por archivo y relectura entre agentes (requiere ID)")
+			fs.Bool("team", false, "una fila por persona con lo que trajo bflow share pull")
 		}})
 	Register(&Command{Name: "statusline", Summary: "una línea para la barra de estado (lee una caché: milisegundos)", Run: runStatusline})
 	Register(&Command{Name: "hook tokens", Summary: "hook Stop/SubagentStop: suma los tokens nuevos a la fase y, al terminar el turno, avisa si la tarea espera a la persona", Run: runHookTokens,
@@ -45,6 +47,9 @@ func runStats(c *Ctx) output.Envelope {
 		return fail(err)
 	}
 	now := time.Now()
+	if str(c.Flags, "team") == "true" {
+		return teamStats(e, log, now)
+	}
 	wantCalls := str(c.Flags, "calls") == "true"
 	if wantCalls && len(c.Args) == 0 {
 		return output.Fail("usage", fmt.Errorf("--calls requiere un ID: stats ID --calls"))
@@ -103,6 +108,11 @@ func runStats(c *Ctx) output.Envelope {
 	data["models"] = mv
 	if mv.Verdict != "sin_datos" || len(all) > 0 {
 		fmt.Fprintf(&b, "%s\n", renderModelVerdict(mv, bannerFor(c) == bannerColor))
+	}
+	if sc := metrics.ScoutMemory(log, all); sc.WithoutMemory.Tasks+sc.WithMemory.Tasks > 0 {
+		data["scout"] = sc
+		fmt.Fprintf(&b, "scout: sin memoria %d tokens/tarea (%d) · con memoria %d tokens/tarea (%d)\n",
+			sc.WithoutMemory.AvgTokens, sc.WithoutMemory.Tasks, sc.WithMemory.AvgTokens, sc.WithMemory.Tasks)
 	}
 	un := metrics.UnassignedUsage(e.Store.Dir())
 	if un.Total() > 0 {
@@ -321,7 +331,7 @@ func runHookTokens(c *Ctx) output.Envelope {
 		}
 		var prune func(*metrics.Cursor)
 		if main {
-			defer notifyActive(e)
+			defer notifyAll(e)
 			prune = func(cur *metrics.Cursor) { h.Prune(cacheDir, cur, 7*24*time.Hour) }
 		}
 		return tokensFrom(e, h.Name(), srcs, h.ReadUsage, prune, main)
@@ -344,7 +354,7 @@ func runHookTokens(c *Ctx) output.Envelope {
 		}
 	}
 	if main {
-		defer notifyActive(e)
+		defer notifyAll(e)
 	}
 	return tokensFrom(e, c.Agent.Name(), srcs, c.Agent.ReadUsage, nil, main)
 }
@@ -586,4 +596,69 @@ func renderModelVerdict(v metrics.ModelVerdict, color bool) string {
 	}
 	b.WriteString("\n  cambia bflow.yaml (agents) y corre bflow render")
 	return b.String()
+}
+
+// personStats es el resumen de una persona en stats --team.
+type personStats struct {
+	Person   string        `json:"person"`
+	Tasks    int           `json:"tasks"`
+	Done     int           `json:"done"`
+	Median   time.Duration `json:"median_ns"` // de las tareas terminadas
+	Agent    time.Duration `json:"agent_ns"`
+	Human    time.Duration `json:"human_ns"`
+	Rejected int           `json:"rejections"`
+	New      int64         `json:"new_tokens"`
+	Cached   int64         `json:"cached_tokens"`
+}
+
+// teamStats resume a cada persona: la de este repo y las que trajo share pull.
+func teamStats(e *engine.Engine, mine []store.Entry, now time.Time) output.Envelope {
+	people := []personStats{summarize(e.User+" (tú)", e.Store, mine, now)}
+	dirs, _ := os.ReadDir(filepath.Join(e.Store.Dir(), share.TeamDir))
+	for _, d := range dirs {
+		if !d.IsDir() {
+			continue
+		}
+		st := store.OpenDir(filepath.Join(e.Store.Dir(), share.TeamDir, d.Name()))
+		log, err := st.Log("")
+		if err != nil {
+			continue
+		}
+		people = append(people, summarize(d.Name(), st, log, now))
+	}
+	var b strings.Builder
+	for _, p := range people {
+		fmt.Fprintf(&b, "%s · %d tareas (%d terminadas) · mediana %s · agente %s · humano %s · %d rechazos · tokens %s\n",
+			p.Person, p.Tasks, p.Done, dur(p.Median), dur(p.Agent), dur(p.Human), p.Rejected, metrics.Tokens(p.New, p.Cached))
+	}
+	if len(people) == 1 {
+		b.WriteString("solo tu estado: corre bflow share pull para traer el del equipo")
+	}
+	env := output.OK("team_stats", map[string]any{"people": people}, nil)
+	env.Text = strings.TrimRight(b.String(), "\n")
+	return env
+}
+
+func summarize(person string, st *store.Store, log []store.Entry, now time.Time) personStats {
+	p := personStats{Person: person}
+	recs, _ := st.List()
+	var done []time.Duration
+	for _, r := range recs {
+		s := metrics.Compute(r.Flow.ID, log, now)
+		p.Tasks++
+		p.Agent += s.Agent
+		p.Human += s.Human
+		p.Rejected += s.Rejections
+		p.New += s.Tokens.New()
+		p.Cached += s.Tokens.CacheRead
+		if r.Flow.Phase == flow.Done {
+			done = append(done, s.Total)
+		}
+	}
+	p.Done = len(done)
+	if len(done) > 0 {
+		slices.Sort(done)
+		p.Median = done[len(done)/2]
+	}
+	return p
 }

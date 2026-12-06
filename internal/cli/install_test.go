@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"innobytes.tech/bflow/internal/engine"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -15,6 +16,7 @@ import (
 	claudefiles "innobytes.tech/bflow/adapters/claude"
 	claudeagent "innobytes.tech/bflow/internal/adapters/agent/claude"
 	opencodeagent "innobytes.tech/bflow/internal/adapters/agent/opencode"
+	gitadapter "innobytes.tech/bflow/internal/adapters/vcs/git"
 	"innobytes.tech/bflow/internal/release"
 	"innobytes.tech/bflow/internal/testutil"
 	"innobytes.tech/bflow/internal/tracker/trackertest"
@@ -27,6 +29,11 @@ func TestMain(m *testing.M) {
 		dir, _ := os.Getwd()
 		os.Exit(Run(os.Args[1:], &Env{Stdout: os.Stdout, Stderr: os.Stderr, Stdin: os.Stdin, Version: "v9.9.9",
 			Dir: dir, Agent: claudeagent.Agent{}, Tools: []ToolAdapter{claudeagent.Agent{}, opencodeagent.Agent{}}}))
+	}
+	// Red de seguridad: si algo relanza este binario como `bflow ...` sin
+	// BFLOW_AS_CLI, que salga en vez de correr todas las pruebas otra vez.
+	if len(os.Args) > 1 && os.Args[1] == "version" {
+		os.Exit(99)
 	}
 	os.Exit(m.Run())
 }
@@ -410,5 +417,53 @@ func TestDoctorLocalTrackerManyAuthors(t *testing.T) {
 	}
 	if strings.Contains(detail, "example.com") {
 		t.Errorf("no imprime emails: %q", detail)
+	}
+}
+
+func TestDoctorTestPatternsNoMatch(t *testing.T) {
+	setHome(t)
+	status := func(env *Env) string {
+		c := doctorChecks(t, env)["test-patterns"]
+		if len(c) != 1 {
+			t.Fatalf("doctor da un ítem test-patterns: %v", c)
+		}
+		return c[0]["status"].(string)
+	}
+	env := installEnv(t, "guard:\n  test_patterns: [\"modTest*.bas\"]\n")
+	build := env.Build
+	env.Build = func(d string) (*engine.Engine, error) {
+		e, err := build(d)
+		if e != nil {
+			e.Git = gitadapter.New(d)
+		}
+		return e, err
+	}
+	git(t, env.Dir, "init", "-q")
+	if err := os.WriteFile(filepath.Join(env.Dir, "a.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git(t, env.Dir, "add", "a.txt")
+	gitCommit(t, env.Dir, "uno@example.com")
+	if s := status(env); s != "warn" {
+		t.Fatalf("sin coincidencias: %s", s)
+	}
+	if err := os.WriteFile(filepath.Join(env.Dir, "modTestA.bas"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git(t, env.Dir, "add", "modTestA.bas")
+	gitCommit(t, env.Dir, "uno@example.com")
+	if s := status(env); s != "ok" {
+		t.Fatalf("con coincidencia: %s", s)
+	}
+}
+
+func TestDoctorDoesNotRelaunchTestBinary(t *testing.T) {
+	t.Setenv("BFLOW_AS_CLI", "")
+	env := installEnv(t, "tracker: { adapter: local }\n")
+	_, out, raw := runJSON(t, env, "doctor")
+	for _, it := range dataOf(out)["checks"].([]any) {
+		if it.(map[string]any)["area"] == "arranque" {
+			t.Fatalf("doctor relanzó el binario de pruebas: %s", raw)
+		}
 	}
 }

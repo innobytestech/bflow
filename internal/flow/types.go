@@ -15,6 +15,7 @@ type Phase string
 const (
 	Backlog      Phase = "backlog"
 	Discovery    Phase = "discovery"
+	Plan         Phase = "plan"
 	Spec         Phase = "spec"
 	Contract     Phase = "contract"
 	Implementing Phase = "implementing"
@@ -32,15 +33,16 @@ const (
 
 // Order es el orden canónico de las fases de trabajo. Un carril recorre un
 // subconjunto en este mismo orden.
-var Order = []Phase{Discovery, Spec, Contract, Implementing, Paused, Quality, Documenting, Walkthrough, InReview, Done}
+var Order = []Phase{Discovery, Plan, Spec, Contract, Implementing, Paused, Quality, Documenting, Walkthrough, InReview, Done}
 
 // Lane es un carril: qué fases recorre una tarea.
 type Lane string
 
 const (
-	Full   Lane = "full"
-	Light  Lane = "light"
-	Hotfix Lane = "hotfix"
+	Full     Lane = "full"
+	Light    Lane = "light"
+	Hotfix   Lane = "hotfix"
+	LanePlan Lane = "plan"
 )
 
 // Gate es una decisión humana pendiente.
@@ -50,6 +52,7 @@ const (
 	GateLane        Gate = "lane"        // elegir carril (backlog)
 	GateDiscovery   Gate = "discovery"   // cerrar discovery
 	GateSpec        Gate = "spec"        // aprobar spec
+	GatePlan        Gate = "plan"        // aprobar el plan
 	GateSplit       Gate = "split"       // el spec-author propone dividir
 	GateContract    Gate = "contract"    // aprobar T1
 	GateDecision    Gate = "decision"    // un agente devolvió NEEDS_DECISION
@@ -58,6 +61,7 @@ const (
 	GateQuestions   Gate = "questions"   // preguntas de producto, antes de ver el código
 	GateWalkthrough Gate = "walkthrough" // aprobar el PR
 	GateRepro       Gate = "repro"       // hotfix sin prueba de reproducción
+	GateHandoff     Gate = "handoff"     // tareas que el agente entrega a la sesión principal o a una persona
 	// GateBudget no es un gate pendiente normal: no pasa por pendingGate ni
 	// pisa el gate que ya estuviera abierto (GH-16).
 	GateBudget Gate = "budget"
@@ -194,6 +198,8 @@ type Event struct {
 	Options    []string `json:"options,omitempty"`     // report NEEDS_DECISION
 	ContractOK bool     `json:"contract_ok,omitempty"` // report CONTRACT_READY: el engine validó el contrato
 	CheckOK    bool     `json:"check_ok,omitempty"`    // report DONE en implementing: check verificado en HEAD
+
+	Handoff []string `json:"handoff,omitempty"` // report DONE en implementing: tareas con la marca (requiere: ...)
 
 	NoRepro string `json:"no_repro,omitempty"` // report DONE en hotfix: motivo para cerrar sin prueba de reproducción
 

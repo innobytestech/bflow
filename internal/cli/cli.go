@@ -131,15 +131,20 @@ func Run(args []string, env *Env) int {
 		}
 		rest = append(rest, a)
 	}
+	return emit(env, asJSON, dispatch(env, asJSON, rest))
+}
+
+// dispatch resuelve y corre un comando sin escribir su salida: Run la escribe y
+// setup la lee para encadenar comandos.
+func dispatch(env *Env, asJSON bool, rest []string) output.Envelope {
 	cmd, params := resolve(rest)
 	if cmd == nil {
 		name := strings.Join(rest, " ")
-		if name == "" {
-			cmd, params = homeCommand, nil
-		} else {
+		if name != "" {
 			l := envLoc(env)
-			return emit(env, asJSON, output.FailLoc(l, "unknown_command", fmt.Errorf("%s", l.T("cli.unknown_command", name))))
+			return output.FailLoc(l, "unknown_command", fmt.Errorf("%s", l.T("cli.unknown_command", name)))
 		}
+		cmd, params = homeCommand, nil
 	}
 	fs := flag.NewFlagSet(cmd.Name, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -149,12 +154,11 @@ func Run(args []string, env *Env) int {
 	}
 	if err := fs.Parse(interleave(fs, params)); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
-			return emit(env, asJSON, output.OK("help", map[string]any{"command": cmd.Name}, nil))
+			return output.OK("help", map[string]any{"command": cmd.Name}, nil)
 		}
-		return emit(env, asJSON, output.Fail("bad_flags", err))
+		return output.Fail("bad_flags", err)
 	}
-	c := &Ctx{Env: env, JSON: asJSON, DryRun: *dry, Flags: fs, Args: fs.Args()}
-	return emit(env, asJSON, cmd.Run(c))
+	return cmd.Run(&Ctx{Env: env, JSON: asJSON, DryRun: *dry, Flags: fs, Args: fs.Args()})
 }
 
 // resolve busca el comando más largo que coincida ("env check" antes que "env").
@@ -200,6 +204,9 @@ func interleave(fs *flag.FlagSet, args []string) []string {
 }
 
 func emit(env *Env, asJSON bool, e output.Envelope) int {
+	if !asJSON && e.Tag != "" {
+		e.Text = tagLines(bannerForWriter(env.Stdout, asJSON), e.Tag, e.Text)
+	}
 	if err := output.Write(env.Stdout, e, asJSON); err != nil {
 		fmt.Fprintln(env.Stderr, err)
 		return output.ExitError
@@ -321,4 +328,16 @@ func Commands() []string {
 	}
 	sort.Strings(names)
 	return names
+}
+
+// SettingsRemover lo implementan los adaptadores que guardan hooks en el repo
+// (Claude Code): uninstall --repo les pide quitar lo que puso bflow.
+type SettingsRemover interface {
+	RemoveSettings(root string) (changed bool, err error)
+}
+
+// SkillRemover da la carpeta o el archivo de la skill o el comando de una
+// herramienta en home, para que uninstall --machine lo borre.
+type SkillRemover interface {
+	SkillDir(home string) (string, error)
 }

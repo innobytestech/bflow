@@ -428,7 +428,10 @@ type Coverage struct {
 	RedMissing  []string `json:"red_missing,omitempty"`
 	RedOutside  []string `json:"red_outside,omitempty"`
 	Pending     []string `json:"pending,omitempty"` // no leídos, obligatorios (código y pruebas, no exentos), en orden del diff
-	DiffLines   int      `json:"-"`                 // líneas del diff medido; solo para el texto del rechazo
+	// PendingLogic son los no leídos que no son pruebas, docs, generados ni
+	// binarios: el código que el reviewer debe abrir siempre.
+	PendingLogic []string `json:"pending_logic,omitempty"`
+	DiffLines    int      `json:"-"` // líneas del diff medido; solo para el texto del rechazo
 }
 
 // IsGenerated dice si p es un lockfile conocido: base go.sum, go.work.sum,
@@ -508,6 +511,9 @@ func Measure(diff []string, diffLines int, reads []Read, red []string, isTest fu
 	for _, f := range pending {
 		if !slices.Contains(c.RedMissing, f) {
 			c.Pending = append(c.Pending, f)
+			if isTest == nil || !isTest(f) {
+				c.PendingLogic = append(c.PendingLogic, f)
+			}
 		}
 	}
 	return c

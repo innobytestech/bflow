@@ -25,11 +25,20 @@ const maxDisplayLines = 150
 // sesión corría `bflow show` pero no copiaba la salida al chat, y el humano
 // aprobaba sin ver nada: con el texto en `next`, solo tiene que repetirlo.
 func (e *Engine) withDisplay(ctx context.Context, rec store.Record, n output.Next) output.Next {
+	if e.OpenCount() >= 2 {
+		n.Task = rec.Flow.ID
+		n.DisplayTag = output.ChatTag(rec.Flow.ID)
+	}
 	if n.Action == output.ActionSpawn {
 		if files := e.pendingAllow(rec); len(files) > 0 {
-			return e.holdForAllow(rec.Flow.ID, files)
+			h := e.holdForAllow(rec.Flow.ID, files)
+			h.Task, h.DisplayTag = n.Task, n.DisplayTag
+			return h
 		}
+		taskDir, _ := e.Store.Path(rec.Flow.ID, "")
+		n = withTaskArgs(rec, taskDir, n)
 	}
+	n = e.guardAllowOptions(rec, n)
 	if n.Action != output.ActionAsk || len(n.Show) == 0 {
 		return n
 	}
@@ -37,6 +46,12 @@ func (e *Engine) withDisplay(ctx context.Context, rec store.Record, n output.Nex
 	if g := rec.Flow.Gate; g != nil && g.Name == flow.GateWalkthrough {
 		if cov, ok := e.lastCoverage(rec.Flow.ID); ok {
 			parts = append(parts, e.loc().T("engine.display.reviewer_coverage_title")+"\n"+strings.Join(cov.Lines(), "\n"))
+		}
+	}
+	if g := rec.Flow.Gate; g != nil && g.Name == flow.GateWalkthrough {
+		mp := flow.MemoryPath(rec.Flow.ID, rec.Flow.Slug)
+		if b, err := os.ReadFile(e.abs(mp)); err == nil {
+			parts = append(parts, e.loc().T("engine.display.memory_title")+"\n"+clip(strings.TrimSpace(string(b)), mp))
 		}
 	}
 	if g := rec.Flow.Gate; g != nil && g.Name == flow.GateWalkthrough && rec.Flow.Note != "" {
@@ -144,6 +159,36 @@ func shuffleOptions(seed uint64, opts []string) []string {
 	return out
 }
 
+// guardAllowOptions deja el comando human de freeze solo en las opciones cuyos
+// archivos están todos en frozen-tests.json; las demás quedan como approve.
+func (e *Engine) guardAllowOptions(rec store.Record, n output.Next) output.Next {
+	g := rec.Flow.Gate
+	if n.Action != output.ActionAsk || g == nil || g.Name != flow.GateDecision {
+		return n
+	}
+	m := e.readFrozen(rec.Flow.ID)
+	opts := slices.Clone(n.Options)
+	for i, o := range opts {
+		if !o.Human || !strings.HasPrefix(o.ID, "opt") {
+			continue
+		}
+		ok := true
+		for _, f := range flow.AllowFiles(o.Label) {
+			if _, in := m[f]; !in {
+				ok = false
+			}
+		}
+		if !ok {
+			choice := strings.TrimPrefix(o.ID, "opt")
+			opts[i].Command = "bflow approve " + rec.Flow.ID + " --gate decision --choice " + choice
+			opts[i].Human = false
+			opts[i].Description = "Aviso: la opción pide liberar archivos que no están congelados en la tarea; esto solo la aprueba, sin liberar nada."
+		}
+	}
+	n.Options = opts
+	return n
+}
+
 // pendingAllow son los archivos congelados que la decisión elegida pidió dejar
 // cambiar con `freeze --allow` y que una persona todavía no liberó.
 func (e *Engine) pendingAllow(rec store.Record) []string {
@@ -164,13 +209,13 @@ func (e *Engine) pendingAllow(rec store.Record) []string {
 // holdForAllow retiene el spawn: el guard no deja que un agente corra
 // `freeze --allow`, así que lo corre una persona antes de relanzarlo.
 func (e *Engine) holdForAllow(id string, files []string) output.Next {
-	list := strings.Join(files, " ")
+	cmd := flow.AllowCommand(id, files, 0)
 	return output.Next{
 		Action:   output.ActionAsk,
 		Gate:     "freeze_allow",
-		Question: e.loc().T("engine.display.hold_freeze_allow_question", list),
+		Question: e.loc().T("engine.display.hold_freeze_allow_question", cmd, id),
 		Options: []output.Option{
-			{ID: "done", Label: e.loc().T("engine.display.option_already_ran"), Command: "bflow status " + id},
+			{ID: "freeze", Label: e.loc().T("engine.display.option_release_tests"), Command: cmd, Human: true},
 			{ID: "block", Label: e.loc().T("engine.display.option_leave_for_later"), Command: fmt.Sprintf("bflow block %s --reason %q", id, e.loc().T("engine.display.block_missing_freeze_allow", files[0]))},
 		},
 	}

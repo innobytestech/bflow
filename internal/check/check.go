@@ -42,12 +42,23 @@ type Runner struct {
 	CGO      func() bool
 	Now      func() time.Time
 	Packages func(ctx context.Context) ([]GoPackage, error)
+	// Deps da lo que importa cada paquete con sus pruebas, para {pkgs_*_affected}.
+	Deps func(ctx context.Context) (map[string][]string, error)
 	// TestPatterns sirve para {affected_tests}.
 	TestPatterns []string
+	// LockDir guarda los candados de los pasos exclusive (en .bflow/ del árbol
+	// principal, para que los vean todos los worktrees). Vacío: sin candados.
+	LockDir string
 
 	pkgs     []GoPackage
 	pkgsErr  error
 	pkgsDone bool
+
+	affected     map[string]bool
+	affectedAll  bool
+	affectedWhy  string
+	affectedErr  error
+	affectedDone bool
 }
 
 // StepResult es el resultado de un paso.
@@ -74,6 +85,9 @@ type Result struct {
 	Degraded []string     `json:"degraded,omitempty"`
 	Warnings []string     `json:"warnings,omitempty"` // pasos que pasaron sospechosamente rápido
 	Steps    []StepResult `json:"steps"`
+	// Only: la corrida fue solo de ese paso (--tests). Nunca vale como check
+	// completo: solo se guarda si falla, para la prueba en rojo del contrato o del hotfix.
+	Only string `json:"only,omitempty"`
 }
 
 // DefaultFailPattern son las líneas que resumen un fallo de Go (gate.mjs).
@@ -108,6 +122,39 @@ func (r *Runner) Run(ctx context.Context) (Result, error) {
 		}
 		res.Steps = append(res.Steps, sr)
 	}
+	return res, nil
+}
+
+// RunTests corre solo el paso de pruebas (check.test_step) sobre HEAD: basta
+// para ver en rojo el contrato o la prueba que reproduce un hotfix sin pagar
+// el check completo.
+func (r *Runner) RunTests(ctx context.Context) (Result, error) {
+	name := r.Cfg.TestStep
+	if name == "" {
+		name = "test"
+	}
+	i := slices.IndexFunc(r.Cfg.Steps, func(s config.Step) bool { return s.Name == name })
+	if i < 0 {
+		return Result{}, fmt.Errorf("check.test_step es %q y no es ningún paso de check.steps", name)
+	}
+	res := Result{Date: r.now(), Result: "PASS", Only: name}
+	sha, err := r.Git.HeadSHA(ctx)
+	if err != nil {
+		return res, err
+	}
+	dirty, err := r.Git.Dirty(ctx, r.Cfg.CodePaths)
+	if err != nil {
+		return res, err
+	}
+	res.SHA = sha
+	if len(dirty) > 0 {
+		res.SHA = "DIRTY"
+	}
+	sr := r.step(ctx, r.Cfg.Steps[i], &res)
+	if sr.Status == "fail" {
+		res.Result = "FAIL"
+	}
+	res.Steps = append(res.Steps, sr)
 	return res, nil
 }
 
@@ -158,9 +205,35 @@ func (r *Runner) step(ctx context.Context, st config.Step, res *Result) StepResu
 		sr.Status, sr.Tail = "skip", skip
 		return sr
 	}
+	if st.Exclusive {
+		release, waited, err := r.exclusive(ctx, st.Name)
+		if err != nil {
+			sr.Status, sr.Exit, sr.Tail = "fail", 1, err.Error()
+			return sr
+		}
+		defer release()
+		if waited >= time.Second {
+			r.degrade(res, fmt.Sprintf("%s esperó %s a que otro worktree soltara el paso", st.Name, waited.Round(time.Second)))
+		}
+	}
 	t0 := time.Now()
-	out, exit, err := r.Exec(ctx, r.Root, argv, shell)
+	sctx, cancel := ctx, context.CancelFunc(func() {})
+	limit := r.Cfg.StepTimeoutFor(st)
+	if limit > 0 {
+		sctx, cancel = context.WithTimeout(ctx, limit)
+	}
+	out, exit, err := r.Exec(sctx, r.Root, argv, shell)
+	timedOut := limit > 0 && errors.Is(sctx.Err(), context.DeadlineExceeded)
+	cancel()
 	sr.Secs = float64(time.Since(t0).Round(100*time.Millisecond)) / float64(time.Second)
+	if timedOut {
+		sr.Status, sr.Exit = "fail", 124
+		sr.Tail, sr.Fails = r.tail(out)
+		msg := fmt.Sprintf("el paso se cortó a los %s (check.step_timeout o timeout del paso): algo se colgó o el paso necesita más tiempo", limit)
+		sr.Fails = append([]string{msg}, sr.Fails...)
+		sr.Tail = msg + "\n" + sr.Tail
+		return sr
+	}
 	if err != nil && exit == 0 {
 		exit = 1
 		out += "\n" + err.Error()
@@ -232,6 +305,33 @@ func (r *Runner) expand(ctx context.Context, line string, res *Result) (argv []s
 		vals[k] = sel
 		npkgs = len(sel)
 	}
+	for _, k := range []string{"{pkgs_db_affected}", "{pkgs_nodb_affected}"} {
+		if !strings.Contains(line, k) {
+			continue
+		}
+		pkgs, err := r.packages(ctx)
+		if err != nil {
+			return nil, "", "", 0, err
+		}
+		set, all, why, err := r.affectedSet(ctx, pkgs)
+		if err != nil {
+			return nil, "", "", 0, err
+		}
+		if all {
+			r.note(res, "pruebas afectadas: corren todas ("+why+")")
+		}
+		var sel []string
+		for _, p := range pkgs {
+			if p.DB == (k == "{pkgs_db_affected}") && (all || set[p.ImportPath]) {
+				sel = append(sel, p.ImportPath)
+			}
+		}
+		if len(sel) == 0 {
+			return nil, "", "el diff no toca ningún paquete de " + k, 0, nil
+		}
+		vals[k] = sel
+		npkgs = len(sel)
+	}
 	for _, k := range []string{"{affected}", "{affected_tests}"} {
 		if !strings.Contains(line, k) {
 			continue
@@ -272,6 +372,43 @@ func (r *Runner) expand(ctx context.Context, line string, res *Result) (argv []s
 	}
 	return argv, "", "", npkgs, nil
 }
+
+// affectedSet calcula una vez qué paquetes toca el diff de la rama (más lo
+// que no está commiteado) y los que dependen de ellos.
+func (r *Runner) affectedSet(ctx context.Context, pkgs []GoPackage) (map[string]bool, bool, string, error) {
+	if r.affectedDone {
+		return r.affected, r.affectedAll, r.affectedWhy, r.affectedErr
+	}
+	r.affectedDone = true
+	if r.Deps == nil {
+		r.affectedErr = errors.New("este stack no sabe calcular paquetes afectados ({pkgs_*_affected} son de Go)")
+		return nil, false, "", r.affectedErr
+	}
+	if r.Base == "" {
+		r.affectedAll, r.affectedWhy = true, "sin rama base (vcs.base_branch)"
+		return nil, true, r.affectedWhy, nil
+	}
+	files, err := r.Git.DiffNames(ctx, r.Base)
+	if err != nil {
+		r.affectedErr = err
+		return nil, false, "", err
+	}
+	dirty, err := r.Git.Dirty(ctx, nil)
+	if err != nil {
+		r.affectedErr = err
+		return nil, false, "", err
+	}
+	deps, err := r.Deps(ctx)
+	if err != nil {
+		r.affectedErr = err
+		return nil, false, "", err
+	}
+	r.affected, r.affectedAll, r.affectedWhy = Affected(r.Root, pkgs, deps, append(files, dirty...), r.Cfg.AffectedIgnore, r.Cfg.AffectedAll)
+	return r.affected, r.affectedAll, r.affectedWhy, nil
+}
+
+// note deja un aviso informativo en la corrida, una sola vez.
+func (r *Runner) note(res *Result, msg string) { r.degrade(res, msg) }
 
 func (r *Runner) packages(ctx context.Context) ([]GoPackage, error) {
 	if !r.pkgsDone {
@@ -438,6 +575,8 @@ func Verify(ctx context.Context, g GitReader, codePaths []string, res *Result) (
 		return false, "no hay check registrado (bflow check)"
 	case res.SHA == "DIRTY":
 		return false, "el check corrió con código sin commitear: commitea y vuelve a correr bflow check"
+	case res.Only != "":
+		return false, "el último check fue solo del paso " + res.Only + " (--tests): corre el check completo"
 	case res.Result != "PASS":
 		return false, "el último check no pasó"
 	}

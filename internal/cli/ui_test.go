@@ -1,10 +1,12 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +15,7 @@ import (
 	"innobytes.tech/bflow/internal/flow"
 	"innobytes.tech/bflow/internal/i18n"
 	"innobytes.tech/bflow/internal/output"
+	"innobytes.tech/bflow/internal/tracker/trackertest"
 )
 
 func TestUIHandler(t *testing.T) {
@@ -149,7 +152,7 @@ func TestRenderPanelClosedOutside(t *testing.T) {
 	got := renderPanel(engine.PanelReport{ClosedOutside: []engine.ClosedOutside{
 		{ID: "GH-13", From: flow.Implementing, Reason: "tracker"},
 		{ID: "GH-14", From: flow.Implementing, Reason: "pr", PR: 30},
-	}}, loc)
+	}}, bannerOff, loc)
 	for _, want := range []string{"GH-13 cerrada: terminada fuera de esta copia (tracker)", "GH-14 cerrada: terminada fuera de esta copia (PR #30 mergeado)"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("falta %q en:\n%s", want, got)
@@ -217,5 +220,150 @@ func TestHumanStopContract(t *testing.T) {
 	}
 	if !humanStop(flow.Spec, false) || humanStop(flow.Implementing, true) {
 		t.Error("las demás paradas no cambian")
+	}
+}
+
+func stripANSI(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if s[i] == 0x1b {
+			for i < len(s) && s[i] != 'm' {
+				i++
+			}
+			continue
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
+}
+
+func sessionViews(now time.Time) []engine.View {
+	a, b := now.Add(-2*time.Hour), now.Add(-90*time.Second)
+	return []engine.View{
+		{ID: "GH-3", Lane: flow.Full, Phase: flow.Implementing, Turn: "human", Waiting: "gate questions", WaitingSince: &a, Worktree: `C:\work\app-gh-3`},
+		{ID: "GH-212", Lane: flow.Light, Phase: flow.Quality, Turn: "agent", Waiting: "agentes: reviewer", WaitingSince: &b},
+	}
+}
+
+func TestRenderSessionsTable(t *testing.T) {
+	now := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	plain := renderSessions(sessionViews(now), bannerOff, now)
+	lines := strings.Split(strings.TrimRight(plain, "\n"), "\n")
+	if len(lines) != 4 || lines[0] != "bflow: 2 tareas en curso" {
+		t.Fatalf("primera línea y una fila por tarea:\n%s", plain)
+	}
+	hdr := strings.Fields(lines[1])
+	if strings.Join(hdr, " ") != "ID CARRIL FASE TURNO ESPERA DESDE WORKTREE" {
+		t.Errorf("encabezado: %q", lines[1])
+	}
+	for _, want := range [][]string{
+		{"GH-3", "full", "implementing", "TÚ", "gate questions", "2h00m", "app-gh-3"},
+		{"GH-212", "light", "quality", "AGENTE", "agentes: reviewer", "1m", "-"},
+	} {
+		row := lines[2]
+		if want[0] == "GH-212" {
+			row = lines[3]
+		}
+		for _, w := range want {
+			if !strings.Contains(row, w) {
+				t.Errorf("la fila de %s no trae %q: %q", want[0], w, row)
+			}
+		}
+	}
+	// columnas alineadas por el ancho del texto sin color
+	col := strings.Index(lines[1], "CARRIL")
+	if strings.Index(lines[2], "full") != col || strings.Index(lines[3], "light") != col {
+		t.Errorf("columnas desalineadas:\n%s", plain)
+	}
+	color := renderSessions(sessionViews(now), bannerColor, now)
+	if !strings.Contains(color, "\x1b["+taskColor("GH-3")+"mGH-3") {
+		t.Errorf("el ID va en su color: %q", color)
+	}
+	if stripANSI(color) != plain {
+		t.Errorf("con color alinea igual que sin color:\n%s\n%s", stripANSI(color), plain)
+	}
+	if strings.Contains(plain, "\x1b") {
+		t.Error("sin color no hay secuencias")
+	}
+}
+
+func TestStatusListSessionsJSON(t *testing.T) {
+	tr := trackertest.NewMemory()
+	env := ghEnv(t, "tracker: { adapter: local }\n", tr)
+	var ids []string
+	for _, title := range []string{"Uno", "Dos"} {
+		task, _ := tr.Create(context.Background(), title, "")
+		if c, _, _ := runJSON(t, env, "start", task.ID, "--lane", "light"); c != 0 {
+			t.Fatalf("start %s: %d", task.ID, c)
+		}
+		ids = append(ids, task.ID)
+	}
+	code, out, raw := runJSON(t, env, "status")
+	if code != 0 || out["code"] != "status_list" {
+		t.Fatalf("code %d: %s", code, raw)
+	}
+	if strings.Contains(raw, "\x1b") {
+		t.Errorf("--json nunca lleva secuencias de color: %q", raw)
+	}
+	next, _ := out["next"].(map[string]any)
+	if next["action"] != "ask" || next["skill"] != "sessions" || next["question"] != "¿Con qué tarea sigues?" {
+		t.Fatalf("next: %v", next)
+	}
+	display, _ := next["display"].(string)
+	opts, _ := next["options"].([]any)
+	if len(opts) != 2 {
+		t.Fatalf("opciones: %v", opts)
+	}
+	for _, o := range opts {
+		m := o.(map[string]any)
+		id, _ := m["id"].(string)
+		if m["command"] != "bflow status "+id || !slices.Contains(ids, id) || !strings.Contains(display, id) {
+			t.Errorf("opción %v", m)
+		}
+	}
+	tasks, _ := out["data"].(map[string]any)["tasks"].([]any)
+	for _, tk := range tasks {
+		m := tk.(map[string]any)
+		if m["turn"] != "agent" && m["turn"] != "human" || m["waiting"] == "" || m["waiting_since"] == nil {
+			t.Errorf("la vista trae turn, waiting y waiting_since: %v", m)
+		}
+	}
+}
+
+// El panel va con palabras en color, sin emojis.
+func TestRenderPanelNoEmojis(t *testing.T) {
+	rep := engine.PanelReport{
+		Closed:        []string{"GH-1"},
+		ClosedOutside: []engine.ClosedOutside{{ID: "GH-2", From: flow.Implementing, Reason: "tracker"}},
+		Items: []engine.PanelItem{
+			{ID: "GH-3", Title: "espera", Phase: flow.Implementing, Gate: "questions", Hours: 3},
+			{ID: "GH-4", Title: "sla", Phase: flow.Quality, SLA: true},
+			{ID: "GH-5", Title: "vencida", Phase: flow.Quality, Overdue: true, Due: "2026-11-01"},
+		},
+		More:     2,
+		Reminded: []string{"GH-4"},
+		Warnings: []string{"algo pasó"},
+	}
+	loc := i18n.DefaultBundle().New("es")
+	plain := renderPanel(rep, bannerOff, loc)
+	for _, r := range plain {
+		if r >= 0x2600 {
+			t.Errorf("emoji o símbolo %q en:\n%s", r, plain)
+			break
+		}
+	}
+	for _, want := range []string{"cerrada", "ESPERA", "SLA", "VENCIDA", "aviso: algo pasó", "GH-3"} {
+		if !strings.Contains(plain, want) {
+			t.Errorf("falta %q en:\n%s", want, plain)
+		}
+	}
+	color := renderPanel(rep, bannerColor, loc)
+	for _, want := range []string{"\x1b[" + cDone + "mcerrada", "\x1b[" + cHuman + "mESPERA", "\x1b[1;31mSLA", "\x1b[1;31mVENCIDA", "\x1b[" + taskColor("GH-3") + "mGH-3"} {
+		if !strings.Contains(color, want) {
+			t.Errorf("falta %q en el panel con color:\n%q", want, color)
+		}
+	}
+	if stripANSI(color) != plain {
+		t.Errorf("el color no cambia el texto")
 	}
 }

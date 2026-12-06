@@ -39,6 +39,8 @@ type Option struct {
 	Description string `json:"description,omitempty"`
 	Command     string `json:"command,omitempty"`
 	NeedsNote   bool   `json:"needs_note,omitempty"`
+	// Human marca una opción que corre una persona: la sesión principal no la corre.
+	Human bool `json:"human,omitempty"`
 }
 
 // AgentCall es un agente a lanzar. Report es la plantilla del comando con el
@@ -48,6 +50,9 @@ type AgentCall struct {
 	Subagent string            `json:"subagent"` // definición que genera bflow render
 	Args     map[string]string `json:"args"`
 	Report   string            `json:"report"`
+	// Prompt es el comando que imprime el contrato y el oficio del agente con
+	// este encargo: lo usan las herramientas sin adaptador de bflow.
+	Prompt string `json:"prompt,omitempty"`
 }
 
 // Next dice a la sesión principal qué hacer a continuación.
@@ -66,7 +71,15 @@ type Next struct {
 	Parallel bool        `json:"parallel,omitempty"`
 	Clear    bool        `json:"clear,omitempty"` // la gate avanzó la fase: buen momento para /clear
 	Reason   string      `json:"reason,omitempty"`
+	// Task es la tarea a la que pertenece este paso cuando hay 2+ en curso.
+	Task string `json:"task,omitempty"`
+	// DisplayTag es la etiqueta de la tarea lista para el chat ("**[ID]**")
+	// cuando hay 2+ en curso: la sesión la escribe al inicio de cada mensaje.
+	DisplayTag string `json:"display_tag,omitempty"`
 }
+
+// ChatTag es la etiqueta de una tarea en el chat: negrita markdown, sin color.
+func ChatTag(id string) string { return "**[" + id + "]**" }
 
 // Envelope es la respuesta de todo subcomando.
 type Envelope struct {
@@ -79,7 +92,9 @@ type Envelope struct {
 	Text string `json:"-"`
 	// Quiet suprime la salida en modo texto (hooks que solo deben hablar al fallar).
 	Quiet bool `json:"-"`
-	exit  int
+	// Tag es el ID de tarea que antepone cada línea del texto (2+ tareas en curso).
+	Tag  string `json:"-"`
+	exit int
 }
 
 // OK construye una respuesta exitosa.

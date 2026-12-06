@@ -18,14 +18,15 @@ import (
 )
 
 type fakeGit struct {
-	branch string
-	dirty  []string
-	calls  []string
-	diff   []string        // DiffNames
-	kept   []string        // DiffKept
-	lines  int             // DiffLines
-	binary []string        // DiffBinaries
-	added  []vcs.AddedLine // DiffAdded
+	branch   string
+	dirty    []string
+	calls    []string
+	diff     []string        // DiffNames
+	kept     []string        // DiffKept
+	modified []string        // DiffModified
+	lines    int             // DiffLines
+	binary   []string        // DiffBinaries
+	added    []vcs.AddedLine // DiffAdded
 	// onlyFor: si no está vacío, Dirty solo devuelve dirty cuando se le pregunta
 	// exactamente por esa ruta (la consulta del gate del changelog).
 	onlyFor string
@@ -43,6 +44,9 @@ type fakeGit struct {
 	mergeBase    string
 	mergeBaseErr error
 	how          string // EnsureBranch; vacío: "created"
+	// FileTimes: la fecha del último commit por ruta y si falla.
+	times    map[string]time.Time
+	timesErr error
 }
 
 func (g *fakeGit) CurrentBranch(context.Context) (string, error) { return g.branch, nil }
@@ -81,6 +85,9 @@ func (g *fakeGit) HeadSHA(context.Context) (string, error) {
 func (g *fakeGit) DiffKept(context.Context, string, []string) ([]string, error) {
 	return g.kept, nil
 }
+func (g *fakeGit) DiffModified(context.Context, string) ([]string, error) {
+	return g.modified, nil
+}
 func (g *fakeGit) DiffNames(context.Context, string) ([]string, error) { return g.diff, nil }
 func (g *fakeGit) DiffLines(context.Context, string) (int, error)      { return g.lines, nil }
 func (g *fakeGit) DiffAdded(context.Context, string, []string) ([]vcs.AddedLine, error) {
@@ -110,6 +117,9 @@ func (g *fakeGit) Commit(_ context.Context, paths []string, msg string) (bool, e
 func (g *fakeGit) Push(_ context.Context, b string) error {
 	g.calls = append(g.calls, "push "+b)
 	return nil
+}
+func (g *fakeGit) FileTimes(context.Context, string) (map[string]time.Time, error) {
+	return g.times, g.timesErr
 }
 func (g *fakeGit) RemoteURL(context.Context) (string, error) {
 	return "https://github.com/o/r.git", nil
@@ -185,6 +195,7 @@ func toWalkthrough(t *testing.T, v *env, id string) {
 	m(v.e.Start(ctx, id, flow.Hotfix, "", ""))
 	m(v.e.Report(ctx, id, ReportOpts{Agent: "implementer", Verdict: flow.DoneV}))
 	m(v.e.Report(ctx, id, ReportOpts{Agent: "reviewer", Verdict: flow.Approved}))
+	okMemory(t, v, id)
 	m(v.e.Report(ctx, id, ReportOpts{Agent: "documenter", Verdict: flow.DoneV}))
 	m(v.e.Approve(ctx, id, ApproveOpts{Gate: "questions"})) // saltar las preguntas de producto
 }
@@ -302,6 +313,7 @@ func TestUncommittedOutsideCodePathsBlocksDocsAndPR(t *testing.T) {
 		t.Errorf("el rechazo lista lo que no entraría al PR, sin .bflow/:\n%s", rj.Reason)
 	}
 	g.dirty = nil
+	okMemory(t, v, id)
 	m(v.e.Report(ctx, id, ReportOpts{Agent: "documenter", Verdict: flow.DoneV}))
 	m(v.e.Approve(ctx, id, ApproveOpts{Gate: "questions"}))
 

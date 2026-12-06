@@ -445,3 +445,190 @@ func TestWorktreeRemoveMissingDir(t *testing.T) {
 		t.Errorf("el worktree sigue listado:\n%s", list)
 	}
 }
+
+// La rama nueva no sigue a la base: con upstream origin/dev, un "sync" del
+// editor empujaría la feature directo a dev sin PR.
+func TestEnsureBranchDoesNotTrackBase(t *testing.T) {
+	work, _ := fixture(t)
+	g := New(work)
+	if _, err := g.EnsureBranch(context.Background(), "feature/X-1-demo", "dev"); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("git", "rev-parse", "--abbrev-ref", "feature/X-1-demo@{upstream}")
+	cmd.Dir = work
+	if out, err := cmd.CombinedOutput(); err == nil {
+		t.Errorf("la rama sigue a %s", strings.TrimSpace(string(out)))
+	}
+}
+
+func TestEnsureWorktreeLifecycle(t *testing.T) {
+	work, remote := fixture(t)
+	g := New(work)
+	ctx := context.Background()
+	dir := filepath.Join(filepath.Dir(work), "work-x1")
+
+	how, path, err := g.EnsureWorktree(ctx, dir, "feature/X-1-demo", "dev")
+	if err != nil || how != "created" || path != dir {
+		t.Fatalf("crear: %s %s %v", how, path, err)
+	}
+	if br := sh(t, dir, "rev-parse", "--abbrev-ref", "HEAD"); br != "feature/X-1-demo" {
+		t.Errorf("rama del worktree %s", br)
+	}
+	if br := sh(t, work, "rev-parse", "--abbrev-ref", "HEAD"); br != "main" {
+		t.Errorf("el árbol principal cambió a %s", br)
+	}
+	if sh(t, dir, "merge-base", "HEAD", "origin/dev") != sh(t, work, "rev-parse", "origin/dev") {
+		t.Error("el worktree sale de dev")
+	}
+
+	// Ya existe: se retoma donde esté, aunque se pida en otra carpeta.
+	how, path, err = g.EnsureWorktree(ctx, filepath.Join(filepath.Dir(work), "otra"), "feature/X-1-demo", "dev")
+	// Misma carpeta en disco: en Windows git puede darla con el nombre largo y
+	// TEMP con el corto 8.3 (RUNNER~1 en el CI).
+	if err != nil || how != "resumed" || !sameFile(path, dir) {
+		t.Errorf("retomar: %s %s %v", how, path, err)
+	}
+
+	// Rama solo en el remoto: el worktree la sigue.
+	other := filepath.Join(filepath.Dir(work), "other")
+	sh(t, filepath.Dir(work), "clone", remote, other)
+	sh(t, other, "checkout", "-b", "feature/X-2-otra", "origin/dev")
+	sh(t, other, "push", "origin", "feature/X-2-otra")
+	dir2 := filepath.Join(filepath.Dir(work), "work-x2")
+	if how, _, err := g.EnsureWorktree(ctx, dir2, "feature/X-2-otra", "dev"); err != nil || how != "tracked" {
+		t.Errorf("trackear: %s %v", how, err)
+	}
+
+	if !g.Tracked(ctx, "README.md") || g.Tracked(ctx, "no-existe.md") {
+		t.Error("Tracked")
+	}
+
+	// Con cambios sin commitear no se quita (sin --force); limpio, sí.
+	write(t, dir, "internal/a.go", "package a // cambio\n")
+	if err := g.RemoveWorktree(ctx, dir); err == nil {
+		t.Fatal("quitó un worktree con cambios")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "internal", "a.go")); err != nil {
+		t.Fatalf("el cambio se perdió: %v", err)
+	}
+	sh(t, dir, "checkout", "--", "internal/a.go")
+	if err := g.RemoveWorktree(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Errorf("el worktree sigue: %v", err)
+	}
+}
+
+func TestFileTimes(t *testing.T) {
+	work, _ := fixture(t)
+	g := New(work)
+	commit := func(date, msg, file string) {
+		t.Helper()
+		sh(t, work, "add", file)
+		cmd := exec.Command("git", "commit", "-m", msg)
+		cmd.Dir = work
+		cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@t", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@t",
+			"GIT_AUTHOR_DATE="+date, "GIT_COMMITTER_DATE="+date)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("commit: %v\n%s", err, out)
+		}
+	}
+	write(t, work, "specs/A-1-x/memory.md", "## Trampas\n- a\n")
+	commit("2026-01-10T10:00:00Z", "a", "specs/A-1-x/memory.md")
+	write(t, work, "specs/B-2-y/memory.md", "## Trampas\n- b\n")
+	commit("2026-03-20T10:00:00Z", "b", "specs/B-2-y/memory.md")
+	write(t, work, "specs/A-1-x/memory.md", "## Trampas\n- a2\n")
+	commit("2026-05-05T10:00:00Z", "a otra vez", "specs/A-1-x/memory.md")
+	write(t, work, "specs/C-3-z/memory.md", "## Trampas\n- sin commit\n")
+
+	got, err := g.FileTimes(context.Background(), "specs/*/memory.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("solo los archivos con commit, con rutas con /: %v", got)
+	}
+	for path, want := range map[string]string{"specs/A-1-x/memory.md": "2026-05-05T10:00:00Z", "specs/B-2-y/memory.md": "2026-03-20T10:00:00Z"} {
+		if gt := got[path]; gt.UTC().Format("2006-01-02T15:04:05Z") != want {
+			t.Errorf("%s: %v, want %s (gana el último commit)", path, gt, want)
+		}
+	}
+}
+
+func sameFile(a, b string) bool {
+	sa, errA := os.Stat(a)
+	sb, errB := os.Stat(b)
+	return errA == nil && errB == nil && os.SameFile(sa, sb)
+}
+
+func TestDiffModified(t *testing.T) {
+	work, _ := fixture(t)
+	ctx := context.Background()
+	g := &Git{Dir: work, Remote: "origin"}
+	write(t, work, "gone.txt", "uno\ndos\ntres\n")
+	write(t, work, "moved.txt", "alfa\nbeta\ngamma\ndelta\n")
+	sh(t, work, "add", ".")
+	sh(t, work, "commit", "-m", "base")
+	sh(t, work, "push", "origin", "HEAD:dev")
+
+	write(t, work, "README.md", "cambio\n")
+	write(t, work, "added.txt", "nuevo\n")
+	sh(t, work, "rm", "gone.txt")
+	sh(t, work, "mv", "moved.txt", "moved2.txt")
+	sh(t, work, "add", ".")
+	sh(t, work, "commit", "-m", "x")
+	got, err := g.DiffModified(ctx, "origin/dev")
+	if err != nil || !slices.Equal(got, []string{"README.md"}) {
+		t.Errorf("DiffModified = %v, %v; quiero solo README.md (ni agregado, ni borrado, ni renombrado)", got, err)
+	}
+}
+
+// WorktreeDirty ve los cambios del worktree que se le pide, no los del árbol
+// desde donde corre: modificados y sin seguimiento cuentan; los ignorados, no.
+func TestWorktreeDirty(t *testing.T) {
+	work, _ := fixture(t)
+	g := New(work)
+	ctx := context.Background()
+	dir := filepath.Join(filepath.Dir(work), "work-dirty")
+	if _, _, err := g.EnsureWorktree(ctx, dir, "feature/X-9-sucio", "dev"); err != nil {
+		t.Fatal(err)
+	}
+	if files, err := g.WorktreeDirty(ctx, dir); err != nil || len(files) != 0 {
+		t.Fatalf("limpio: %v %v", files, err)
+	}
+
+	common := sh(t, work, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	write(t, common, "info/exclude", "ignorado.log\n")
+	write(t, dir, "internal/a.go", "package a // cambio\n")
+	write(t, dir, "sub/nuevo.txt", "x\n")
+	write(t, dir, "ignorado.log", "x\n")
+	files, err := g.WorktreeDirty(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(files)
+	if want := []string{"internal/a.go", "sub/nuevo.txt"}; !slices.Equal(files, want) {
+		t.Errorf("dirty = %v, quería %v", files, want)
+	}
+	if files, err := g.WorktreeDirty(ctx, work); err != nil || len(files) != 0 {
+		t.Errorf("el árbol principal está limpio, no se mezcla con el worktree: %v %v", files, err)
+	}
+	if _, err := g.WorktreeDirty(ctx, filepath.Join(dir, "no-existe")); err == nil {
+		t.Error("una carpeta que no existe es un error, no 'limpio'")
+	}
+}
+
+// Una rama inexistente no deja la carpeta padre creada.
+func TestRestoreWorktreeMissingBranchLeavesNoDir(t *testing.T) {
+	work, _ := fixture(t)
+	g := New(work)
+	parent := filepath.Join(filepath.Dir(work), "huerfana")
+	_, err := g.RestoreWorktree(context.Background(), filepath.Join(parent, "x1"), "feature/no-existe")
+	if err == nil {
+		t.Fatal("debe fallar si la rama no existe")
+	}
+	if _, statErr := os.Stat(parent); statErr == nil {
+		t.Errorf("quedó la carpeta padre %s", parent)
+	}
+}

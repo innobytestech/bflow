@@ -72,6 +72,8 @@ go build -ldflags "-X main.version=$(git describe --tags --always 2>/dev/null ||
 
 ## Inicio rápido
 
+¿Primera vez o te sumas a un repo? Sigue la [guía de inicio](docs/es/inicio.md): dos rutas con los comandos y la salida esperada.
+
 ```bash
 cd mi-repo
 bflow init                 # detecta stack, remoto, rama base y propone los pasos de check
@@ -194,6 +196,8 @@ irm https://raw.githubusercontent.com/innobytestech/bflow/main/install.ps1 | iex
 Los scripts verifican el SHA-256 del archivo antes de instalar. Versión fija, Go, actualizar y desinstalar: [Instalación](docs/es/instalacion.md).
 
 ## Inicio rápido
+
+¿Primera vez o te sumas a un repo? Sigue la [guía de inicio](docs/es/inicio.md): dos rutas con los comandos y la salida esperada.
 
 ```bash
 cd mi-repo

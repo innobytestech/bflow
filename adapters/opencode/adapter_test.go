@@ -35,7 +35,7 @@ func TestCommandFromCommonBody(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, err := leader.Render(head, map[string]string{"ask_tool": askTool})
+	want, err := leader.Render(head, map[string]string{"ask_tool": askTool, "plan_mode": "el agente `plan` de OpenCode (pídele al humano que cambie con Tab)"})
 	if err != nil {
 		t.Fatalf("leader.Render: %v", err)
 	}
@@ -72,5 +72,38 @@ func TestCommandFromCommonBody(t *testing.T) {
 		if !strings.Contains(s, section) {
 			t.Errorf("falta la sección %s (Next.skill la nombra)", section)
 		}
+	}
+}
+
+func TestOpencodePluginNotifiesOnQuestion(t *testing.T) {
+	for _, f := range []string{"plugin.js", "plugin2/index.js"} {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := string(b)
+		q := strings.Index(s, `"question"`)
+		g := strings.Index(s, "GUARDED.has")
+		if q < 0 || !strings.Contains(s, `"hook", "notify"`) {
+			t.Errorf("%s: la herramienta question debe correr bflow hook notify", f)
+			continue
+		}
+		if q > g {
+			t.Errorf("%s: el aviso corre antes del filtro GUARDED", f)
+		}
+	}
+}
+
+func TestCommandUsesDisplayTag(t *testing.T) {
+	s := string(files.Command)
+	if !strings.Contains(s, "display_tag") || !strings.Contains(s, "una sola vez") || strings.Contains(s, "`[<task>]`") {
+		t.Error("el comando lleva la regla de display_tag y no la vieja [<task>]")
+	}
+	head, err := os.ReadFile("command_head.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(head), "display_tag") {
+		t.Error("el head del adaptador no agrega reglas de etiqueta")
 	}
 }

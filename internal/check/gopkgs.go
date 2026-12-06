@@ -9,11 +9,13 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // GoPackage es un paquete de Go y si sus pruebas usan una BD compartida.
 type GoPackage struct {
 	ImportPath string
+	Dir        string
 	DB         bool
 }
 
@@ -43,7 +45,7 @@ func GoPackages(ctx context.Context, root, dbPattern string, dbImports []string)
 		if len(parts) < 4 {
 			continue
 		}
-		p := GoPackage{ImportPath: parts[0]}
+		p := GoPackage{ImportPath: parts[0], Dir: parts[1]}
 		for _, imp := range strings.Split(parts[3], ",") {
 			for _, suf := range dbImports {
 				if imp != "" && strings.HasSuffix(imp, suf) {
@@ -80,6 +82,9 @@ func OSExec(ctx context.Context, dir string, argv []string, shell string) (strin
 		cmd = exec.CommandContext(ctx, argv[0], argv[1:]...)
 	}
 	cmd.Dir = dir
+	// Si el proceso muere por timeout, sus hijos (npm → node) pueden seguir con la
+	// salida abierta; sin WaitDelay, Wait esperaría a que terminen.
+	cmd.WaitDelay = 10 * time.Second
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
 	err := cmd.Run()

@@ -13,7 +13,7 @@ import (
 
 // optionColors son los colores de las opciones de Status (enum de GitHub).
 var optionColors = map[flow.Phase]string{
-	flow.Backlog: "GRAY", flow.Discovery: "BLUE", flow.Spec: "BLUE", flow.Contract: "PURPLE", flow.Implementing: "BLUE",
+	flow.Backlog: "GRAY", flow.Discovery: "BLUE", flow.Plan: "BLUE", flow.Spec: "BLUE", flow.Contract: "PURPLE", flow.Implementing: "BLUE",
 	flow.Paused: "PURPLE", flow.Quality: "PINK", flow.Documenting: "GREEN", flow.Walkthrough: "ORANGE",
 	flow.InReview: "ORANGE", flow.Done: "GREEN", flow.Blocked: "RED", flow.Dropped: "GRAY",
 }

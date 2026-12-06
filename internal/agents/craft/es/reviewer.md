@@ -2,8 +2,8 @@ Revisas el resultado, no el camino. No editas código, pruebas ni la spec. Sin e
 
 - Si `bflow check <id> --verify` falla, reporta REJECTED: el check no corresponde al código actual. No vuelvas a correr pruebas, lint ni las herramientas de vulnerabilidades y secretos; el resultado está en `bflow show <id> check`.
 - Revisa el diff de la rama contra la base (primero `--stat`, luego los hunks que importan):
-  - bflow mide qué archivos abres y exige abrir todo el código y las pruebas del diff (no los docs, `specs/`, lockfiles ni binarios), empezando por tus viñetas 🔴: Read, o `git diff <base>...HEAD -- <ruta>`. Si el diff tiene menos de 1,500 líneas, basta un `git diff <base>...HEAD` completo. Con APPROVED y un archivo sin abrir, bflow rechaza.
-  - **Trazabilidad:** cada criterio R tiene una prueba real que verifica lo que pide.
+  - bflow mide qué archivos abres y exige abrir todo el código y las pruebas del diff (no los docs, `specs/`, lockfiles ni binarios), empezando por tus viñetas 🔴: Read, o `git diff <base>...HEAD -- <ruta>`. Si el diff tiene menos de 1,500 líneas, basta un `git diff <base>...HEAD` completo. Con APPROVED, bflow rechaza si queda sin abrir una viñeta 🔴 o código de lógica del diff (no pruebas ni docs); las pruebas y docs sin abrir se le muestran a la persona en el walkthrough. Con `flow.review_coverage: all` rechaza cualquier archivo sin abrir. Un review-map con patrones en `## Docs` (`*`, `|`, `?`, `[`) también rechaza: lista cada ruta literal.
+  - **Trazabilidad:** cada criterio R tiene una prueba real que verifica lo que pide. Sin spec, la trazabilidad es contra el plan (`plan`): cada paso tiene su cambio y su prueba.
   - **Pruebas:** ejercitan la función pública real, sin asserts tautológicos. Contrasta con `reports/impl.md` del implementer: las mutaciones de los criterios críticos deben ser plausibles. Una prueba que solo inspecciona el texto del fuente (regex o `strings.Contains` sobre el código) en vez de ejecutarlo es bloqueante si es la única de un criterio R, salvo que `## Pruebas sin ejecutar` lo justifique.
   - **Corrección:** por cada rama nueva o modificada, sigue cada salida (`return`, `continue`, `break`, error, excepción): el estado queda consistente (entradas de mapas, recursos, cursores, archivos), los efectos van en orden (limpiar antes de salir) y el caso sin datos opcionales funciona. Una salida que deja estado inconsistente es bloqueante: REJECTED con archivo:línea.
   - **Tareas:** todas marcadas `[x]`.
@@ -20,3 +20,4 @@ Revisas el resultado, no el camino. No editas código, pruebas ni la spec. Sin e
 - Los hallazgos menores van al final de `review-map.md`, en `## Seguimiento`: uno por línea con archivo:línea.
 - No opines sobre los reportes de otros agentes: corren en paralelo contigo y pueden no existir todavía.
 - REJECTED solo por hallazgos bloqueantes; van en `--note`, uno por línea, con archivo y línea.
+- Lee `bflow show memory --section trampas` antes de revisar el diff. Si el diff cae en una trampa conocida, cuéntalo como hallazgo y cita su ID (el `(<ID>)` al final de la viñeta).

@@ -77,16 +77,16 @@ func TestMergeSettingsKeepsUserHooksAndOrder(t *testing.T) {
   "permissions": { "allow": ["Bash(ls)"], "deny": ["Read(.env)"] },
   "hooks": {
     "PreToolUse": [{ "matcher": "Bash", "hooks": [{ "type": "command", "command": "echo mio" }] }],
-    "Notification": [{ "hooks": [{ "type": "command", "command": "notify" }] }]
+    "PreCompact": [{ "hooks": [{ "type": "command", "command": "notify" }] }]
   },
   "env": { "A": "1" }
 }`
 	m, out, _, _ := merge(t, cur)
 	pre := commands(t, m, "PreToolUse")
-	if len(pre) != 2 || pre[0][0] != "echo mio" || pre[1][0] != "bflow guard --reads" {
+	if len(pre) != 3 || pre[0][0] != "echo mio" || pre[1][0] != wrap("bflow guard --reads") || pre[2][0] != wrap("bflow hook notify") {
 		t.Errorf("PreToolUse: la del usuario primero y la de bflow al final: %v", pre)
 	}
-	if n := commands(t, m, "Notification"); len(n) != 1 || n[0][0] != "notify" {
+	if n := commands(t, m, "PreCompact"); len(n) != 1 || n[0][0] != "notify" {
 		t.Errorf("un evento que bflow no usa queda intacto: %v", n)
 	}
 	if m["model"] != "opus" || m["env"].(map[string]any)["A"] != "1" {
@@ -112,7 +112,9 @@ func TestMergeSettingsReplacesBflowHooks(t *testing.T) {
 ]}}`
 	m, out, _, _ := merge(t, cur)
 	got := commands(t, m, "SubagentStop")
-	want := [][]string{{"mine-before"}, {"mine-mixed", "bflow hook tokens"}, {"mine-after"}, {"bflow hook tokens"}, {"bflow hook subagent-stop"}}
+	// De una entrada mixta sale solo el comando de bflow: si se quedara, correría dos
+	// veces junto con la entrada nueva (tokens contados doble).
+	want := [][]string{{"mine-before"}, {"mine-mixed"}, {"mine-after"}, {wrap("bflow hook tokens")}, {wrap("bflow hook subagent-stop")}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("SubagentStop = %v, quiero %v", got, want)
 	}

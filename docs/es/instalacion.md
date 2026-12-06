@@ -31,11 +31,11 @@ En Windows, `BFLOW_INSTALL_NO_PATH=1` evita que el script toque tu `PATH`.
 Los scripts instalan la última versión estable. `BFLOW_VERSION` fija una versión, con o sin la `v`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/innobytestech/bflow/main/install.sh | BFLOW_VERSION=v0.1.0 sh
+curl -fsSL https://raw.githubusercontent.com/innobytestech/bflow/main/install.sh | BFLOW_VERSION=v0.3.0 sh
 ```
 
 ```powershell
-$env:BFLOW_VERSION = 'v0.1.0'; irm https://raw.githubusercontent.com/innobytestech/bflow/main/install.ps1 | iex
+$env:BFLOW_VERSION = 'v0.3.0'; irm https://raw.githubusercontent.com/innobytestech/bflow/main/install.ps1 | iex
 ```
 
 ### Verificar lo que bajaste
@@ -69,7 +69,30 @@ bflow doctor     # valida config, herramientas, conexiones, entorno y hooks
 
 Si `bflow` no se encuentra, la carpeta de instalación no está en tu `PATH`.
 
+## Dejar listo un repo
+
+Dentro del repo, un solo comando:
+
+```bash
+bflow setup          # pregunta lo que no pueda detectar
+bflow setup --yes    # sin preguntas: lo detectado y los valores por defecto
+```
+
+Hace en orden lo que antes eran varios comandos, y dice qué hizo en cada paso:
+
+1. `bflow.yaml`: si no existe, corre `init`. Si el repo no tiene `.claude/` ni `.opencode/`, pregunta la herramienta (Claude Code, OpenCode, las dos u otra sin adaptador); `--agent claude,opencode` o `--agent none` lo responden de antemano.
+2. `.gitignore`: agrega `.bflow/` si git no lo ignora ya.
+3. Credenciales: si falta el token de Plane o de GitHub, lo pide (`connect`). Con GitHub y `gh` con sesión, ofrece usar su token. Con `--yes` no pide tokens: avisa qué correr.
+4. Estados del tracker: si faltan, pregunta antes de crearlos (son de todo el equipo). `--yes` los crea.
+5. Cada herramienta de `agent:`: skill, hooks y agentes (`install`). Sin `agent:`, la herramienta va sin adaptador y `render` mantiene el bloque de `AGENTS.md`.
+6. El guard en los hooks de git (`install git`); `--no-git` lo salta.
+7. `doctor`, con lo que quede pendiente.
+
+Al final lista los archivos del repo que cambió para que los commitees. Repetirlo es seguro: lo que ya está bien no se toca y lo que falta o quedó viejo (tras `bflow update`, o si alguien borró un agente) se repone.
+
 ## Instalar en tu herramienta de agente
+
+`bflow setup` ya lo hace; esto es para hacerlo paso a paso.
 
 Dentro del repo:
 
@@ -95,11 +118,15 @@ bflow update --force    # reemplaza aunque este binario no venga de una versión
 
 ## Desinstalar
 
-No hay un comando `uninstall`. A mano:
+`bflow uninstall` lista lo que va a quitar y pregunta "¿Borro todo esto? (s/n)" (por defecto no); `--yes` omite la pregunta y `--dry-run` solo lista. Funciona aunque `bflow.yaml` esté inválido o no exista.
 
-1. Borra el binario `bflow` (la carpeta de instalación de arriba).
-2. Borra la skill: `~/.claude/skills/bflow` y, si usas OpenCode, `bflow.md` en la carpeta `commands` de OpenCode.
-3. En cada repo, quita las entradas de bflow de `.claude/settings.json` (hooks, permiso y barra de estado).
-4. Borra lo que escribió `bflow render`: los archivos `bflow-*.md` de `.claude/agents/` y `.opencode/agents/`, `.opencode/plugins/bflow.js`, `.opencode/plugins/bflow2/` y el bloque de bflow en `AGENTS.md`.
-5. Borra `bflow.yaml` y la carpeta `.bflow/` del repo, y la config global (`~/.config/bflow/`, en Windows `%AppData%\bflow\`) si ya no la quieres.
-6. Quita las credenciales del llavero del sistema (Credential Manager, Keychain o Secret Service): las que guardó `bflow connect`.
+```bash
+bflow uninstall --repo            # quita bflow de este repo
+bflow uninstall --repo --purge    # y además .bflow/ y sus líneas de .gitignore
+bflow uninstall --machine         # quita lo de tu máquina
+```
+
+- `--repo` quita las entradas de bflow de `.claude/settings.json` (hooks, permiso y barra de estado), los agentes y el plugin que escribió `bflow render`, el bloque de bflow de `AGENTS.md`, los hooks de git de bflow (devuelve el que había antes), `bflow.yaml` y el repo de `repos.json`. Conserva `.bflow/` y su línea en `.gitignore`, salvo con `--purge`.
+- `--machine` quita la skill de Claude Code, el comando de OpenCode, las credenciales del llavero de los perfiles y repos que bflow conoce, y la carpeta de config global. Si la carpeta de config global es tu home o la raíz de un disco, no borra nada (`unsafe_path`).
+
+Sigue siendo a mano: el binario `bflow` (la carpeta de instalación de arriba; `uninstall --machine` te dice su ruta) y los modelos personales que bflow haya escrito en el `opencode.json` de tu usuario.

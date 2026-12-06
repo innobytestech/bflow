@@ -30,6 +30,9 @@ import (
 )
 
 func init() {
+	Register(&Command{Name: "hook notify", Summary: "hook de aviso: notifica las tareas que esperan a una persona",
+		Setup: func(fs *flag.FlagSet) { fs.String("tool", "", "herramienta que lo llama; se ignora") },
+		Run:   runHookNotify})
 	Register(&Command{Name: "guard", Summary: "hook PreToolUse: lee la acción por stdin y la bloquea (exit 2) si rompe una regla",
 		Setup: func(fs *flag.FlagSet) {
 			fs.String("tool", "", "herramienta cuya entrada se lee (opencode); vacío: Claude Code")
@@ -44,6 +47,7 @@ func init() {
 }
 
 // runSubagentStop nunca falla: un hook roto no debe atorar al subagente.
+// Solo lee el Store (compartido por los worktrees): no necesita UseTask.
 func runSubagentStop(c *Ctx) output.Envelope {
 	quiet := output.Envelope{OK: true, Code: "stop", Quiet: true}
 	raw, _ := io.ReadAll(c.Stdin)
@@ -130,10 +134,21 @@ func runGuard(c *Ctx) output.Envelope {
 		return allowed
 	}
 	// Las acciones se evalúan en orden: la primera rechazada da el registro y el motivo.
+	var trees []guard.Tree
+	treesDone := false
 	for _, a := range acts {
 		gc := guardContext(cfg)
 		gc.Loc = envLoc(c.Env)
+		if !treesDone && c.Build != nil && (cfg.VCS.Worktrees || cfg.StateDir() != cfg.Root) {
+			treesDone = true
+			// Solo lee el Store (compartido por los worktrees): no necesita UseTask.
+			if e, err := c.Build(cfg.Root); err == nil {
+				trees = e.Trees()
+			}
+		}
+		gc.Trees = trees
 		if needsTask(a, cfg) && c.Build != nil {
+			// Fase y congeladas salen del Store: no necesita UseTask.
 			if e, err := c.Build(cfg.Root); err == nil {
 				if id, err := e.Active(context.Background()); err == nil {
 					if v, err := e.Status(context.Background(), id); err == nil {
@@ -168,10 +183,10 @@ func markSession(c *Ctx, cfg *config.Config, acts []guard.Action) {
 		if !store.ValidID(id) {
 			return false
 		}
-		_, err := os.Stat(filepath.Join(cfg.Root, ".bflow", "tasks", id))
+		_, err := os.Stat(filepath.Join(cfg.StateDir(), ".bflow", "tasks", id))
 		return err == nil
 	}
-	path := metrics.MarksPath(filepath.Join(cfg.Root, ".bflow"))
+	path := metrics.MarksPath(filepath.Join(cfg.StateDir(), ".bflow"))
 	for _, a := range acts {
 		if a.Session == "" {
 			continue
@@ -270,16 +285,29 @@ func recordReads(c *Ctx, cfg *config.Config, acts []guard.Action, cwd string, re
 	if err != nil {
 		return
 	}
+	// Con worktrees los archivos de la tarea viven en el suyo, pero se siguen
+	// leyendo también los del checkout principal.
+	mainRoot := cfg.Root
+	e.UseTask(id)
+	cfg = e.Cfg
 	if cwd == "" {
 		cwd = c.Dir
 	}
 	now := time.Now()
 	var all, mine [][]byte
 	for _, a := range acts {
-		if n, ok := review.Normalize(cfg.Root, cwd, a.Path); ok && a.Tool == guard.Read {
-			ev := metrics.ReadEvent{TS: now, Agent: readAgent(a), Phase: string(rec.Flow.Phase), Path: n, Partial: a.Partial, Tool: readTool(c)}
-			if b, err := json.Marshal(ev); err == nil {
-				all = append(all, b)
+		if a.Tool == guard.Read {
+			n, ok := review.Normalize(cfg.Root, cwd, a.Path)
+			if !ok {
+				if m, ok2 := review.Normalize(mainRoot, cwd, a.Path); ok2 {
+					n, ok = "main:"+m, true
+				}
+			}
+			if ok {
+				ev := metrics.ReadEvent{TS: now, Agent: readAgent(a), Phase: string(rec.Flow.Phase), Path: n, Partial: a.Partial, Tool: readTool(c)}
+				if b, err := json.Marshal(ev); err == nil {
+					all = append(all, b)
+				}
 			}
 		}
 		if rec.Flow.Phase == flow.Quality && isReviewer(a) {
@@ -298,7 +326,7 @@ func recordReads(c *Ctx, cfg *config.Config, acts []guard.Action, cwd string, re
 
 // guardContext arma lo que el guard sabe del repo, sin la fase de la tarea.
 func guardContext(cfg *config.Config) guard.Context {
-	gc := guard.Context{Root: cfg.Root, Protected: cfg.VCS.ProtectedBranches, ProtectedPaths: cfg.Guard.ProtectedPaths,
+	gc := guard.Context{Root: cfg.Root, StateRoot: config.MainRoot(cfg.Root), Protected: cfg.VCS.ProtectedBranches, ProtectedPaths: cfg.Guard.ProtectedPaths,
 		TestPatterns: cfg.Guard.TestPatterns, ForbidCoauthor: cfg.Guard.ForbidCoauthor, StrictLeader: cfg.Guard.StrictLeader,
 		MaxDiffLines: cfg.Guard.MaxDiffLines, DiffLines: func() (int, error) { return diffLines(cfg) }}
 	for _, st := range cfg.Check.Steps {
@@ -316,6 +344,7 @@ func logGuard(c *Ctx, root, rule string, a guard.Action, extra ...map[string]any
 	if c.Build == nil {
 		return
 	}
+	// Solo escribe en el Store (compartido por los worktrees): no necesita UseTask.
 	e, err := c.Build(root)
 	if err != nil {
 		return
@@ -347,7 +376,7 @@ func checkLoop(c *Ctx, cfg *config.Config, acts []guard.Action) (guard.Decision,
 	if a == nil {
 		return guard.Decision{}, false
 	}
-	dir := filepath.Join(cfg.Root, ".bflow", "cache", "loops")
+	dir := filepath.Join(cfg.StateDir(), ".bflow", "cache", "loops")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return guard.Decision{}, false
 	}
@@ -419,9 +448,28 @@ func runGuardPost(c *Ctx, cfg *config.Config, acts []guard.Action) output.Envelo
 	if bash == nil || c.Build == nil {
 		return allowed
 	}
-	if r := restoreFrozenPost(c, cfg); !r.Empty() {
+	r, lost, notice := restoreFrozenPost(c, cfg)
+	if lost != "" {
+		reason := lost
+		fmt.Fprintln(c.Stderr, "bflow guard: "+reason)
+		logGuard(c, cfg.Root, "worktree_missing", *bash)
+		env := output.Rejected("worktree_missing", reason)
+		env.Quiet = !c.JSON
+		return env
+	}
+	if r.Empty() && notice != "" {
+		fmt.Fprintln(c.Stderr, "bflow guard: "+notice)
+		logGuard(c, cfg.Root, "worktree_recreated", *bash)
+		env := output.Rejected("worktree_recreated", notice)
+		env.Quiet = !c.JSON
+		return env
+	}
+	if !r.Empty() {
 		loc := envLoc(c.Env)
 		reason := engine.FrozenRestoreReason(r, loc)
+		if notice != "" {
+			reason = notice + " " + reason
+		}
 		fmt.Fprintln(c.Stderr, "bflow guard: "+reason)
 		logGuard(c, cfg.Root, "frozen_test", *bash)
 		env := output.Rejected("frozen_test", reason)
@@ -444,23 +492,44 @@ func runGuardPost(c *Ctx, cfg *config.Config, acts []guard.Action) output.Envelo
 }
 
 // restoreFrozenPost restaura las pruebas congeladas que el Bash cambió; vacío si
-// no hay tarea activa, la fase no congela o no hubo cambios.
-func restoreFrozenPost(c *Ctx, cfg *config.Config) engine.FrozenRestore {
+// no hay tarea activa, la fase no congela o no hubo cambios. El segundo valor es
+// el aviso si el worktree registrado ya no existe y no se pudo recrear: en ese
+// caso no restaura y la tarea queda bloqueada, así el aviso sale una sola vez.
+func restoreFrozenPost(c *Ctx, cfg *config.Config) (engine.FrozenRestore, string, string) {
 	if c.Build == nil {
-		return engine.FrozenRestore{}
+		return engine.FrozenRestore{}, "", ""
 	}
 	e, err := c.Build(cfg.Root)
 	if err != nil {
-		return engine.FrozenRestore{}
+		return engine.FrozenRestore{}, "", ""
 	}
 	id, err := e.Active(context.Background())
 	if err != nil {
-		return engine.FrozenRestore{}
+		return engine.FrozenRestore{}, "", ""
 	}
 	if v, err := e.Status(context.Background(), id); err != nil || !guard.FrozenPhase(v.Phase) {
-		return engine.FrozenRestore{}
+		return engine.FrozenRestore{}, "", ""
 	}
-	return e.RestoreFrozen(id)
+	var notice string
+	// Restaurar en el checkout principal por un worktree borrado pisaría archivos ajenos.
+	if dir := e.MissingWorktree(id); dir != "" {
+		ctx := context.Background()
+		_, warns, err := e.RecreateWorktree(ctx, id)
+		if err != nil {
+			reason := "el worktree de la tarea " + id + " (" + dir + ") no existe y no pude recrearlo (" + err.Error() + "); no restauro pruebas congeladas en el checkout principal. Corre bflow status " + id + "."
+			if _, berr := e.Block(ctx, id, "worktree ausente: "+err.Error()); berr != nil {
+				reason += " Tampoco pude bloquear la tarea: " + berr.Error()
+			}
+			return engine.FrozenRestore{}, reason, ""
+		}
+		notice = "el worktree de la tarea " + id + " (" + dir + ") no existía y se recreó; lo que no estaba en commit se perdió, revisa tu trabajo."
+		if len(warns) > 0 {
+			notice += " " + strings.Join(warns, "; ") + "."
+		}
+	}
+	// Con worktrees las pruebas viven en el de la tarea, no en el árbol principal.
+	e.UseTask(id)
+	return e.RestoreFrozen(id), "", notice
 }
 
 // markAdvice dice si toca avisar: una vez por sesión, con una marca vacía en
@@ -470,7 +539,7 @@ func markAdvice(cfg *config.Config, session string) bool {
 	if session == "" {
 		return true
 	}
-	dir := filepath.Join(cfg.Root, ".bflow", "cache", "advice")
+	dir := filepath.Join(cfg.StateDir(), ".bflow", "cache", "advice")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return false
 	}
@@ -550,10 +619,10 @@ func runSessionStart(c *Ctx) output.Envelope {
 	if rep, err := e.Panel(ctx, true); err == nil {
 		data["panel"] = rep
 		if len(rep.Items) > 0 || len(rep.Closed) > 0 {
-			lines = append(lines, renderPanel(rep))
+			lines = append(lines, renderPanel(rep, bannerOff))
 		}
 	} else {
-		lines = append(lines, "⚠ panel: "+err.Error())
+		lines = append(lines, "panel: "+err.Error())
 	}
 	var next *output.Next
 	if id, err := e.Active(ctx); err == nil {
@@ -601,4 +670,15 @@ func compactNext(n output.Next) string {
 		return ""
 	}
 	return strings.TrimRight(b.String(), "\n")
+}
+
+// runHookNotify nunca falla ni imprime: solo avisa.
+func runHookNotify(c *Ctx) output.Envelope {
+	if c.Stdin != nil {
+		_, _ = io.Copy(io.Discard, c.Stdin)
+	}
+	if e, err := engineFor(c); err == nil {
+		notifyAll(e)
+	}
+	return output.Envelope{OK: true, Code: "notify", Quiet: true}
 }

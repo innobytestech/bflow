@@ -26,7 +26,7 @@ func TestStartRecordsModels(t *testing.T) {
 		}
 	}
 	models, _ := data["models"].(map[string]any)
-	want := map[string]string{"spec-author": "opus", "reviewer": "sonnet", "implementer": "sonnet", "documenter": "haiku", "scout": "haiku"}
+	want := map[string]string{"spec-author": "opus", "reviewer": "sonnet", "implementer": "sonnet", "documenter": "haiku", "scout": "haiku", "planner": "sonnet"}
 	if len(models) != len(want) {
 		t.Fatalf("data.models del start = %v, quiero %v", data["models"], want)
 	}

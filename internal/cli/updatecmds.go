@@ -102,6 +102,7 @@ func runUpdate(c *Ctx) output.Envelope {
 		}
 	}
 	text += "\n" + loc.T("update.restart_panels")
+	text += "\n" + loc.T("update.setup_hint")
 	data["integrations"] = integrations
 	data["skill"] = "skipped"
 	if v, ok := integrations["claude"]; ok {

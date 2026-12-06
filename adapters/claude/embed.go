@@ -8,7 +8,7 @@ import (
 
 // Skill es la skill del leader, fuente única de bflow install claude: el
 // encabezado de skill_head.md más el cuerpo común de adapters/leader.
-var Skill = must(leader.Render(head, map[string]string{"ask_tool": "AskUserQuestion"}))
+var Skill = must(leader.Render(head, map[string]string{"ask_tool": "AskUserQuestion", "plan_mode": "el plan mode de Claude Code (EnterPlanMode; el plan queda al salir con ExitPlanMode)"}))
 
 // head es el encabezado (frontmatter) de la skill.
 //

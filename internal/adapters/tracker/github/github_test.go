@@ -473,7 +473,7 @@ func TestSetupLabelsDryRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(sorted(got), sorted(want)) || len(f.labels) != 13 {
+	if !slices.Equal(sorted(got), sorted(want)) || len(f.labels) != 14 {
 		t.Errorf("crea las que faltan: %v (%d etiquetas)", got, len(f.labels))
 	}
 	for _, p := range tracker.PhaseOrder {
@@ -504,7 +504,7 @@ func TestSetupOptionsKeepIDs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantNew := []string{"Spec pendiente", "Contrato", "In Progress", "En pausa", "En revisión", "Documentando", "Walkthrough", "PR abierto", "Bloqueado", "Cancelled"}
+	wantNew := []string{"Plan", "Spec pendiente", "Contrato", "In Progress", "En pausa", "En revisión", "Documentando", "Walkthrough", "PR abierto", "Bloqueado", "Cancelled"}
 	if !slices.Equal(sorted(got), sorted(wantNew)) || f.count("setField") != 0 {
 		t.Errorf("dry-run lista las faltantes sin escribir: %v", got)
 	}
@@ -516,8 +516,8 @@ func TestSetupOptionsKeepIDs(t *testing.T) {
 	if !slices.Equal(sorted(got), sorted(wantNew)) || f.count("setField") != 1 {
 		t.Fatalf("una sola mutación: %v setField=%d", got, f.count("setField"))
 	}
-	if len(p.Options) != 13 {
-		t.Fatalf("13 opciones: %v", p.names())
+	if len(p.Options) != 14 {
+		t.Fatalf("14 opciones: %v", p.names())
 	}
 	for i, o := range before {
 		if p.Options[i] != o {
@@ -564,10 +564,10 @@ func TestSetupManualWhenIDUnsupported(t *testing.T) {
 			t.Errorf("falta %q (%s) en %v", name, color, me.Missing)
 		}
 	}
-	if len(me.Missing) != 10 || f.count("setField") != 0 || f.destroyed || !slices.Equal(p.Options, before) {
+	if len(me.Missing) != 11 || f.count("setField") != 0 || f.destroyed || !slices.Equal(p.Options, before) {
 		t.Errorf("no modifica nada: %d faltantes, setField=%d", len(me.Missing), f.count("setField"))
 	}
-	if got, err := c.EnsureStates(ctx, true); err != nil || len(got) != 10 {
+	if got, err := c.EnsureStates(ctx, true); err != nil || len(got) != 11 {
 		t.Errorf("dry-run solo lista: %v %v", got, err)
 	}
 }

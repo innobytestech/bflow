@@ -4,49 +4,47 @@
     "pr": ""
   },
   "hooks": {
-    "PostToolUse": [
+    "SessionStart": [
       {
+        "matcher": "startup|resume|clear|compact",
         "hooks": [
           {
-            "command": "bflow guard --post",
-            "timeout": 10,
-            "type": "command"
+            "type": "command",
+            "command": "command -v bflow >/dev/null 2>&1 || { echo '{\"systemMessage\": \"bflow no está instalado en esta máquina: instálalo (https://github.com/innobytestech/bflow#instalar) y corre bflow setup en el repo\"}'; exit 0; }; bflow hook session-start",
+            "timeout": 30
           }
-        ],
-        "matcher": "Bash"
+        ]
       }
     ],
     "PreToolUse": [
       {
+        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit|Read|Task|Agent",
         "hooks": [
           {
-            "command": "bflow guard --reads",
-            "timeout": 10,
-            "type": "command"
+            "type": "command",
+            "command": "command -v bflow >/dev/null 2>&1 || exit 0; bflow guard --reads",
+            "timeout": 10
           }
-        ],
-        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit|Read|Task|Agent"
-      }
-    ],
-    "SessionStart": [
+        ]
+      },
       {
+        "matcher": "AskUserQuestion",
         "hooks": [
           {
-            "command": "bflow hook session-start",
-            "timeout": 30,
-            "type": "command"
+            "type": "command",
+            "command": "command -v bflow >/dev/null 2>&1 || exit 0; bflow hook notify",
+            "timeout": 15
           }
-        ],
-        "matcher": "startup|resume|clear|compact"
+        ]
       }
     ],
     "Stop": [
       {
         "hooks": [
           {
-            "command": "bflow hook tokens",
-            "timeout": 20,
-            "type": "command"
+            "type": "command",
+            "command": "command -v bflow >/dev/null 2>&1 || exit 0; bflow hook tokens",
+            "timeout": 20
           }
         ]
       }
@@ -55,21 +53,44 @@
       {
         "hooks": [
           {
-            "command": "bflow hook tokens",
-            "timeout": 20,
-            "type": "command"
+            "type": "command",
+            "command": "command -v bflow >/dev/null 2>&1 || exit 0; bflow hook tokens",
+            "timeout": 20
           }
         ]
       },
       {
+        "matcher": "bflow-.*",
         "hooks": [
           {
-            "command": "bflow hook subagent-stop",
-            "timeout": 20,
-            "type": "command"
+            "type": "command",
+            "command": "command -v bflow >/dev/null 2>&1 || exit 0; bflow hook subagent-stop",
+            "timeout": 20
           }
-        ],
-        "matcher": "bflow-.*"
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v bflow >/dev/null 2>&1 || exit 0; bflow guard --post",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v bflow >/dev/null 2>&1 || exit 0; bflow hook notify",
+            "timeout": 15
+          }
+        ]
       }
     ]
   },

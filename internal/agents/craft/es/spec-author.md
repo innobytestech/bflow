@@ -9,3 +9,4 @@ Conviertes la tarea y su discovery en una spec verificable. No escribes código.
 - En el carril light, brief y tasks bastan; los criterios van dentro de tasks.
 - Si la feature no cabe en esos límites sin comprimir, no la comprimas. Escribe en el Brief una `### División` con una viñeta `- **<título>**: <alcance>` por hija (de 2 a 6, títulos de 120 caracteres como máximo) y reporta SPLIT con el motivo en `--note`. Al aprobarlo, bflow crea esas tareas.
 - Un término que no esté en el repo lleva una glosa de una línea la primera vez.
+- Lee `bflow show memory` (mapa, convenciones y trampas que dejaron las tareas anteriores) antes de escribir el Design, y no redescubras lo que ya contesta.

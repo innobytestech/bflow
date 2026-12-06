@@ -7,6 +7,7 @@ package guard
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -72,6 +73,22 @@ type Context struct {
 	Phase  flow.Phase // fase de la tarea activa ("" si no hay)
 	Frozen []string   // pruebas congeladas al aprobar el contrato
 	Loc    *i18n.Localizer
+
+	// Trees son los otros árboles del repo: el principal (donde vive .bflow/)
+	// cuando se corre en un worktree, y el worktree de cada tarea con su fase y
+	// sus pruebas congeladas. Una acción que toca uno de ellos se evalúa también
+	// como si se corriera ahí, y basta un rechazo para bloquear.
+	Trees []Tree
+
+	// StateRoot es la raíz con el .bflow/ de bflow (el árbol principal).
+	StateRoot string
+}
+
+// Tree es un árbol de trabajo del repo con lo que el guard protege en él.
+type Tree struct {
+	Root   string
+	Phase  flow.Phase
+	Frozen []string
 }
 
 // Decision es el resultado.
@@ -99,6 +116,42 @@ var frozenPhases = []flow.Phase{flow.Implementing, flow.Paused, flow.Quality, fl
 
 // Evaluate aplica las reglas en orden.
 func Evaluate(a Action, c Context) Decision {
+	if d := evaluate(a, c); !d.Allow {
+		return d
+	}
+	for _, t := range c.Trees {
+		if t.Root == "" || sameDir(t.Root, c.Root) || !touches(a, t.Root) {
+			continue
+		}
+		ct := c
+		ct.Root, ct.Phase, ct.Frozen, ct.Trees = t.Root, t.Phase, t.Frozen, nil
+		if d := evaluate(a, ct); !d.Allow {
+			return d
+		}
+	}
+	return allow
+}
+
+// touches dice si la acción nombra una ruta dentro de root.
+func touches(a Action, root string) bool {
+	r := strings.ToLower(strings.TrimSuffix(strings.ReplaceAll(root, `\`, "/"), "/"))
+	for _, s := range []string{a.Path, a.Command} {
+		s = strings.ToLower(strings.ReplaceAll(s, `\`, "/"))
+		if s != "" && (s == r || strings.Contains(s, r+"/")) {
+			return true
+		}
+	}
+	return false
+}
+
+func sameDir(a, b string) bool {
+	n := func(p string) string {
+		return strings.ToLower(strings.TrimSuffix(strings.ReplaceAll(p, `\`, "/"), "/"))
+	}
+	return n(a) == n(b)
+}
+
+func evaluate(a Action, c Context) Decision {
 	switch a.Tool {
 	case Bash:
 		return bash(a, c)
@@ -538,6 +591,10 @@ func edit(a Action, c Context) Decision {
 	if (base == ".env" || strings.HasPrefix(base, ".env.")) && base != ".env.example" {
 		return deny(c, "env_file", "guard.env_file", p)
 	}
+	if c.StateRoot != "" && !sameDir(c.Root, c.StateRoot) && strings.HasPrefix(p, ".bflow/tasks/") {
+		good := strings.TrimSuffix(strings.ReplaceAll(c.StateRoot, `\`, "/"), "/") + "/" + p
+		return deny(c, "bflow_in_worktree", "guard.bflow_in_worktree", p, good)
+	}
 	if (p == ".bflow" || strings.HasPrefix(p, ".bflow/")) && !agentArtifact(p) && !evalOutArtifact(p) {
 		return deny(c, "bflow_state", "guard.bflow_state",
 			p, strings.Join(flow.AgentArtifacts, ", "))
@@ -614,6 +671,12 @@ func MatchesTest(patterns []string, p string) bool {
 		if strings.HasSuffix(pat, "/**") {
 			dir := strings.TrimSuffix(pat, "/**")
 			if strings.HasPrefix(p, dir+"/") || strings.Contains(p, "/"+dir+"/") {
+				return true
+			}
+			continue
+		}
+		if strings.Contains(pat, "/") {
+			if ok, _ := path.Match(pat, p); ok {
 				return true
 			}
 			continue

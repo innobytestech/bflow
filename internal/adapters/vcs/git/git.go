@@ -8,9 +8,11 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"innobytes.tech/bflow/internal/vcs"
 )
@@ -97,19 +99,137 @@ func (g *Git) EnsureBranch(ctx context.Context, name, base string) (string, erro
 		_, err := g.run(ctx, "checkout", "-b", name, g.Remote+"/"+name)
 		return "tracked", err
 	}
-	start := "HEAD"
-	if base != "" {
-		switch {
-		case remote && g.ok(ctx, "show-ref", "--verify", "--quiet", "refs/remotes/"+g.Remote+"/"+base):
-			start = g.Remote + "/" + base
-		case g.ok(ctx, "show-ref", "--verify", "--quiet", "refs/heads/"+base):
-			start = base
-		default:
-			return "", fmt.Errorf("la rama base %q no existe ni local ni en %s", base, g.Remote)
+	start, err := g.startPoint(ctx, base, remote)
+	if err != nil {
+		return "", err
+	}
+	// --no-track: la rama nueva no sigue a la base (origin/dev); si la siguiera,
+	// un "sync" del editor empujaría la feature directo a la base.
+	_, err = g.run(ctx, "checkout", "--no-track", "-b", name, start)
+	return "created", err
+}
+
+// startPoint es desde dónde nace una rama nueva: la base del remoto, la local o HEAD.
+func (g *Git) startPoint(ctx context.Context, base string, remote bool) (string, error) {
+	if base == "" {
+		return "HEAD", nil
+	}
+	switch {
+	case remote && g.ok(ctx, "show-ref", "--verify", "--quiet", "refs/remotes/"+g.Remote+"/"+base):
+		return g.Remote + "/" + base, nil
+	case g.ok(ctx, "show-ref", "--verify", "--quiet", "refs/heads/"+base):
+		return base, nil
+	}
+	return "", fmt.Errorf("la rama base %q no existe ni local ni en %s", base, g.Remote)
+}
+
+// EnsureWorktree deja la rama name en un worktree: si ya está en uno, lo retoma
+// donde esté; si no, lo crea en dir desde la rama local, la del remoto o base.
+func (g *Git) EnsureWorktree(ctx context.Context, dir, name, base string) (string, string, error) {
+	// Un worktree borrado a mano sigue registrado y git creería la rama ocupada.
+	_, _ = g.run(ctx, "worktree", "prune")
+	if path := g.worktreeOf(ctx, name); path != "" {
+		return "resumed", path, nil
+	}
+	remote := g.hasRemote(ctx)
+	if remote {
+		if err := g.fetch(ctx); err != nil {
+			return "", "", err
 		}
 	}
-	_, err := g.run(ctx, "checkout", "-b", name, start)
-	return "created", err
+	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
+		return "", "", err
+	}
+	switch {
+	case g.ok(ctx, "show-ref", "--verify", "--quiet", "refs/heads/"+name):
+		_, err := g.run(ctx, "worktree", "add", dir, name)
+		return "resumed", dir, err
+	case remote && g.ok(ctx, "show-ref", "--verify", "--quiet", "refs/remotes/"+g.Remote+"/"+name):
+		_, err := g.run(ctx, "worktree", "add", "--track", "-b", name, dir, g.Remote+"/"+name)
+		return "tracked", dir, err
+	}
+	start, err := g.startPoint(ctx, base, remote)
+	if err != nil {
+		return "", "", err
+	}
+	_, err = g.run(ctx, "worktree", "add", "--no-track", "-b", name, dir, start)
+	return "created", dir, err
+}
+
+// fetchTimeout acota el fetch que corre desde los hooks: sin red no debe colgar al agente.
+const fetchTimeout = 20 * time.Second
+
+func (g *Git) fetch(ctx context.Context) error {
+	fctx, cancel := context.WithTimeout(ctx, fetchTimeout)
+	defer cancel()
+	_, err := g.run(fctx, "fetch", g.Remote)
+	return err
+}
+
+// RestoreWorktree rehace el worktree dir de una rama que ya existe (local o del
+// remoto). No crea ramas: una rama perdida no se reinventa desde la base.
+func (g *Git) RestoreWorktree(ctx context.Context, dir, name string) (string, error) {
+	_, _ = g.run(ctx, "worktree", "prune")
+	if path := g.worktreeOf(ctx, name); path != "" {
+		return path, nil
+	}
+	remote := g.hasRemote(ctx)
+	if remote {
+		// Sin red se sigue con lo que ya hay en refs/remotes.
+		_ = g.fetch(ctx)
+	}
+	local := g.ok(ctx, "show-ref", "--verify", "--quiet", "refs/heads/"+name)
+	tracked := !local && remote && g.ok(ctx, "show-ref", "--verify", "--quiet", "refs/remotes/"+g.Remote+"/"+name)
+	if !local && !tracked {
+		return "", fmt.Errorf("la rama %q no existe ni local ni en %s", name, g.Remote)
+	}
+	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
+		return "", err
+	}
+	if local {
+		_, err := g.run(ctx, "worktree", "add", dir, name)
+		return dir, err
+	}
+	_, err := g.run(ctx, "worktree", "add", "--track", "-b", name, dir, g.Remote+"/"+name)
+	return dir, err
+}
+
+// worktreeOf es la carpeta del worktree que tiene la rama name ("" si ninguno).
+func (g *Git) worktreeOf(ctx context.Context, name string) string {
+	out, err := g.run(ctx, "worktree", "list", "--porcelain")
+	if err != nil {
+		return ""
+	}
+	var path string
+	for _, l := range strings.Split(out, "\n") {
+		l = strings.TrimSpace(l)
+		if p, ok := strings.CutPrefix(l, "worktree "); ok {
+			path = p
+		}
+		if l == "branch refs/heads/"+name {
+			return filepath.FromSlash(path)
+		}
+	}
+	return ""
+}
+
+// RemoveWorktree quita el worktree sin --force: si tiene cambios, git se niega.
+func (g *Git) RemoveWorktree(ctx context.Context, dir string) error {
+	_, err := g.run(ctx, "worktree", "remove", dir)
+	return err
+}
+
+// WorktreeDirty lista lo modificado o sin seguimiento del worktree dir.
+func (g *Git) WorktreeDirty(ctx context.Context, dir string) ([]string, error) {
+	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+		return nil, fmt.Errorf("el worktree %s no existe", dir)
+	}
+	return (&Git{Dir: dir}).Dirty(ctx, nil)
+}
+
+// Tracked dice si path está versionado.
+func (g *Git) Tracked(ctx context.Context, path string) bool {
+	return g.ok(ctx, "ls-files", "--error-unmatch", "--", path)
 }
 
 func (g *Git) Dirty(ctx context.Context, paths []string) ([]string, error) {
@@ -162,6 +282,11 @@ func (g *Git) DiffKept(ctx context.Context, base string, paths []string) ([]stri
 	return lines(out), err
 }
 
+func (g *Git) DiffModified(ctx context.Context, base string) ([]string, error) {
+	out, err := g.run(ctx, "diff", "--name-only", "--diff-filter=M", "--no-renames", base+"...HEAD")
+	return lines(out), err
+}
+
 // Commits lista los commits sin merges de base..HEAD, del más viejo al más nuevo.
 func (g *Git) Commits(ctx context.Context, base string) ([]string, error) {
 	out, err := g.run(ctx, "rev-list", "--no-merges", "--topo-order", "--reverse", base+"..HEAD")
@@ -171,6 +296,12 @@ func (g *Git) Commits(ctx context.Context, base string) ([]string, error) {
 // CommitKept lista los archivos que sha agrega o modifica contra su padre.
 func (g *Git) CommitKept(ctx context.Context, sha string) ([]string, error) {
 	out, err := g.run(ctx, "diff-tree", "--no-commit-id", "--name-only", "-r", "--root", "--diff-filter=d", sha)
+	return lines(out), err
+}
+
+// TrackedFiles lista los archivos versionados en el árbol actual.
+func (g *Git) TrackedFiles(ctx context.Context) ([]string, error) {
+	out, err := g.run(ctx, "-c", "core.quotepath=off", "ls-files")
 	return lines(out), err
 }
 
@@ -362,4 +493,29 @@ func (g *Git) IsIgnored(ctx context.Context, path string) (bool, error) {
 		return false, nil
 	}
 	return false, err
+}
+
+// FileTimes devuelve la fecha del último commit que tocó cada archivo bajo pathspec.
+func (g *Git) FileTimes(ctx context.Context, pathspec string) (map[string]time.Time, error) {
+	out, err := g.run(ctx, "-c", "core.quotepath=off", "log", "--format=%x00%ct", "--name-only", "--", pathspec)
+	if err != nil {
+		return nil, err
+	}
+	times := map[string]time.Time{}
+	for _, chunk := range strings.Split(out, "\x00") {
+		ls := lines(chunk)
+		if len(ls) == 0 {
+			continue
+		}
+		sec, err := strconv.ParseInt(ls[0], 10, 64)
+		if err != nil {
+			continue
+		}
+		for _, f := range ls[1:] {
+			if _, seen := times[f]; !seen {
+				times[f] = time.Unix(sec, 0)
+			}
+		}
+	}
+	return times, nil
 }

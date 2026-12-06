@@ -71,8 +71,8 @@ func TestRenderMultiTool(t *testing.T) {
 
 	code, out, raw := runJSON(t, env, "render")
 	d := dataOf(out)
-	if code != 0 || out["code"] != "rendered" || d["total"] != float64(13) || len(stringsOf(d["changed"])) != 13 {
-		t.Fatalf("5 agentes del flujo (con el scout) por cada herramienta y el plugin de OpenCode: %d %s", code, raw)
+	if code != 0 || out["code"] != "rendered" || d["total"] != float64(15) || len(stringsOf(d["changed"])) != 15 {
+		t.Fatalf("6 agentes del flujo (con el scout y el planner) por cada herramienta y el plugin de OpenCode: %d %s", code, raw)
 	}
 	if un, _ := d["unresolved"].([]any); len(un) != 0 {
 		t.Errorf("con la tabla completa no queda nada sin resolver: %v", un)
@@ -132,11 +132,11 @@ func TestRenderStaleInactiveTool(t *testing.T) {
 
 	setAgent("agent: claude\n")
 	code, out, raw := runJSON(t, env, "render", "--check")
-	if code == 0 || out["code"] != "render_outdated" || len(stringsOf(dataOf(out)["stale"])) != 8 {
+	if code == 0 || out["code"] != "render_outdated" || len(stringsOf(dataOf(out)["stale"])) != 9 {
 		t.Fatalf("lo generado de una herramienta que ya no está en agent: sale stale: %d %s", code, raw)
 	}
 	code, out, raw = runJSON(t, env, "render")
-	if code != 0 || out["code"] != "rendered" || len(stringsOf(dataOf(out)["stale"])) != 8 {
+	if code != 0 || out["code"] != "rendered" || len(stringsOf(dataOf(out)["stale"])) != 9 {
 		t.Fatalf("render borra lo stale: %d %s", code, raw)
 	}
 	if exists(env, ".opencode/agents/bflow-implementer.md") {
@@ -181,7 +181,7 @@ func TestRenderUnresolved(t *testing.T) {
 	}
 	if un[0].Tool != "opencode" || un[0].Alias != "haiku" || !slices.Equal(un[0].Agents, []string{"bflow-documenter", "bflow-scout"}) ||
 		un[1].Tool != "opencode" || un[1].Alias != "opus" || !slices.Equal(un[1].Agents, []string{"bflow-reviewer", "bflow-spec-author"}) ||
-		un[2].Tool != "opencode" || un[2].Alias != "sonnet" || !slices.Equal(un[2].Agents, []string{"bflow-implementer"}) {
+		un[2].Tool != "opencode" || un[2].Alias != "sonnet" || !slices.Equal(un[2].Agents, []string{"bflow-implementer", "bflow-planner"}) {
 		t.Errorf("por herramienta, ordenado por alias, con sus agentes ordenados: %+v", un)
 	}
 	if oc := rendered(t, env, ".opencode/agents/bflow-implementer.md"); strings.Contains(oc, "model:") {

@@ -86,6 +86,7 @@ mkdir -p "$dir"
 mv "$tmp/bflow" "$dir/bflow"
 chmod 755 "$dir/bflow"
 echo "bflow $tag instalado en $dir/bflow"
+echo "En cada repo: bflow setup (lo deja listo; repetirlo lo pone al día)"
 case ":$PATH:" in
   *":$dir:"*) ;;
   *) echo "Agrega $dir a tu PATH (por ejemplo en ~/.profile): export PATH=\"$dir:\$PATH\"" ;;

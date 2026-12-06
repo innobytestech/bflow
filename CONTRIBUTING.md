@@ -4,7 +4,7 @@ Gracias por el interés. bflow está en `v0.x` y el diseño todavía cambia; ant
 
 ## Cómo ayudar
 
-bflow es una v0.1 que el autor usa a diario y mantiene en su tiempo libre. Crece más rápido con la ayuda de quien lo usa, y cualquier aporte suma:
+bflow es una v0.3 que el autor usa a diario y mantiene en su tiempo libre. Crece más rápido con la ayuda de quien lo usa, y cualquier aporte suma:
 
 - **Pruébalo y cuenta qué falla.** Un issue con la plantilla de bug ya es una contribución. Qué datos incluir: [cómo probar y reportar](docs/es/como-probar-y-reportar.md).
 - **Toma un issue abierto.** Los de [`good first issue`](https://github.com/innobytestech/bflow/labels/good%20first%20issue) son para empezar; los de [`help wanted`](https://github.com/innobytestech/bflow/labels/help%20wanted) (por ejemplo, los adaptadores de Linear y Codex) no están en el plan del autor y esperan a alguien que los necesite. Comenta en el issue antes de empezar para no duplicar trabajo.

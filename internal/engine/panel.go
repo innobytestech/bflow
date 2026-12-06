@@ -291,6 +291,7 @@ func (e *Engine) closeOutside(ctx context.Context, rec store.Record, reason stri
 	if err := e.Store.Append(entry); err != nil {
 		warns = append(warns, e.loc().T("engine.core.log_append_failed", err.Error()))
 	}
+	warns = append(warns, e.dropWorktree(ctx, rec)...)
 	if len(warns) > 0 {
 		return true, strings.Join(warns, "; ")
 	}

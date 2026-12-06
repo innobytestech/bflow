@@ -28,7 +28,7 @@ func TestNextByState(t *testing.T) {
 		show    string
 		agents  string // agentes separados por coma
 	}{
-		{name: "backlog", s: New("T-1", "demo"), action: "ask", gate: "lane", options: "full,light,hotfix"},
+		{name: "backlog", s: New("T-1", "demo"), action: "ask", gate: "lane", options: "full,light,plan,hotfix"},
 		{name: "discovery", s: stateFor(row{lane: Full, from: Discovery, gate: GateDiscovery}), action: "ask", gate: "discovery", skill: "discovery", options: "approve"},
 		{name: "spec trabajando", s: stateFor(row{lane: Full, from: Spec}), action: "spawn", agents: "spec-author"},
 		{name: "spec gate", s: stateFor(row{lane: Full, from: Spec, gate: GateSpec}), action: "ask", gate: "spec", skill: "approve", options: "approve,changes", show: "bflow show T-1 brief"},
@@ -208,6 +208,20 @@ func TestChangelogPath(t *testing.T) {
 	}
 }
 
+func TestSpawnNext_DocumenterGetsMemoryArg(t *testing.T) {
+	if got := MemoryPath("T-1", "demo"); got != "specs/T-1-demo/memory.md" {
+		t.Errorf("el fragmento va junto a la spec y el changelog: %q", got)
+	}
+	n := NextFor(testConfig(), State{ID: "T-1", Slug: "demo", Lane: Full, Phase: Documenting})
+	if len(n.Agents) == 0 || n.Agents[0].Args["memory"] != "specs/T-1-demo/memory.md" {
+		t.Errorf("el documenter recibe la ruta del fragmento: %+v", n.Agents)
+	}
+	n = NextFor(testConfig(), State{ID: "T-1", Slug: "demo", Lane: Full, Phase: Implementing})
+	if len(n.Agents) == 0 || n.Agents[0].Args["memory"] != "" {
+		t.Errorf("solo el documenter recibe memory: %+v", n.Agents)
+	}
+}
+
 func TestSpecGateShowsUIBlueprint(t *testing.T) {
 	s := stateFor(row{lane: Full, from: Spec, gate: GateSpec})
 	cfg := testConfig()
@@ -286,7 +300,7 @@ func TestIntakeNext(t *testing.T) {
 		t.Errorf("comando existing: %q", c)
 	}
 	for _, o := range n.Options {
-		if !strings.Contains(o.Description, "full, light, hotfix") {
+		if !strings.Contains(o.Description, "full, light, plan, hotfix") {
 			t.Errorf("%s: la descripción lista los carriles en orden: %q", o.ID, o.Description)
 		}
 	}
@@ -317,7 +331,7 @@ func TestDecisionOptionWarnsFreezeAllow(t *testing.T) {
 	s := stateFor(row{lane: Light, from: Implementing, gate: GateDecision})
 	s.Gate.Options = []string{"Aprobar el cambio con `bflow freeze --allow internal/x_test.go`", "Dejarlo así"}
 	n := NextFor(testConfig(), s)
-	if d := n.Options[0].Description; !strings.Contains(d, "internal/x_test.go") || !strings.Contains(d, "bflow freeze --allow") {
+	if d := n.Options[0].Description; !strings.Contains(d, "internal/x_test.go") || !strings.Contains(d, "bflow freeze T-1 --allow") {
 		t.Errorf("description: %q", d)
 	}
 	if d := n.Options[1].Description; d != "" {
@@ -433,5 +447,19 @@ func TestNextLocalization(t *testing.T) {
 	nextEs := NextFor(cfgEs, State{ID: "T-1", Phase: Done})
 	if nextEs.Reason != "tarea cerrada" {
 		t.Errorf("es reason: %q, want 'tarea cerrada'", nextEs.Reason)
+	}
+}
+
+func TestWalkthroughGateQuestionText(t *testing.T) {
+	b, err := i18n.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := testConfig()
+	cfg.Loc = b.New("es")
+	n := NextFor(cfg, stateFor(row{lane: Full, from: Walkthrough, gate: GateWalkthrough}))
+	want := "Recorre el diff contestando lo que esperas de cada cambio. ¿Apruebas el PR?"
+	if n.Question != want {
+		t.Errorf("pregunta del gate walkthrough: %q", n.Question)
 	}
 }

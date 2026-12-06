@@ -64,10 +64,10 @@ Notes:
 - **Human time:** waiting time at gates (includes nights and weekends), not time worked.
 - **Medians:** row by row only. No global median: median of medians is not a true median.
 - **Sample of other devs:** 3 completed tasks; not a trend.
-- **Post-merge quality:** not measured yet. Pending for v0.1.1.
+- **Post-merge quality:** not measured yet. Still pending.
 - **No comparables:** no equivalent tasks performed without bflow.
 - **Missing data from 2 people.**
-- bflow building bflow is measured separately, with another cutoff date (2026-10-16): [Numbers](numbers.md).
+- bflow building bflow is measured separately, with another cutoff date (2026-12-03): [Numbers](numbers.md).
 
 ## The goal
 
@@ -84,7 +84,7 @@ The agent does not need to remember the process: it asks `bflow` what is next an
 
 ## Status
 
-bflow is at **v0.1.0**, the first published release. Works end-to-end with the local tracker, Plane, and GitHub Issues, and with Claude Code and OpenCode. The command API may change before 1.0.
+bflow is at **v0.3.0**. Works end-to-end with the local tracker, Plane, and GitHub Issues, and with Claude Code and OpenCode. The command API may change before 1.0.
 
 ## Roadmap
 
@@ -92,8 +92,8 @@ Below is the plan, not what is already completed. Each milestone links to GitHub
 
 | Milestone | Exit criteria | Milestone |
 |---|---|---|
-| v0.1.1 | Enhancements postponed from v0.1.0 to avoid delaying release: yellow flags in walkthrough (#154) and PR metrics (#74). | [v0.1.1](https://github.com/innobytestech/bflow/milestone/8) |
-| Milestone 2 · Outreach | After publishing v0.1.0: video (#69), topics (#67), English README (#62), sample repo (#76), article in Spanish (#161) and in English (#68), comparisons (#70). | [Milestone 2](https://github.com/innobytestech/bflow/milestone/6) |
+| Pending | Enhancements left out of the first releases: yellow flags in walkthrough (#154) and PR metrics (#74). | [Pending](https://github.com/innobytestech/bflow/milestone/8) |
+| Milestone 2 · Outreach | After publishing: video (#69), topics (#67), English README (#62), sample repo (#76), article in Spanish (#161) and in English (#68), comparisons (#70). | [Milestone 2](https://github.com/innobytestech/bflow/milestone/6) |
 | Milestone 3 · Post-launch | In no fixed order: repo memory (#156, decided with usage data), stability policy (#72), and full English bflow (#191, when non-Spanish speaking users arrive). Linear (#73) and Codex (#75) adapters are open for anyone wanting to contribute. | [Milestone 3](https://github.com/innobytestech/bflow/milestone/7) |
 | 1.0 | Stable command API. | No milestone yet |
 

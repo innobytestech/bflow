@@ -9,7 +9,10 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
+	"time"
 
 	"innobytes.tech/bflow/internal/config"
 	"innobytes.tech/bflow/internal/engine"
@@ -26,6 +29,22 @@ func (m *multi) Set(v string) error { *m = append(*m, v); return nil }
 
 var looksLikeID = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*-\d+$`)
 
+// lanesHint es el sufijo con los carriles configurados; vacío si no se conocen.
+func lanesHint(lanes []string) string {
+	if len(lanes) == 0 {
+		return ""
+	}
+	return " (carriles: " + strings.Join(lanes, ", ") + ")"
+}
+
+// lanesHintFor lee los carriles de la config; sin config válida no sugiere ninguno.
+func lanesHintFor(c *Ctx) string {
+	if e, err := engineFor(c); err == nil {
+		return lanesHint(e.LaneNames())
+	}
+	return ""
+}
+
 // engineFor construye el engine del repo actual.
 func engineFor(c *Ctx) (*engine.Engine, error) {
 	if c.Build == nil {
@@ -41,9 +60,14 @@ func engineFor(c *Ctx) (*engine.Engine, error) {
 // resolveID toma el ID de los argumentos o, si no hay, la tarea activa.
 func resolveID(ctx context.Context, e *engine.Engine, args []string) (string, []string, error) {
 	if len(args) > 0 && looksLikeID.MatchString(args[0]) {
-		return strings.ToUpper(args[0]), args[1:], nil
+		id := strings.ToUpper(args[0])
+		e.UseTask(id)
+		return id, args[1:], nil
 	}
 	id, err := e.Active(ctx)
+	if err == nil {
+		e.UseTask(id)
+	}
 	return id, args, err
 }
 
@@ -97,10 +121,30 @@ func flowCommand(run func(ctx context.Context, e *engine.Engine, id string, c *C
 		}
 		o, err := run(ctx, e, id, c, rest)
 		if err != nil {
-			return fail(err)
+			return withWarnings(fail(err), o.Warnings)
 		}
-		return outcomeEnvelope(o, c.Env.Loc)
+		return tagTask(e, outcomeEnvelope(o, c.Env.Loc), id)
 	}
+}
+
+// withWarnings conserva en un rechazo los avisos que ya hizo la operación (rutas movidas).
+func withWarnings(env output.Envelope, w []string) output.Envelope {
+	if len(w) == 0 {
+		return env
+	}
+	env.Data["warnings"] = w
+	for _, l := range w {
+		env.Text += "\n  aviso: " + l
+	}
+	return env
+}
+
+// tagTask marca el texto de una tarea con su [ID] cuando hay 2+ en curso.
+func tagTask(e *engine.Engine, env output.Envelope, id string) output.Envelope {
+	if e.OpenCount() >= 2 {
+		env.Tag = id
+	}
+	return env
 }
 
 // afterStart hace lo que sigue a un start correcto: recordar el repo y abrir el panel.
@@ -118,7 +162,7 @@ func afterStart(c *Ctx, e *engine.Engine, o *engine.Outcome) {
 func str(fs *flag.FlagSet, name string) string { return fs.Lookup(name).Value.String() }
 
 func init() {
-	Register(&Command{Name: "start", Summary: "empieza una tarea en un carril: start <ID> --lane full|light|hotfix [--slug s] [--fixes ID]",
+	Register(&Command{Name: "start", Summary: "empieza una tarea en un carril: start <ID> --lane <carril> [--slug s] [--fixes ID]",
 		Setup: func(fs *flag.FlagSet) {
 			fs.String("lane", "", "carril")
 			fs.String("slug", "", "slug para rama y carpeta del spec")
@@ -127,11 +171,11 @@ func init() {
 		Run: func(c *Ctx) output.Envelope {
 			loc := envLoc(c.Env)
 			if len(c.Args) == 0 {
-				return output.FailLoc(loc, "usage", errors.New(loc.T("cli.usage_start")))
+				return output.FailLoc(loc, "usage", errors.New(loc.T("cli.usage_start")+lanesHintFor(c)))
 			}
 			lane := str(c.Flags, "lane")
 			if lane == "" {
-				return output.FailLoc(loc, "usage", errors.New(loc.T("cli.missing_lane")))
+				return output.FailLoc(loc, "usage", errors.New(loc.T("cli.missing_lane")+lanesHintFor(c)))
 			}
 			return flowCommand(func(ctx context.Context, e *engine.Engine, id string, c *Ctx, _ []string) (engine.Outcome, error) {
 				o, err := e.Start(ctx, id, flow.Lane(lane), str(c.Flags, "slug"), str(c.Flags, "fixes"))
@@ -142,7 +186,7 @@ func init() {
 			})(c)
 		}})
 
-	Register(&Command{Name: "new", Summary: "crea una tarea y la arranca: new --lane full|light|hotfix --title \"t\" [--file idea.md] [--slug s]",
+	Register(&Command{Name: "new", Summary: "crea una tarea y la arranca: new --lane <carril> --title \"t\" [--file idea.md] [--slug s]",
 		Setup: func(fs *flag.FlagSet) {
 			fs.String("lane", "", "carril")
 			fs.String("title", "", "título de la tarea")
@@ -153,7 +197,7 @@ func init() {
 			loc := envLoc(c.Env)
 			lane, title := strings.TrimSpace(str(c.Flags, "lane")), strings.TrimSpace(str(c.Flags, "title"))
 			if lane == "" || title == "" {
-				return output.FailLoc(loc, "usage", errors.New(loc.T("cli.usage_new")))
+				return output.FailLoc(loc, "usage", errors.New(loc.T("cli.usage_new")+lanesHintFor(c)))
 			}
 			e, err := engineFor(c)
 			if err != nil {
@@ -212,7 +256,7 @@ func init() {
 			fs.String("note", "", "decisión libre o comentario")
 			fs.Bool("manual", false, "decision: la hace la sesión principal (bloquea hasta unblock --note)")
 			fs.String("file", "", "archivo adjunto (discovery completo)")
-			fs.Bool("stdin", false, "el discovery completo llega por stdin (solo gate discovery)")
+			fs.Bool("stdin", false, "el discovery o el plan llega por stdin (solo gates discovery y plan)")
 		},
 		Run: flowCommand(func(ctx context.Context, e *engine.Engine, id string, c *Ctx, _ []string) (engine.Outcome, error) {
 			o := engine.ApproveOpts{Gate: str(c.Flags, "gate"), Note: str(c.Flags, "note"), Manual: str(c.Flags, "manual") == "true"}
@@ -222,7 +266,7 @@ func init() {
 				if str(c.Flags, "file") != "" {
 					return engine.Outcome{}, &flow.Rejection{Code: "usage", Reason: loc.T("cli.approve_stdin_or_file")}
 				}
-				if g := o.Gate; g != "" && g != "discovery" {
+				if g := o.Gate; g != "" && g != "discovery" && g != "plan" {
 					return engine.Outcome{}, &flow.Rejection{Code: "bad_attachment", Reason: loc.T("cli.approve_stdin_discovery_only")}
 				}
 				const limit = 64 << 10
@@ -312,11 +356,16 @@ func init() {
 			if err != nil {
 				return output.Fail("config", err)
 			}
+			multi := e.OpenCount() >= 2 // antes del drop: después ya no cuenta la retirada
 			o, err := e.Drop(context.Background(), c.Args[0], str(c.Flags, "note"))
 			if err != nil {
 				return fail(err)
 			}
-			return outcomeEnvelope(o, c.Env.Loc)
+			env := outcomeEnvelope(o, c.Env.Loc)
+			if multi {
+				env.Tag = strings.ToUpper(c.Args[0])
+			}
+			return env
 		}})
 
 	Register(&Command{Name: "unblock", Summary: "desbloquea la tarea y vuelve a su fase: unblock [ID] [--note t] [--no-changelog] (la nota llega al agente; --no-changelog exime del changelog)",
@@ -328,9 +377,10 @@ func init() {
 			return e.Unblock(ctx, id, str(c.Flags, "note"), str(c.Flags, "no-changelog") == "true")
 		})})
 
-	Register(&Command{Name: "freeze", Summary: "vuelve a congelar las pruebas del contrato tal como están, o con --allow deja cambiar una una vez (solo una persona): freeze [ID] [--allow <archivo>]",
+	Register(&Command{Name: "freeze", Summary: "vuelve a congelar las pruebas del contrato tal como están, o con --allow deja cambiar una una vez (solo una persona): freeze [ID] [--allow <archivo>]... [--choice n]",
 		Setup: func(fs *flag.FlagSet) {
-			fs.String("allow", "", "prueba congelada que el implementer puede cambiar una vez")
+			fs.Var(&multi{}, "allow", "prueba congelada que el implementer puede cambiar una vez (repetible)")
+			fs.Int("choice", 0, "opción de la gate decision que pidió los archivos")
 		},
 		Run: func(c *Ctx) output.Envelope {
 			ctx := context.Background()
@@ -343,12 +393,25 @@ func init() {
 				return fail(err)
 			}
 			loc := envLoc(c.Env)
-			if f := str(c.Flags, "allow"); f != "" {
-				if err := e.AllowFrozen(id, f); err != nil {
+			choice, _ := strconv.Atoi(str(c.Flags, "choice"))
+			if files := *(c.Flags.Lookup("allow").Value.(*multi)); len(files) > 0 {
+				o, err := e.Allow(ctx, id, engine.AllowOpts{Files: files, Choice: choice})
+				if err != nil {
+					switch {
+					case errors.Is(err, engine.ErrNotFrozen):
+						return output.Rejected("not_frozen", err.Error())
+					case errors.Is(err, engine.ErrAllowNotInOption):
+						return output.Rejected("allow_not_in_option", err.Error())
+					case errors.Is(err, engine.ErrAllowAmbiguous):
+						return output.Rejected("allow_ambiguous", err.Error())
+					case errors.Is(err, engine.ErrChoiceWithoutDecision), errors.Is(err, engine.ErrAllowNoFiles):
+						return output.Fail("usage", err)
+					}
 					return fail(err)
 				}
-				env := output.OK("freeze_allowed", map[string]any{"id": id, "file": f}, nil)
-				env.Text = loc.T("cli.freeze_allowed", id, f)
+				env := outcomeEnvelope(o, c.Env.Loc)
+				env.Code = "freeze_allowed"
+				env.Data["files"] = normalizeFiles(files)
 				return env
 			}
 			n, err := e.Refreeze(id)
@@ -364,13 +427,23 @@ func init() {
 		Setup: func(fs *flag.FlagSet) { fs.Bool("brief", false, "resumen de pocas líneas (hooks)") },
 		Run:   runStatus})
 
-	Register(&Command{Name: "show", Summary: "muestra un artefacto: show [ID] task|brief|spec|contract|review-map|questions|decisions|discovery|check|scout [--section s]",
+	Register(&Command{Name: "show", Summary: "muestra un artefacto: show memory|[ID] task|brief|spec|contract|review-map|questions|decisions|discovery|check|scout [--section s]",
 		Setup: func(fs *flag.FlagSet) { fs.String("section", "", "sección del spec") },
 		Run: func(c *Ctx) output.Envelope {
 			ctx := context.Background()
 			e, err := engineFor(c)
 			if err != nil {
 				return output.Fail("config", err)
+			}
+			if len(c.Args) > 0 && c.Args[0] == "memory" {
+				section := str(c.Flags, "section")
+				text, n, err := e.Memory(ctx, section)
+				if err != nil {
+					return output.Fail("not_found", err)
+				}
+				env := output.OK("shown", map[string]any{"what": "memory", "section": section, "lines": n, "content": text}, nil)
+				env.Text = strings.TrimRight(text, "\n")
+				return env
 			}
 			id, rest, err := resolveID(ctx, e, c.Args)
 			if err != nil {
@@ -474,7 +547,7 @@ func runStatus(c *Ctx) output.Envelope {
 		if err != nil {
 			return fail(err)
 		}
-		return viewEnvelope(v, brief, c.Env.Loc)
+		return tagTask(e, viewEnvelope(v, brief, c.Env.Loc), v.ID)
 	}
 	views, err := e.Views(ctx)
 	if err != nil {
@@ -483,15 +556,15 @@ func runStatus(c *Ctx) output.Envelope {
 	if id, err := e.Active(ctx); err == nil {
 		for _, v := range views {
 			if v.ID == id {
-				return viewEnvelope(v, brief, c.Env.Loc)
+				return tagTask(e, viewEnvelope(v, brief, c.Env.Loc), v.ID)
 			}
 		}
 	}
 	var lines []string
 	for _, v := range views {
 		l := fmt.Sprintf("%s · %s", v.ID, v.Phase)
-		if v.Gate != "" {
-			l += " · gate " + v.Gate
+		if w, ok := waitingFor(v); ok {
+			l += " · espera " + w.Gate + w.age(time.Now(), " hace ")
 		}
 		if !brief {
 			l += " · " + v.Title
@@ -509,6 +582,13 @@ func runStatus(c *Ctx) output.Envelope {
 		if !brief {
 			env.Text += "\n" + strings.TrimRight(renderNext(next, c.Env.Loc), "\n")
 		}
+		return env
+	}
+	if len(views) >= 2 {
+		now := time.Now()
+		next := engine.SessionsNext(views, now)
+		env := output.OK("status_list", map[string]any{"tasks": views}, &next)
+		env.Text = strings.TrimRight(renderSessions(views, bannerFor(c), now), "\n")
 		return env
 	}
 	env := output.OK("status_list", map[string]any{"tasks": views}, nil)
@@ -624,26 +704,27 @@ func init() {
 			}
 			env := output.OK("panel", map[string]any{"items": rep.Items, "more": rep.More, "closed": rep.Closed,
 				"closed_outside": rep.ClosedOutside, "reminded": rep.Reminded, "warnings": rep.Warnings}, nil)
-			env.Text = renderPanel(rep, envLoc(c.Env))
+			env.Text = renderPanel(rep, bannerFor(c), envLoc(c.Env))
 			return env
 		}})
 }
 
-func renderPanel(rep engine.PanelReport, locs ...*i18n.Localizer) string {
+func renderPanel(rep engine.PanelReport, m bannerMode, locs ...*i18n.Localizer) string {
 	loc := i18n.DefaultLocalizer()
 	if len(locs) > 0 && locs[0] != nil {
 		loc = locs[0]
 	}
 	var b strings.Builder
+	closed := paint(m, cDone, loc.T("cli.panel_closed_word"))
 	for _, id := range rep.Closed {
-		b.WriteString(loc.T("cli.panel_closed_pr", id) + "\n")
+		b.WriteString(loc.T("cli.panel_closed_pr", paintTask(m, id), closed) + "\n")
 	}
 	for _, c := range rep.ClosedOutside {
 		why := loc.T("cli.panel_closed_outside_tracker")
 		if c.Reason == "pr" {
 			why = loc.T("cli.panel_closed_outside_pr", c.PR)
 		}
-		b.WriteString(loc.T("cli.panel_closed_outside", c.ID, why) + "\n")
+		b.WriteString(loc.T("cli.panel_closed_outside", paintTask(m, c.ID), closed, why) + "\n")
 	}
 	if len(rep.Items) == 0 {
 		b.WriteString(loc.T("cli.panel_no_commitments") + "\n")
@@ -651,15 +732,18 @@ func renderPanel(rep engine.PanelReport, locs ...*i18n.Localizer) string {
 		b.WriteString(loc.T("cli.panel_commitments", len(rep.Items)+rep.More) + "\n")
 	}
 	for _, it := range rep.Items {
-		mark := "🟡"
-		if it.SLA || it.Overdue {
-			mark = "🔴"
+		mark := paint(m, cHuman, "ESPERA")
+		switch {
+		case it.Overdue:
+			mark = paint(m, "1;31", "VENCIDA")
+		case it.SLA:
+			mark = paint(m, "1;31", "SLA")
 		}
 		title := it.Title
 		if len([]rune(title)) > 40 {
 			title = string([]rune(title)[:39]) + "…"
 		}
-		l := fmt.Sprintf("%s %s %s · %s", mark, it.ID, title, it.Phase)
+		l := fmt.Sprintf("%s %s %s · %s", mark, paintTask(m, it.ID), title, it.Phase)
 		if it.Gate != "" {
 			l += loc.T("cli.panel_waiting_gate", it.Gate, it.Hours)
 		}
@@ -680,4 +764,29 @@ func renderPanel(rep engine.PanelReport, locs ...*i18n.Localizer) string {
 		b.WriteString(loc.T("cli.panel_warning", w) + "\n")
 	}
 	return strings.TrimRight(b.String(), "\n")
+}
+
+// normalizeFiles deja las rutas con barras y sin repetidos, como las guarda el freeze.
+func normalizeFiles(files []string) []string {
+	var out []string
+	for _, f := range files {
+		f = filepath.ToSlash(filepath.Clean(strings.ReplaceAll(f, `\`, "/")))
+		if !slices.Contains(out, f) {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// renderSessions arma la tabla de tareas en curso de `bflow status` sin ID.
+func renderSessions(views []engine.View, m bannerMode, now time.Time) string {
+	return engine.SessionsTable(views, now, engine.SessionsPaint{
+		ID: func(id string) string { return paintTask(m, id) },
+		Turn: func(human bool, text string) string {
+			if human {
+				return paint(m, cHuman, text)
+			}
+			return paint(m, cAgent, text)
+		},
+	})
 }

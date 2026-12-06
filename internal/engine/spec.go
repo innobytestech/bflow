@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode"
 
+	"innobytes.tech/bflow/internal/flow"
 	"innobytes.tech/bflow/internal/i18n"
 	"innobytes.tech/bflow/internal/store"
 )
@@ -96,6 +97,13 @@ func (e *Engine) Show(ctx context.Context, id, what, section string) (string, er
 			return string(b), err
 		}
 		return e.specSection(rec, section)
+	}
+	if what == "plan" {
+		b, err := os.ReadFile(filepath.Join(e.Cfg.Root, filepath.FromSlash(flow.PlanPath(id, rec.Flow.Slug))))
+		if errors.Is(err, os.ErrNotExist) {
+			return "", fmt.Errorf("%s todavía no tiene plan", id)
+		}
+		return string(b), err
 	}
 	if what == "discovery" {
 		if body, err := e.specSection(rec, "discovery"); err == nil && body != "" {

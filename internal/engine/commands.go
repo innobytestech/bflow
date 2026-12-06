@@ -72,6 +72,31 @@ type ApproveOpts struct {
 	Attachment string // discovery completo
 }
 
+// writePlan guarda el plan en la ruta versionada antes de aplicar el approve,
+// para que la creación de la rama lo lleve junto con los demás documentos. Devuelve cómo
+// deshacerlo si el approve falla: borra el archivo nuevo o repone el anterior.
+func (e *Engine) writePlan(id, text string) (func(), error) {
+	rec, err := e.Store.Load(id)
+	if err != nil {
+		return nil, err
+	}
+	abs := filepath.Join(e.Cfg.Root, filepath.FromSlash(flow.PlanPath(id, rec.Flow.Slug)))
+	prev, readErr := os.ReadFile(abs)
+	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
+		return nil, fmt.Errorf("no se pudo guardar el plan: %w", err)
+	}
+	if err := store.WriteAtomic(abs, []byte(text)); err != nil {
+		return nil, fmt.Errorf("no se pudo guardar el plan: %w", err)
+	}
+	return func() {
+		if readErr != nil {
+			_ = os.Remove(abs)
+			return
+		}
+		_ = store.WriteAtomic(abs, prev)
+	}, nil
+}
+
 // Approve aprueba el gate pendiente.
 func (e *Engine) Approve(ctx context.Context, id string, o ApproveOpts) (Outcome, error) {
 	if o.Gate == string(flow.GateBudget) {
@@ -81,6 +106,13 @@ func (e *Engine) Approve(ctx context.Context, id string, o ApproveOpts) (Outcome
 	if rec, err := e.Store.Load(id); err == nil {
 		pending = rec.Flow.Gate
 	}
+	if pending != nil && pending.Name == flow.GateHandoff && strings.TrimSpace(o.Note) != "" {
+		if rec, err := e.Store.Load(id); err == nil {
+			if err := staleHandoff(e, rec, pending); err != nil {
+				return Outcome{ID: id}, err
+			}
+		}
+	}
 	ev := flow.Event{Kind: flow.EvApprove, Gate: flow.Gate(o.Gate), Choice: o.Choice, Note: o.Note, Manual: o.Manual, Attachment: o.Attachment}
 	if pending != nil && pending.Name == flow.GateSplit && (o.Gate == "" || o.Gate == string(flow.GateSplit)) {
 		children, err := e.createChildren(ctx, id)
@@ -89,8 +121,16 @@ func (e *Engine) Approve(ctx context.Context, id string, o ApproveOpts) (Outcome
 		}
 		ev.Children = children
 	}
+	restore := func() {}
+	if pending != nil && pending.Name == flow.GatePlan && strings.TrimSpace(o.Attachment) != "" {
+		var err error
+		if restore, err = e.writePlan(id, o.Attachment); err != nil {
+			return Outcome{ID: id}, err
+		}
+	}
 	out, err := e.apply(ctx, id, ev, "")
 	if err != nil {
+		restore()
 		return out, err
 	}
 	if pending != nil && pending.Name == flow.GateDiscovery && strings.TrimSpace(o.Attachment) != "" {
@@ -122,7 +162,10 @@ func (e *Engine) Approve(ctx context.Context, id string, o ApproveOpts) (Outcome
 			out.Warnings = append(out.Warnings, e.loc().T("engine.commands.decisions_write_failed", err.Error()))
 		}
 	}
-	if pending != nil && pending.Name != flow.GateDecision && pending.Name != flow.GateQuestions && strings.TrimSpace(o.Note) != "" {
+	if pending != nil && pending.Name == flow.GateHandoff {
+		e.closeHandoff(id, "", "hecha", o.Note, &out)
+	}
+	if pending != nil && pending.Name != flow.GateDecision && pending.Name != flow.GateQuestions && pending.Name != flow.GateHandoff && strings.TrimSpace(o.Note) != "" {
 		line := fmt.Sprintf("- %s · gate %s: %s (%s)\n", e.now().Format("2006-01-02"), pending.Name, oneLine(o.Note), e.User)
 		if err := e.appendFile(id, "decisions.md", "# Decisiones en vuelo\n\n", line); err != nil {
 			out.Warnings = append(out.Warnings, e.loc().T("engine.commands.decisions_write_failed", err.Error()))
@@ -144,7 +187,40 @@ func (e *Engine) Reject(ctx context.Context, id string, o RejectOpts) (Outcome, 
 	if o.Gate == string(flow.GateBudget) {
 		return e.rejectBudget(id, o.Note)
 	}
-	return e.apply(ctx, id, flow.Event{Kind: flow.EvReject, Gate: flow.Gate(o.Gate), To: flow.Phase(o.To), Note: o.Note}, "")
+	var pending *flow.PendingGate
+	if rec, err := e.Store.Load(id); err == nil {
+		pending = rec.Flow.Gate
+		if pending != nil && pending.Name == flow.GateHandoff && o.To == string(flow.Quality) && strings.TrimSpace(o.Note) != "" {
+			if err := staleHandoff(e, rec, pending); err != nil {
+				return Outcome{ID: id}, err
+			}
+		}
+	}
+	out, err := e.apply(ctx, id, flow.Event{Kind: flow.EvReject, Gate: flow.Gate(o.Gate), To: flow.Phase(o.To), Note: o.Note}, "")
+	if err != nil || pending == nil || pending.Name != flow.GateHandoff {
+		return out, err
+	}
+	if o.To == string(flow.Quality) {
+		e.closeHandoff(id, " (descartada)", "descartada", o.Note, &out)
+	} else {
+		e.closeHandoff(id, "", "relanzar implementer", o.Note, &out)
+	}
+	return out, nil
+}
+
+// Un fallo al escribir los archivos no revierte la transición.
+func (e *Engine) closeHandoff(id, suffix, what, note string, out *Outcome) {
+	if what != "relanzar implementer" {
+		if rec, err := e.Store.Load(id); err == nil {
+			if _, err := e.markHandoff(rec, suffix); err != nil {
+				out.Warnings = append(out.Warnings, "no se pudo marcar la spec: "+err.Error())
+			}
+		}
+	}
+	line := fmt.Sprintf("- %s · gate handoff: %s: %s (%s)\n", e.now().Format("2006-01-02"), what, oneLine(note), e.User)
+	if err := e.appendFile(id, "decisions.md", "# Decisiones en vuelo\n\n", line); err != nil {
+		out.Warnings = append(out.Warnings, "no se pudo guardar decisions.md: "+err.Error())
+	}
 }
 
 // ScoutMaxLines es el tope de líneas del reporte del scout.
@@ -187,9 +263,22 @@ func (e *Engine) Report(ctx context.Context, id string, o ReportOpts) (Outcome, 
 		if n := strings.Count(strings.TrimRight(c, "\n"), "\n") + 1; n > ScoutMaxLines {
 			return Outcome{ID: id}, &flow.Rejection{Code: "scout_too_long", Reason: e.loc().T("engine.commands.scout_too_long", n, ScoutMaxLines)}
 		}
-		after = func() error { return e.Store.WriteFile(id, "reports/scout.md", []byte(c)) }
+		after = func() error {
+			if err := e.Store.WriteFile(id, "reports/scout.md", []byte(c)); err != nil {
+				return err
+			}
+			// Es una medición: si no se puede armar la memoria cuenta como 0 y no rechaza.
+			_, n, _ := e.Memory(ctx, "")
+			_ = e.Store.Append(store.Entry{TS: e.now(), ID: id, Event: "scout_memory", Agent: flow.ScoutAgent, By: e.User, Data: map[string]any{"lines": n}})
+			return nil
+		}
+	}
+	var rescued []string
+	if rec, lerr := e.Store.Load(id); lerr == nil {
+		rescued = e.rescueArtifacts(rec)
 	}
 	out, err := e.applyWith(ctx, id, ev, "", after)
+	out.Warnings = append(rescued, out.Warnings...)
 	if err == nil && o.File != "" {
 		_ = e.Store.Append(store.Entry{TS: e.now(), ID: id, Event: "report_file", Agent: o.Agent, By: e.User, Data: map[string]any{"file": o.File}})
 	}
@@ -224,6 +313,7 @@ func (e *Engine) Drop(ctx context.Context, id, note string) (Outcome, error) {
 	if pr := out.Record.PR; pr != nil && !pr.Merged {
 		out.Warnings = append(out.Warnings, e.loc().T("engine.commands.pr_still_open", pr.URL))
 	}
+	out.Warnings = append(out.Warnings, e.dropWorktree(ctx, *out.Record)...)
 	return out, nil
 }
 
@@ -231,12 +321,14 @@ func (e *Engine) Drop(ctx context.Context, id, note string) (Outcome, error) {
 func (e *Engine) Merged(ctx context.Context, id string) (Outcome, error) {
 	out, err := e.apply(ctx, id, flow.Event{Kind: flow.EvMerged}, "")
 	if err == nil {
-		_, _ = e.Store.Update(id, func(r *store.Record, _ bool) error {
+		if rec, err := e.Store.Update(id, func(r *store.Record, _ bool) error {
 			if r.PR != nil {
 				r.PR.Merged = true
 			}
 			return nil
-		})
+		}); err == nil {
+			out.Warnings = append(out.Warnings, e.dropWorktree(ctx, rec)...)
+		}
 	}
 	return out, err
 }
@@ -256,6 +348,12 @@ type View struct {
 	Blocked string     `json:"blocked,omitempty"`
 	Pending int        `json:"pending,omitempty"`
 	Started bool       `json:"started,omitempty"`
+	// Turn es de quién es el siguiente paso ("human" o "agent"), Waiting qué se
+	// espera y WaitingSince desde cuándo; Worktree, la carpeta de la tarea.
+	Turn         string     `json:"turn,omitempty"`
+	Waiting      string     `json:"waiting,omitempty"`
+	WaitingSince *time.Time `json:"waiting_since,omitempty"`
+	Worktree     string     `json:"worktree,omitempty"`
 	// Estado en el tracker de una tarea que bflow todavía no empezó.
 	TrackerState string      `json:"tracker_state,omitempty"`
 	TrackerPhase flow.Phase  `json:"tracker_phase,omitempty"`
@@ -305,6 +403,12 @@ func (e *Engine) view(rec store.Record) View {
 	if rec.Flow.Block != nil {
 		v.Blocked = rec.Flow.Block.Reason
 		v.BlockedFrom = rec.Flow.Block.From
+	}
+	v.Worktree = rec.Worktree
+	var since time.Time
+	v.Turn, v.Waiting, since = waitingFor(v)
+	if !since.IsZero() {
+		v.WaitingSince = &since
 	}
 	return v
 }
