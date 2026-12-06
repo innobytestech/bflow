@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"innobytes.tech/bflow/internal/flow"
+	"innobytes.tech/bflow/internal/i18n"
 	"innobytes.tech/bflow/internal/store"
 	"innobytes.tech/bflow/internal/tracker"
 	"innobytes.tech/bflow/internal/vcs"
@@ -337,12 +338,27 @@ func (e *Engine) checkMerged(ctx context.Context, rec store.Record) (bool, strin
 
 // remind publica en el tracker los avisos de SLA y vencimiento, una sola vez.
 func (e *Engine) remind(ctx context.Context, it PanelItem, since time.Time, rep *PanelReport) []string {
-	var want []string
+	type notice struct {
+		text string
+		alts []string
+	}
+	variants := func(key string, args ...any) notice {
+		n := notice{text: e.loc().T(key, args...)}
+		if b := i18n.DefaultBundle(); b != nil {
+			for _, lang := range i18n.Supported {
+				n.alts = append(n.alts, b.New(lang).T(key, args...))
+			}
+		} else {
+			n.alts = []string{n.text}
+		}
+		return n
+	}
+	var want []notice
 	if it.SLA {
-		want = append(want, e.loc().T("engine.panel.sla_waiting", it.Gate, since.Format("2006-01-02 15:04")))
+		want = append(want, variants("engine.panel.sla_waiting", it.Gate, since.Format("2006-01-02 15:04")))
 	}
 	if it.Overdue {
-		want = append(want, e.loc().T("engine.panel.overdue", it.Due))
+		want = append(want, variants("engine.panel.overdue", it.Due))
 	}
 	if len(want) == 0 {
 		return nil
@@ -356,19 +372,24 @@ func (e *Engine) remind(ctx context.Context, it PanelItem, since time.Time, rep 
 	for _, w := range want {
 		dup := false
 		for _, c := range existing {
-			if strings.Contains(c.Body, w) {
-				dup = true
+			for _, alt := range w.alts {
+				if strings.Contains(c.Body, alt) {
+					dup = true
+					break
+				}
+			}
+			if dup {
 				break
 			}
 		}
 		if dup {
 			continue
 		}
-		if err := e.Tracker.Comment(ctx, it.ID, w); err != nil {
+		if err := e.Tracker.Comment(ctx, it.ID, w.text); err != nil {
 			rep.Warnings = append(rep.Warnings, it.ID+": "+err.Error())
 			continue
 		}
-		posted = append(posted, it.ID+": "+w)
+		posted = append(posted, it.ID+": "+w.text)
 	}
 	return posted
 }

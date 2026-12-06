@@ -42,7 +42,7 @@ Participar en este proyecto implica aceptar el [código de conducta](CODE_OF_CON
 
 ## Documentación bilingüe
 
-El inglés es el idioma principal y la fuente de verdad; el español se mantiene como idioma secundario con soporte completo en el mismo PR. Los archivos viven en carpetas por idioma:
+El español es la fuente de verdad; el inglés la sigue en el mismo PR. Los archivos viven en carpetas por idioma:
 
 | Español | English |
 |---|---|

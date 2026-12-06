@@ -576,11 +576,13 @@ func runStatus(c *Ctx) output.Envelope {
 		text = envLoc(c.Env).T("cli.tasks_in_progress_pick", len(lines), strings.Join(lines, "\n  "))
 	}
 	if len(views) == 0 {
-		next := flow.IntakeNext(e.Cfg.Flow.Core())
+		fc := e.Cfg.Flow.Core()
+		fc.Loc = envLoc(c.Env)
+		next := flow.IntakeNext(fc)
 		env := output.OK("status_list", map[string]any{"tasks": views}, &next)
 		env.Text = text
 		if !brief {
-			env.Text += "\n" + strings.TrimRight(renderNext(next, c.Env.Loc), "\n")
+			env.Text += "\n" + strings.TrimRight(renderNext(next, envLoc(c.Env)), "\n")
 		}
 		return env
 	}

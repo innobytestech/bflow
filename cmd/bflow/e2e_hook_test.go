@@ -214,3 +214,26 @@ func TestSessionStartTraeNext(t *testing.T) {
 		t.Errorf("última línea: %q", lines[len(lines)-1])
 	}
 }
+
+func TestLegacyRepoStaysSpanishWithEmptyLangEnv(t *testing.T) {
+	for _, k := range []string{"BFLOW_LANG", "LC_ALL", "LC_MESSAGES", "LANG"} {
+		t.Setenv(k, "")
+	}
+	r, _ := gitRepo(t, "vcs: { base_branch: dev }\n")
+	cmd := exec.Command(binary, "help")
+	cmd.Dir = r.dir
+	out, err := cmd.CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "uso: bflow <comando>") {
+		t.Errorf("help en repo legacy debe ir en español (%v): %q", err, out)
+	}
+	stCmd := exec.Command(binary, "status")
+	stCmd.Dir = r.dir
+	stOut, err := stCmd.CombinedOutput()
+	if err != nil || !strings.Contains(string(stOut), "¿Creamos una tarea nueva") {
+		t.Errorf("status intake en repo legacy debe ir en español (%v): %q", err, stOut)
+	}
+	_, errOut, code := r.hook(preToolUse(r.dir, "Bash", map[string]any{"command": "git reset --hard"}), "guard")
+	if code != 2 || !strings.Contains(errOut, "descarta trabajo sin forma de recuperarlo") {
+		t.Errorf("guard en repo legacy debe ir en español: code=%d %q", code, errOut)
+	}
+}

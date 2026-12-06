@@ -140,18 +140,18 @@ func (l *Localizer) Lang() string { return l.lang }
 // subsequent checks or to the default language ("en").
 func DetectLang(cfgLang string) string {
 	if cfgLang != "" {
-		if norm := normalize(cfgLang); slices.Contains(Supported, norm) {
+		if norm := Normalize(cfgLang); slices.Contains(Supported, norm) {
 			return norm
 		}
 	}
 	if v := os.Getenv("BFLOW_LANG"); v != "" {
-		if norm := normalize(v); slices.Contains(Supported, norm) {
+		if norm := Normalize(v); slices.Contains(Supported, norm) {
 			return norm
 		}
 	}
-	for _, k := range []string{"LC_MESSAGES", "LC_ALL", "LANG"} {
+	for _, k := range []string{"LC_ALL", "LC_MESSAGES", "LANG"} {
 		if v := os.Getenv(k); v != "" {
-			if norm := normalize(v); slices.Contains(Supported, norm) {
+			if norm := Normalize(v); slices.Contains(Supported, norm) {
 				return norm
 			}
 		}
@@ -159,22 +159,23 @@ func DetectLang(cfgLang string) string {
 	return Default
 }
 
-// DetectLangForRepo resuelve el idioma de un repo. Con bflow.yaml y sin
-// ui.lang conserva Legacy aunque el locale del sistema diga otra cosa: ese
-// repo viene de antes de i18n. BFLOW_LANG (elección explícita) sigue mandando.
+// DetectLangForRepo resuelve el idioma de un repo. BFLOW_LANG (elección explícita)
+// manda siempre. Con bflow.yaml y sin ui.lang conserva Legacy aunque el locale
+// del sistema diga otra cosa: ese repo viene de antes de i18n.
 func DetectLangForRepo(cfgLang string, hasRepoConfig bool) string {
-	if cfgLang == "" && hasRepoConfig {
-		if v := os.Getenv("BFLOW_LANG"); v != "" {
-			if norm := normalize(v); slices.Contains(Supported, norm) {
-				return norm
-			}
+	if v := os.Getenv("BFLOW_LANG"); v != "" {
+		if norm := Normalize(v); slices.Contains(Supported, norm) {
+			return norm
 		}
+	}
+	if cfgLang == "" && hasRepoConfig {
 		return Legacy
 	}
 	return DetectLang(cfgLang)
 }
 
-func normalize(tag string) string {
+// Normalize extracts the lowercase language subtag (e.g. "en_US.UTF-8" -> "en").
+func Normalize(tag string) string {
 	tag = strings.TrimSpace(tag)
 	tag = strings.SplitN(tag, ".", 2)[0] // en_US.UTF-8 → en_US
 	tag = strings.SplitN(tag, "_", 2)[0] // en_US → en

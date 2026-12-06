@@ -253,10 +253,10 @@ var (
 	numberedRe = regexp.MustCompile(`^\d+\.\s`)
 
 	// tellRe encuentra las marcas que delatan la opción que hace el código.
-	tellRe        = regexp.MustCompile(`(?i)(?:(?:^|[^\pL\pN_])(?:el código|lo que hace|implementad[oa]s?|implementación|actual(?:mente)?|hoy|correct[oa]s?|recomendad[oa]s?|esperad[oa]s?)(?:$|[^\pL\pN_])|[✓✔✅←])`)
-	codeAnswersRe = regexp.MustCompile(`(?i)^el código responde\s*:`)
-	exitsRe       = regexp.MustCompile(`(?i)(?:^|[^\pL])caminos\s*:(.*)$`)
-	fillerRe      = regexp.MustCompile(`(?i)^(?:ninguno|ninguna|nada|n/?a|-+|\.{3}|…|\?+)$`)
+	tellRe        = regexp.MustCompile(`(?i)(?:(?:^|[^\pL\pN_])(?:el código|lo que hace|implementad[oa]s?|implementación|actual(?:mente)?|hoy|correct[oa]s?|recomendad[oa]s?|esperad[oa]s?|the code|what it does|implemented|implementation|currently|current|today|correct|recommended|expected)(?:$|[^\pL\pN_])|[✓✔✅←])`)
+	codeAnswersRe = regexp.MustCompile(`(?i)^(?:el código responde|code responds|the code answers)\s*:`)
+	exitsRe       = regexp.MustCompile(`(?i)(?:^|[^\pL])(?:caminos|paths)\s*:(.*)$`)
+	fillerRe      = regexp.MustCompile(`(?i)^(?:ninguno|ninguna|nada|none|nothing|n/?a|-+|\.{3}|…|\?+)$`)
 )
 
 // OptionScanner reconoce, línea a línea, las opciones de respuesta de las
@@ -336,7 +336,8 @@ func ParseMap(md string) Map {
 			if qLvl > 0 && lvl <= qLvl {
 				qLvl = 0
 			}
-			if strings.Contains(strings.ToLower(h[2]), "preguntas") {
+			low := strings.ToLower(h[2])
+			if strings.Contains(low, "preguntas") || strings.Contains(low, "questions") {
 				qLvl, scan = lvl, OptionScanner{}
 			}
 			if strings.Contains(h[2], "🔴") {
@@ -547,7 +548,7 @@ func list(ps []string) string {
 	return strings.Join(ps, ", ")
 }
 
-var sinCambioRe = regexp.MustCompile("^\\s*[-*]\\s+`([^`]+)`\\s*:\\s*sin cambio\\s*:\\s*(\\S.*)$")
+var sinCambioRe = regexp.MustCompile("^\\s*[-*]\\s+`([^`]+)`\\s*:\\s*(?:sin cambio|no change)\\s*:\\s*(\\S.*)$")
 
 // DocsPending devuelve las rutas de listed que no están en diff ni constan en
 // docsReport como "- `ruta`: sin cambio: <motivo>" con motivo (R15).

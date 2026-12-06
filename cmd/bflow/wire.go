@@ -19,6 +19,7 @@ import (
 	"innobytes.tech/bflow/internal/cli"
 	"innobytes.tech/bflow/internal/config"
 	"innobytes.tech/bflow/internal/engine"
+	"innobytes.tech/bflow/internal/i18n"
 	"innobytes.tech/bflow/internal/secrets"
 	"innobytes.tech/bflow/internal/store"
 	"innobytes.tech/bflow/internal/tracker"
@@ -43,8 +44,8 @@ func build(dir string) (*engine.Engine, error) {
 		return nil, err
 	}
 	e := &engine.Engine{Cfg: cfg, Store: store.Open(cfg.StateDir()), Tracker: tr, Now: time.Now}
-	if bundle != nil {
-		e.Loc = bundle.New(cfg.Lang())
+	if b := i18n.DefaultBundle(); b != nil {
+		e.Loc = b.New(cfg.Lang())
 	}
 	if h, err := buildHost(cfg, g, sec); err != nil {
 		return nil, err

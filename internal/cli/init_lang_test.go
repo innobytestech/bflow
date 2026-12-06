@@ -15,6 +15,9 @@ import (
 )
 
 func TestInitLanguage(t *testing.T) {
+	for _, k := range []string{"BFLOW_LANG", "LC_ALL", "LC_MESSAGES", "LANG"} {
+		t.Setenv(k, "")
+	}
 	t.Run("default --yes uses en", func(t *testing.T) {
 		env := &Env{
 			Stdout: &bytes.Buffer{},
@@ -186,6 +189,7 @@ func TestInitLanguage(t *testing.T) {
 			Stderr: &bytes.Buffer{},
 			Stdin:  strings.NewReader(""),
 			Dir:    dir,
+			Loc:    i18n.DefaultLocalizer(),
 		}
 		codeEn := Run([]string{"init"}, envEn)
 		if codeEn != 2 {

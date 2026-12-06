@@ -107,7 +107,7 @@ func runStats(c *Ctx) output.Envelope {
 	mv := metrics.CompareModels(log, now)
 	data["models"] = mv
 	if mv.Verdict != "sin_datos" || len(all) > 0 {
-		fmt.Fprintf(&b, "%s\n", renderModelVerdict(mv, bannerFor(c) == bannerColor))
+		fmt.Fprintf(&b, "%s\n", renderModelVerdict(mv, bannerFor(c) == bannerColor, envLoc(c.Env)))
 	}
 	if sc := metrics.ScoutMemory(log, all); sc.WithoutMemory.Tasks+sc.WithMemory.Tasks > 0 {
 		data["scout"] = sc
@@ -550,7 +550,7 @@ func addTokens(e *engine.Engine, id, tool, run string, samples []metrics.Sample,
 
 // modelVerdictLine es la línea sin color del veredicto de modelos (stats y doctor).
 func modelVerdictLine(v metrics.ModelVerdict, locs ...*i18n.Localizer) string {
-	loc := i18n.DefaultBundle().New("es")
+	loc := i18n.DefaultLocalizer()
 	if len(locs) > 0 && locs[0] != nil {
 		loc = locs[0]
 	}
@@ -566,7 +566,7 @@ func modelVerdictLine(v metrics.ModelVerdict, locs ...*i18n.Localizer) string {
 }
 
 func modelCounts(v metrics.ModelVerdict, locs ...*i18n.Localizer) string {
-	loc := i18n.DefaultBundle().New("es")
+	loc := i18n.DefaultLocalizer()
 	if len(locs) > 0 && locs[0] != nil {
 		loc = locs[0]
 	}
@@ -579,22 +579,27 @@ func modelCounts(v metrics.ModelVerdict, locs ...*i18n.Localizer) string {
 
 // renderModelVerdict da la línea (y las de vuelta) del veredicto de modelos. El
 // rojo solo va en "sube" y en las líneas de vuelta, y solo con color.
-func renderModelVerdict(v metrics.ModelVerdict, color bool) string {
+func renderModelVerdict(v metrics.ModelVerdict, color bool, locs ...*i18n.Localizer) string {
+	loc := i18n.DefaultLocalizer()
+	if len(locs) > 0 && locs[0] != nil {
+		loc = locs[0]
+	}
 	red := func(s string) string {
 		if color {
 			return "\x1b[31m" + s + "\x1b[0m"
 		}
 		return s
 	}
+	prefix := loc.T("stats.models_prefix")
 	if v.Verdict != "sube" {
-		return "modelos: " + modelVerdictLine(v)
+		return prefix + modelVerdictLine(v, loc)
 	}
 	var b strings.Builder
-	b.WriteString("modelos: " + red("sube · "+strings.Join(v.Rose, " · ")) + " · " + modelCounts(v))
+	b.WriteString(prefix + red(loc.T("stats.models_rises_prefix")+strings.Join(v.Rose, " · ")) + " · " + modelCounts(v, loc))
 	for _, ch := range v.Changes {
-		b.WriteString("\n" + red(fmt.Sprintf("  %s: %s → volver a %s", ch.Agent, ch.To, ch.From)))
+		b.WriteString("\n" + red(loc.T("stats.models_revert", ch.Agent, ch.To, ch.From)))
 	}
-	b.WriteString("\n  cambia bflow.yaml (agents) y corre bflow render")
+	b.WriteString("\n" + loc.T("stats.models_render_hint"))
 	return b.String()
 }
 

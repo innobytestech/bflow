@@ -3,6 +3,11 @@
     "commit": "",
     "pr": ""
   },
+  "permissions": {
+    "allow": [
+      "Bash(bflow *)"
+    ]
+  },
   "hooks": {
     "SessionStart": [
       {
@@ -94,13 +99,8 @@
       }
     ]
   },
-  "permissions": {
-    "allow": [
-      "Bash(bflow *)"
-    ]
-  },
   "statusLine": {
-    "command": "bflow statusline",
-    "type": "command"
+    "type": "command",
+    "command": "bflow statusline"
   }
 }

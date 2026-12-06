@@ -511,3 +511,20 @@ func TestPublicTouched(t *testing.T) {
 		t.Error("sin patrones no hay rutas públicas")
 	}
 }
+
+func TestParseMapEnglishMarkers(t *testing.T) {
+	md := "# Review-map\n\n## 🔴 Look first\n- `a.go`: logic\n  - paths: a.go:10 error branch\n- `b.go`: empty\n  - paths: none\n\n## Product questions\n- What happens if empty?\n  - Returns 400\n  - Currently implemented as 500\n  code responds: Returns 400 (a.go:10)\n\n## Docs\n- `README.md`\n"
+	m := ParseMap(md)
+	if len(m.RedNoExits) != 1 || !strings.Contains(m.RedNoExits[0], "b.go") {
+		t.Errorf("RedNoExits = %v", m.RedNoExits)
+	}
+	if len(m.QuestionTells) != 1 || !strings.Contains(m.QuestionTells[0], "Currently implemented") {
+		t.Errorf("QuestionTells = %v", m.QuestionTells)
+	}
+	if !m.HasDocs {
+		t.Error("HasDocs should be true")
+	}
+	if pending := DocsPending([]string{"README.md", "CHANGELOG.md"}, nil, "- `README.md`: no change: internal only\n"); !slices.Equal(pending, []string{"CHANGELOG.md"}) {
+		t.Errorf("DocsPending = %v", pending)
+	}
+}

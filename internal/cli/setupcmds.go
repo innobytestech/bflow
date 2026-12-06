@@ -579,7 +579,7 @@ func runDoctor(c *Ctx) output.Envelope {
 	doctorLanes(e.FlowConfig(), cfg.Flow.Lanes, add)
 
 	if cfg.Sources.Repo != "" && cfg.UI.Lang == "" {
-		add("idioma", "warn", loc.T("doctor.ui_lang_missing"), cfg.Sources.Repo, cfg.Lang())
+		add(loc.T("doctor.label_lang"), "warn", loc.T("doctor.ui_lang_missing"), cfg.Sources.Repo, cfg.Lang())
 	}
 
 	if e.Git == nil {

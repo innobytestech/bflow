@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"innobytes.tech/bflow/internal/agents"
+	"innobytes.tech/bflow/internal/config"
 	"innobytes.tech/bflow/internal/engine"
 	"innobytes.tech/bflow/internal/eval"
 	"innobytes.tech/bflow/internal/guard"
@@ -137,6 +138,15 @@ func Run(args []string, env *Env) int {
 // dispatch resuelve y corre un comando sin escribir su salida: Run la escribe y
 // setup la lee para encadenar comandos.
 func dispatch(env *Env, asJSON bool, rest []string) output.Envelope {
+	if env != nil && env.Loc == nil {
+		lang := i18n.DetectLang("")
+		if cfg, err := config.Load(env.Dir); err == nil {
+			lang = cfg.Lang()
+		}
+		if b := i18n.DefaultBundle(); b != nil {
+			env.Loc = b.New(lang)
+		}
+	}
 	cmd, params := resolve(rest)
 	if cmd == nil {
 		name := strings.Join(rest, " ")

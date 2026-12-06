@@ -129,7 +129,7 @@ func (e *Engine) productQuestions(id string) (string, error) {
 			continue
 		}
 		low := strings.ToLower(t)
-		if strings.Contains(low, "el código responde") || strings.Contains(low, "the code answers") {
+		if strings.Contains(low, "el código responde") || strings.Contains(low, "code responds") || strings.Contains(low, "the code answers") {
 			scan.Next(l)
 			continue
 		}

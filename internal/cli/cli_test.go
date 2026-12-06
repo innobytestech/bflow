@@ -13,7 +13,7 @@ import (
 func run(t *testing.T, args ...string) (int, string, string) {
 	t.Helper()
 	var out, errb bytes.Buffer
-	code := Run(args, &Env{Stdout: &out, Stderr: &errb, Version: "test"})
+	code := Run(args, &Env{Stdout: &out, Stderr: &errb, Version: "test", Dir: t.TempDir()})
 	return code, out.String(), errb.String()
 }
 
@@ -84,7 +84,7 @@ func TestHelpLocalizationSpanish(t *testing.T) {
 func TestUnknownCommandLocalization(t *testing.T) {
 	// English default
 	var outEn, errbEn bytes.Buffer
-	code := Run([]string{"nonexistent"}, &Env{Stdout: &outEn, Stderr: &errbEn, Version: "test"})
+	code := Run([]string{"nonexistent"}, &Env{Stdout: &outEn, Stderr: &errbEn, Version: "test", Dir: t.TempDir()})
 	if code != output.ExitError {
 		t.Errorf("exit=%d, want 1", code)
 	}
