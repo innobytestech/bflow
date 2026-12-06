@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"innobytes.tech/bflow/internal/i18n"
 	"innobytes.tech/bflow/internal/output"
 )
 
@@ -286,7 +287,7 @@ func TestIntakeNext(t *testing.T) {
 	if n.Action != "ask" || n.Gate != "intake" || n.Skill != "intake" {
 		t.Fatalf("next: %+v", n)
 	}
-	if !strings.Contains(n.Question, "¿Creamos una tarea nueva") {
+	if !strings.Contains(n.Question, "¿Creamos una tarea nueva") && !strings.Contains(n.Question, "Create a new task") {
 		t.Errorf("pregunta: %q", n.Question)
 	}
 	if got := strings.Join(optIDs(n), ","); got != "new,existing" {
@@ -429,8 +430,34 @@ func TestBlockedUnblockNote(t *testing.T) {
 	}
 }
 
+func TestNextLocalization(t *testing.T) {
+	b, err := i18n.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfgEn := testConfig()
+	cfgEn.Loc = b.New("en")
+	nextEn := NextFor(cfgEn, State{ID: "T-1", Phase: Done})
+	if nextEn.Reason != "task closed" {
+		t.Errorf("en reason: %q, want 'task closed'", nextEn.Reason)
+	}
+
+	cfgEs := testConfig()
+	cfgEs.Loc = b.New("es")
+	nextEs := NextFor(cfgEs, State{ID: "T-1", Phase: Done})
+	if nextEs.Reason != "tarea cerrada" {
+		t.Errorf("es reason: %q, want 'tarea cerrada'", nextEs.Reason)
+	}
+}
+
 func TestWalkthroughGateQuestionText(t *testing.T) {
-	n := NextFor(testConfig(), stateFor(row{lane: Full, from: Walkthrough, gate: GateWalkthrough}))
+	b, err := i18n.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := testConfig()
+	cfg.Loc = b.New("es")
+	n := NextFor(cfg, stateFor(row{lane: Full, from: Walkthrough, gate: GateWalkthrough}))
 	want := "Recorre el diff contestando lo que esperas de cada cambio. ¿Apruebas el PR?"
 	if n.Question != want {
 		t.Errorf("pregunta del gate walkthrough: %q", n.Question)

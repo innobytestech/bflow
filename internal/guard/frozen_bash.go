@@ -1,7 +1,6 @@
 package guard
 
 import (
-	"fmt"
 	"io"
 	"os"
 	"path"
@@ -16,12 +15,10 @@ import (
 
 // Escrituras a pruebas congeladas desde Bash (GH-86).
 
-const frozenReason = "%s quedó congelada al aprobar el contrato. Si la prueba está mal, reporta NEEDS_DECISION con el cambio que necesitas; en esa opción escribe una línea `bflow freeze --allow %s` por cada prueba a liberar; la persona las libera todas con un solo comando y podrás cambiarlas una vez."
-
-func frozenBashReason(p string, read bool) string {
-	r := fmt.Sprintf(frozenReason, p, p)
+func frozenBashReason(c Context, p string, read bool) string {
+	r := c.t("guard.frozen_bash_reason", p, p)
 	if read {
-		r += " Para leerla usa cat o grep."
+		r += c.t("guard.frozen_bash_read_hint")
 	}
 	return r
 }

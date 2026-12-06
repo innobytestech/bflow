@@ -247,7 +247,7 @@ func TestAllowChoiceWithoutDecision(t *testing.T) {
 }
 
 func TestHoldForAllowShowsCommand(t *testing.T) {
-	n := holdForAllow("GH-9", []string{"internal/a_test.go", "internal/b_test.go"})
+	n := (&Engine{}).holdForAllow("GH-9", []string{"internal/a_test.go", "internal/b_test.go"})
 	cmd := "bflow freeze GH-9 --allow internal/a_test.go --allow internal/b_test.go"
 	if n.Gate != "freeze_allow" || !strings.Contains(n.Question, cmd) || !strings.Contains(n.Question, "! ") {
 		t.Errorf("la pregunta trae el comando exacto y la vía !: %q", n.Question)

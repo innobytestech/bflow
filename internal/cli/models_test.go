@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"innobytes.tech/bflow/internal/flow"
+	"innobytes.tech/bflow/internal/i18n"
 	"innobytes.tech/bflow/internal/metrics"
 	"innobytes.tech/bflow/internal/store"
 	"innobytes.tech/bflow/internal/tracker/trackertest"
@@ -62,7 +63,7 @@ func TestStatsModelVerdict(t *testing.T) {
 	}
 
 	code, text := textOf(t, env, "stats")
-	if code != 0 || !strings.Contains(text, "modelos: sube") || !strings.Contains(text, "después 3/3 · antes 3/3") {
+	if code != 0 || (!strings.Contains(text, "models: rises") && !strings.Contains(text, "modelos: sube")) || (!strings.Contains(text, "after 3/3 · before 3/3") && !strings.Contains(text, "después 3/3 · antes 3/3")) {
 		t.Errorf("línea modelos: del texto:\n%s", text)
 	}
 	if strings.Contains(text, "\x1b[") {
@@ -88,8 +89,9 @@ func TestStatsModelVerdictColor(t *testing.T) {
 		Changes:  []metrics.ModelChange{{Agent: "reviewer", From: "sonnet", To: "opus"}},
 		Rose:     []string{"rondas 1.7 > 1.0"},
 	}
-	plain := renderModelVerdict(v, false)
-	colored := renderModelVerdict(v, true)
+	loc := i18n.DefaultBundle().New("es")
+	plain := renderModelVerdict(v, false, loc)
+	colored := renderModelVerdict(v, true, loc)
 	for _, want := range []string{"sube", "rondas 1.7 > 1.0", "reviewer: opus → volver a sonnet", "cambia bflow.yaml (agents) y corre bflow render"} {
 		if !strings.Contains(plain, want) {
 			t.Errorf("sin color falta %q:\n%s", want, plain)
@@ -108,7 +110,7 @@ func TestStatsModelVerdictColor(t *testing.T) {
 	}
 	ok := renderModelVerdict(metrics.ModelVerdict{Verdict: "sin_veredicto",
 		Current:  metrics.ModelGroup{Tasks: []string{"a", "b"}},
-		Previous: &metrics.ModelGroup{Tasks: []string{"c", "d", "e"}}}, true)
+		Previous: &metrics.ModelGroup{Tasks: []string{"c", "d", "e"}}}, true, loc)
 	if strings.Contains(ok, "\x1b[31m") || !strings.Contains(ok, "después 2/3 · antes 3/3") {
 		t.Errorf("sin veredicto no va en rojo y da la cuenta: %q", ok)
 	}
@@ -128,7 +130,12 @@ func TestDoctorModelsWarnKeepsExit(t *testing.T) {
 		t.Fatalf("doctor sin ítem veredicto-modelos: %s", raw)
 		return 0, nil
 	}
-	if _, m := item(clean); m["status"] != "ok" || !strings.Contains(fmt.Sprint(m["detail"]), "sin datos de modelos todavía") {
+	b := i18n.DefaultBundle()
+	wantNoDataEs := b.New("es").T("doctor.models_no_data")
+	wantNoDataEn := b.New("en").T("doctor.models_no_data")
+	_, m := item(clean)
+	detail := fmt.Sprint(m["detail"])
+	if m["status"] != "ok" || (!strings.Contains(detail, wantNoDataEs) && !strings.Contains(detail, wantNoDataEn)) {
 		t.Errorf("sin datos: %v", m)
 	}
 
@@ -181,7 +188,7 @@ func TestStatsModelVerdictNoData(t *testing.T) {
 	env, _, _, _ := tokensEnv(t, true)
 	stripStartModels(t, env)
 	code, text := textOf(t, env, "stats")
-	if code != 0 || !strings.Contains(text, "modelos: sin datos de modelos todavía") {
+	if code != 0 || (!strings.Contains(text, "models: no model data yet") && !strings.Contains(text, "modelos: sin datos de modelos todavía")) {
 		t.Errorf("con tareas y sin datos debe decirlo (exit %d): %s", code, text)
 	}
 }
@@ -220,7 +227,7 @@ func TestDoctorModelVerdictLogUnreadable(t *testing.T) {
 	if found == nil {
 		t.Fatalf("doctor sin ítem veredicto-modelos: %s", raw)
 	}
-	if found["status"] != "warn" || !strings.HasPrefix(fmt.Sprint(found["detail"]), "no se pudo leer el log") {
+	if found["status"] != "warn" || (!strings.HasPrefix(fmt.Sprint(found["detail"]), "no se pudo leer el log") && !strings.HasPrefix(fmt.Sprint(found["detail"]), "could not read log")) {
 		t.Errorf("ítem: %v", found)
 	}
 	if code != baseCode {

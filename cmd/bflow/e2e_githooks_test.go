@@ -70,7 +70,7 @@ func TestGitHooksGuard(t *testing.T) {
 
 	write(".env", "DB_PASSWORD=x\n")
 	git(t, r.dir, "add", "-f", ".env")
-	rejects(".env", "puede tener secretos", "commit", "-m", "x")
+	rejects(".env", "secret", "commit", "-m", "x")
 	git(t, r.dir, "rm", "-q", "--cached", ".env")
 
 	// Prueba congelada de la tarea activa (la de la rama).

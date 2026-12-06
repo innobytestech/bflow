@@ -22,12 +22,14 @@ var headingRe = regexp.MustCompile(`^(#{1,6})\s+(.*)$`)
 // excludedLine son las líneas que citan código sin acusarlo.
 func excludedLine(l string) bool {
 	l = strings.ToLower(l)
-	return strings.Contains(l, "caminos:") || strings.Contains(l, "cubre:") || strings.Contains(l, "el código responde")
+	return strings.Contains(l, "caminos:") || strings.Contains(l, "paths:") ||
+		strings.Contains(l, "cubre:") || strings.Contains(l, "covers:") ||
+		strings.Contains(l, "el código responde") || strings.Contains(l, "code responds") || strings.Contains(l, "the code answers")
 }
 
 func excludedHeading(title string) bool {
 	t := strings.ToLower(strings.TrimSpace(title))
-	return strings.HasPrefix(t, "docs") || strings.HasPrefix(t, "pruebas sin ejecutar")
+	return strings.HasPrefix(t, "docs") || strings.HasPrefix(t, "pruebas sin ejecutar") || strings.HasPrefix(t, "unexecuted tests")
 }
 
 // relToWorktree normaliza p a relativa al worktree con "/"; ok=false si cae fuera.

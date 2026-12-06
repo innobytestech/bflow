@@ -100,9 +100,9 @@ func runCheck(c *Ctx) (out output.Envelope) {
 			ok, detail = false, "comentarios narrativos: "+strings.Join(places, ", ")
 		}
 		env := output.OK("verified", map[string]any{"id": id, "ok": ok, "detail": detail}, nil)
-		env.Text = "VERIFY OK: " + detail
+		env.Text = envLoc(c.Env).T("check.verify_ok", detail)
 		if !ok {
-			env.OK, env.Code, env.Text = false, "not_verified", "VERIFY FAIL: "+detail
+			env.OK, env.Code, env.Text = false, "not_verified", envLoc(c.Env).T("check.verify_fail", detail)
 			env = env.WithExit(output.ExitError)
 		}
 		return env
@@ -162,7 +162,7 @@ func runCheck(c *Ctx) (out output.Envelope) {
 	}
 	var failed []map[string]any
 	var b strings.Builder
-	b.WriteString(res.Summary())
+	b.WriteString(res.SummaryLoc(c.Env.Loc))
 	for _, s := range res.Steps {
 		if s.Status != "fail" {
 			continue
@@ -190,7 +190,7 @@ func runCheck(c *Ctx) (out output.Envelope) {
 		b.WriteString("\n⚠ --tests: el paso de pruebas pasó y no se guardó (una corrida parcial no vale como check). Si esperabas el rojo, la prueba no reproduce el fallo.")
 	}
 	if res.SHA == "DIRTY" && quick == "" {
-		b.WriteString("\n⚠ código sin commitear: commitea y vuelve a correr para que --verify pase")
+		b.WriteString("\n⚠ " + envLoc(c.Env).T("check.dirty_warning"))
 	}
 	if quick == "" && id != "" {
 		b.WriteString("\ndetalle: bflow show " + id + " check")

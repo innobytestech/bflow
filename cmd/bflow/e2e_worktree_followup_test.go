@@ -18,7 +18,7 @@ func TestGuardPostRecreatesMissingWorktree(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, errOut, code := r.hook(postBash(r.dir), "guard", "--post")
-	if code != 2 || !strings.Contains(errOut, "congelad") {
+	if code != 2 || (!strings.Contains(errOut, "congelad") && !strings.Contains(errOut, "frozen")) {
 		t.Fatalf("debe restaurar y avisar (exit 2): %d %q", code, errOut)
 	}
 	if b, err := os.ReadFile(test); err != nil || string(b) != "package a\n" {
