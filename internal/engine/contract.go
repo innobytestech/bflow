@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"innobytes.tech/bflow/internal/config"
@@ -31,10 +32,6 @@ func (e *Engine) contractCheck(ctx context.Context, id string) (verified bool, r
 	if len(files) == 0 {
 		return false, nil
 	}
-	testStep := e.Cfg.Check.TestStep
-	if testStep == "" {
-		testStep = "test"
-	}
 	if !e.contractValidable() {
 		return false, nil
 	}
@@ -48,7 +45,7 @@ func (e *Engine) contractCheck(ctx context.Context, id string) (verified bool, r
 			"\nHaz commit del contrato, corre `bflow check " + id + "` (las T1 deben fallar) y reporta otra vez."}
 	}
 	for _, s := range res.Steps {
-		if s.Name == testStep {
+		if e.Cfg.Check.IsTestStep(s.Name) {
 			break
 		}
 		if s.Status == "fail" {
@@ -61,20 +58,33 @@ func (e *Engine) contractCheck(ctx context.Context, id string) (verified bool, r
 	if len(names) == 0 {
 		return false, nil
 	}
+	// Las pruebas del contrato pueden vivir en cualquier paso de pruebas (test,
+	// test:frontend…): basta con que alguna falle por una T1. Si un paso no
+	// llegó a correr y ninguno nombra una T1, no se puede validar.
+	unrunnable := false
+	var testSteps []string
 	for _, s := range res.Steps {
-		if s.Name != testStep || s.Status != "fail" {
+		if !e.Cfg.Check.IsTestStep(s.Name) {
+			continue
+		}
+		testSteps = append(testSteps, strconv.Quote(s.Name))
+		if s.Status != "fail" {
 			continue
 		}
 		lines := failLines(s.Fails, s.Tail, -1)
 		if buildFailed(lines) {
-			return false, nil
+			unrunnable = true
+			continue
 		}
 		if slices.ContainsFunc(lines, t1.failed) {
 			return true, nil
 		}
 	}
-	return false, &flow.Rejection{Code: "contract_green", Reason: fmt.Sprintf("el paso %q no falla por ninguna prueba T1 (%s): las T1 deben fallar contra los stubs; si pasan no verifican nada.\nAjusta las pruebas, haz commit, corre `bflow check %s --tests` y reporta otra vez.\nLos archivos T1 salen de guard.test_patterns (vigentes: %s); ver docs/es/configuracion.md.",
-		testStep, strings.Join(firstN(names, 5), ", "), id, strings.Join(e.Cfg.Guard.TestPatterns, ", "))}
+	if unrunnable {
+		return false, nil
+	}
+	return false, &flow.Rejection{Code: "contract_green", Reason: fmt.Sprintf("los pasos de pruebas (%s) no fallan por ninguna prueba T1 (%s): las T1 deben fallar contra los stubs; si pasan no verifican nada.\nAjusta las pruebas, haz commit, corre `bflow check %s --tests` y reporta otra vez.\nLos archivos T1 salen de guard.test_patterns (vigentes: %s); ver docs/es/configuracion.md.",
+		strings.Join(testSteps, ", "), strings.Join(firstN(names, 5), ", "), id, strings.Join(e.Cfg.Guard.TestPatterns, ", "))}
 }
 
 // failLines son las líneas de fallo del paso: Fails, o las del Tail si no hay.
@@ -219,11 +229,7 @@ func (e *Engine) contractValidable() bool {
 	if e.Contract == nil {
 		return false
 	}
-	testStep := e.Cfg.Check.TestStep
-	if testStep == "" {
-		testStep = "test"
-	}
-	return slices.ContainsFunc(e.Cfg.Check.Steps, func(s config.Step) bool { return s.Name == testStep })
+	return slices.ContainsFunc(e.Cfg.Check.Steps, func(s config.Step) bool { return e.Cfg.Check.IsTestStep(s.Name) })
 }
 
 // Pause marca la tarea para parar antes de quality.

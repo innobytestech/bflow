@@ -124,16 +124,15 @@ func (r *Runner) Run(ctx context.Context) (Result, error) {
 	return res, nil
 }
 
-// RunTests corre solo el paso de pruebas (check.test_step) sobre HEAD: basta
-// para ver en rojo el contrato o la prueba que reproduce un hotfix sin pagar
-// el check completo.
+// RunTests corre solo los pasos de pruebas (check.test_step y sus variantes,
+// como test:frontend) sobre HEAD: basta para ver en rojo el contrato o la
+// prueba que reproduce un hotfix sin pagar el check completo.
 func (r *Runner) RunTests(ctx context.Context) (Result, error) {
 	name := r.Cfg.TestStep
 	if name == "" {
 		name = "test"
 	}
-	i := slices.IndexFunc(r.Cfg.Steps, func(s config.Step) bool { return s.Name == name })
-	if i < 0 {
+	if !slices.ContainsFunc(r.Cfg.Steps, func(s config.Step) bool { return r.Cfg.IsTestStep(s.Name) }) {
 		return Result{}, fmt.Errorf("check.test_step es %q y no es ningún paso de check.steps", name)
 	}
 	res := Result{Date: r.now(), Result: "PASS", Only: name}
@@ -149,11 +148,16 @@ func (r *Runner) RunTests(ctx context.Context) (Result, error) {
 	if len(dirty) > 0 {
 		res.SHA = "DIRTY"
 	}
-	sr := r.step(ctx, r.Cfg.Steps[i], &res)
-	if sr.Status == "fail" {
-		res.Result = "FAIL"
+	for _, st := range r.Cfg.Steps {
+		if !r.Cfg.IsTestStep(st.Name) {
+			continue
+		}
+		sr := r.step(ctx, st, &res)
+		if sr.Status == "fail" {
+			res.Result = "FAIL"
+		}
+		res.Steps = append(res.Steps, sr)
 	}
-	res.Steps = append(res.Steps, sr)
 	return res, nil
 }
 
