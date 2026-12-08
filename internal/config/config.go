@@ -278,6 +278,18 @@ type Check struct {
 	AffectedAll []string `yaml:"affected_all,omitempty"`
 }
 
+// IsTestStep dice si name es un paso de pruebas: el de check.test_step (por
+// defecto, test) o una variante «<paso>:<algo>», como test:frontend, que es
+// como un repo con frontend en una subcarpeta declara sus pruebas.
+func (c Check) IsTestStep(name string) bool {
+	base := c.TestStep
+	if base == "" {
+		base = "test"
+	}
+	rest, ok := strings.CutPrefix(name, base)
+	return ok && (rest == "" || (rest[0] == ':' && len(rest) > 1))
+}
+
 // DefaultStepTimeout corta un paso del check que no declara el suyo.
 const DefaultStepTimeout = 30 * time.Minute
 

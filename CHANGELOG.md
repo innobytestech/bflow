@@ -4,6 +4,10 @@ Los cambios de bflow que ve quien lo usa. Las versiones siguen [semver](https://
 
 ## Sin publicar
 
+### Corregido
+
+- **El contrato T1 reconoce las pruebas de un frontend en una subcarpeta.** `report CONTRACT_READY` solo miraba el paso `check.test_step` (por defecto `test`, el de `go test`), así que rechazaba con `contract_green` un contrato cuyas T1 fallaban en `test:frontend`. Ahora `check.test_step` y sus variantes `<paso>:<algo>` (`test:frontend`) son pasos de pruebas: basta con que alguno falle por una T1, y `bflow check --tests` los corre todos. Sin cambios de configuración: el repo que solo tiene un paso `test` funciona igual.
+
 ## v0.3.0 (2026-12-03)
 
 ### Agregado
