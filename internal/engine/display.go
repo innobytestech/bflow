@@ -6,6 +6,7 @@ import (
 	"hash/fnv"
 	"math/rand/v2"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -19,6 +20,8 @@ import (
 // maxDisplayLines acota lo que se muestra en una gate: más que eso no se lee
 // para decidir, y el resto sigue a un comando de distancia.
 const maxDisplayLines = 150
+
+var codeAnswersDisplayRe = regexp.MustCompile(`(?i)^(?:[-*]\s+)?(?:el código responde|code responds|the code answers)\s*:`)
 
 // withDisplay agrega a una pregunta lo que el humano tiene que ver para
 // decidir (el brief, el contrato, el review-map…), ya leído. En la piloto la
@@ -128,8 +131,7 @@ func (e *Engine) productQuestions(id string) (string, error) {
 		if !in {
 			continue
 		}
-		low := strings.ToLower(t)
-		if strings.Contains(low, "el código responde") || strings.Contains(low, "code responds") || strings.Contains(low, "the code answers") {
+		if codeAnswersDisplayRe.MatchString(t) {
 			scan.Next(l)
 			continue
 		}

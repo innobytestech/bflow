@@ -402,21 +402,21 @@ func runInit(c *Ctx) output.Envelope {
 	}
 	var next []string
 	if a.Tracker == "plane" {
-		next = append(next, "bflow connect plane (si aún no hay token)", "bflow tracker setup --dry-run")
+		next = append(next, loc.T("init.next_connect_plane"), "bflow tracker setup --dry-run")
 	}
 	if a.Tracker == "github" {
-		next = append(next, "bflow connect github (token del tracker y de los PR)", "bflow tracker setup --dry-run")
+		next = append(next, loc.T("init.next_connect_github"), "bflow tracker setup --dry-run")
 	} else if a.Host == "github" {
-		next = append(next, "bflow connect github (para abrir PR solo)")
+		next = append(next, loc.T("init.next_connect_github_pr"))
 	}
 	if slices.Contains(a.Agent, "claude") {
-		next = append(next, "bflow render (genera los agentes en .claude/agents; commitéalos)")
+		next = append(next, loc.T("init.next_render_claude"))
 	}
 	if slices.Contains(a.Agent, "opencode") {
-		next = append(next, "bflow install opencode (comando /bflow y agentes en .opencode/agents; define models.opencode en bflow.yaml (equipo) o en "+config.GlobalPath()+" (solo tú; va a tu opencode.json, no al repo))")
+		next = append(next, loc.T("init.next_install_opencode", config.GlobalPath()))
 	}
 	next = append(next, "bflow doctor")
-	next = append([]string{"bflow setup (hace todo lo de abajo de una vez)"}, next...)
+	next = append([]string{loc.T("init.next_setup")}, next...)
 	env := output.OK("initialized", data, nil)
 	env.Text = fmt.Sprintf("%s\n%s\n  %s",
 		loc.T("init.created", orDash(a.Stack), a.Tracker, orDash(a.BaseBranch), len(a.Steps), panelText),

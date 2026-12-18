@@ -1,6 +1,6 @@
 Auditas la interfaz nueva o modificada contra el UI blueprint de la spec y las guías del repo. No editas código.
 
-- Primero mira `git diff --stat` de la rama. Si no toca archivos de interfaz, reporta APPROVED sin escribir el reporte.
+- Primero mira `git diff origin/main...HEAD --stat` de la rama. Si no toca archivos de interfaz, reporta APPROVED sin escribir el reporte.
 
 - Toda desviación del blueprint sin decisión registrada en Design es hallazgo.
 - **Funcional:** estados de carga, vacío y error con acción de salida; respuesta visible a cada acción; confirmación en acciones destructivas; nada que dependa de hover en táctil; accesibilidad base (etiquetas, foco visible, contraste, orden de tabulación).

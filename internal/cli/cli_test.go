@@ -49,15 +49,17 @@ func TestUnknownCommandIsError(t *testing.T) {
 }
 
 func TestHelpListsCommands(t *testing.T) {
-	code, out, _ := run(t, "help")
-	if code != 0 || !strings.Contains(out, "version") {
-		t.Errorf("help: exit=%d out=%q", code, out)
+	var out, errb bytes.Buffer
+	code := Run([]string{"help"}, &Env{Stdout: &out, Stderr: &errb, Version: "test", Dir: t.TempDir(), Loc: i18n.DefaultLocalizer()})
+	outStr := out.String()
+	if code != 0 || !strings.Contains(outStr, "version") {
+		t.Errorf("help: exit=%d out=%q", code, outStr)
 	}
-	if !strings.Contains(out, "usage: bflow <command> [--json]") {
-		t.Errorf("help default should be English: %q", out)
+	if !strings.Contains(outStr, "usage: bflow <command> [--json]") {
+		t.Errorf("help default should be English: %q", outStr)
 	}
-	if !strings.Contains(out, "bflow version") || !strings.Contains(out, "list commands") {
-		t.Errorf("help summaries should be English by default: %q", out)
+	if !strings.Contains(outStr, "bflow version") || !strings.Contains(outStr, "list commands") {
+		t.Errorf("help summaries should be English by default: %q", outStr)
 	}
 }
 
@@ -84,7 +86,7 @@ func TestHelpLocalizationSpanish(t *testing.T) {
 func TestUnknownCommandLocalization(t *testing.T) {
 	// English default
 	var outEn, errbEn bytes.Buffer
-	code := Run([]string{"nonexistent"}, &Env{Stdout: &outEn, Stderr: &errbEn, Version: "test", Dir: t.TempDir()})
+	code := Run([]string{"nonexistent"}, &Env{Stdout: &outEn, Stderr: &errbEn, Version: "test", Dir: t.TempDir(), Loc: i18n.DefaultLocalizer()})
 	if code != output.ExitError {
 		t.Errorf("exit=%d, want 1", code)
 	}

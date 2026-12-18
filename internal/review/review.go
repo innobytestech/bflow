@@ -253,7 +253,7 @@ var (
 	numberedRe = regexp.MustCompile(`^\d+\.\s`)
 
 	// tellRe encuentra las marcas que delatan la opción que hace el código.
-	tellRe        = regexp.MustCompile(`(?i)(?:(?:^|[^\pL\pN_])(?:el código|lo que hace|implementad[oa]s?|implementación|actual(?:mente)?|hoy|correct[oa]s?|recomendad[oa]s?|esperad[oa]s?|the code|what it does|implemented|implementation|currently|current|today|correct|recommended|expected)(?:$|[^\pL\pN_])|[✓✔✅←])`)
+	tellRe        = regexp.MustCompile(`(?i)(?:(?:^|[^\pL\pN_])(?:el código|lo que hace|implementad[oa]s?|implementación|actual(?:mente)?|recomendad[oa]s?|the code|what it does|implemented|implementation|currently|recommended)(?:$|[^\pL\pN_])|[✓✔✅←])`)
 	codeAnswersRe = regexp.MustCompile(`(?i)^(?:el código responde|code responds|the code answers)\s*:`)
 	exitsRe       = regexp.MustCompile(`(?i)(?:^|[^\pL])(?:caminos|paths)\s*:(.*)$`)
 	fillerRe      = regexp.MustCompile(`(?i)^(?:ninguno|ninguna|nada|none|nothing|n/?a|-+|\.{3}|…|\?+)$`)

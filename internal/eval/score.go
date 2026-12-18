@@ -19,12 +19,13 @@ var driveRe = regexp.MustCompile(`^[A-Za-z]:/`)
 
 var headingRe = regexp.MustCompile(`^(#{1,6})\s+(.*)$`)
 
+var codeAnswersLineRe = regexp.MustCompile(`(?i)^\s*(?:[-*]|\d+\.)?\s*(?:el código responde|code responds|the code answers)\s*:`)
+
+var excludedLabelRe = regexp.MustCompile(`(?i)^\s*(?:[-*]|\d+\.)?\s*(?:caminos|paths|cubre|covers)\s*:`)
+
 // excludedLine son las líneas que citan código sin acusarlo.
 func excludedLine(l string) bool {
-	l = strings.ToLower(l)
-	return strings.Contains(l, "caminos:") || strings.Contains(l, "paths:") ||
-		strings.Contains(l, "cubre:") || strings.Contains(l, "covers:") ||
-		strings.Contains(l, "el código responde") || strings.Contains(l, "code responds") || strings.Contains(l, "the code answers")
+	return codeAnswersLineRe.MatchString(l) || excludedLabelRe.MatchString(l)
 }
 
 func excludedHeading(title string) bool {

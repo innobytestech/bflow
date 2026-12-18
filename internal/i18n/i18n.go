@@ -179,6 +179,7 @@ func Normalize(tag string) string {
 	tag = strings.TrimSpace(tag)
 	tag = strings.SplitN(tag, ".", 2)[0] // en_US.UTF-8 → en_US
 	tag = strings.SplitN(tag, "_", 2)[0] // en_US → en
+	tag = strings.SplitN(tag, "-", 2)[0] // es-ES → es
 	tag = strings.ToLower(tag)
 	if tag == "c" || tag == "posix" {
 		return ""
