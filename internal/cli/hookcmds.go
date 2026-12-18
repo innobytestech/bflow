@@ -138,6 +138,7 @@ func runGuard(c *Ctx) output.Envelope {
 	treesDone := false
 	for _, a := range acts {
 		gc := guardContext(cfg)
+		gc.Loc = envLoc(c.Env)
 		if !treesDone && c.Build != nil && (cfg.VCS.Worktrees || cfg.StateDir() != cfg.Root) {
 			treesDone = true
 			// Solo lee el Store (compartido por los worktrees): no necesita UseTask.
@@ -400,7 +401,8 @@ func checkLoop(c *Ctx, cfg *config.Config, acts []guard.Action) (guard.Decision,
 	if !deny {
 		return guard.Decision{}, false
 	}
-	d := deny2("loop", "repetiste la misma acción (%s) %d veces en esta corrida: estás en un ciclo. Cambia de enfoque o reporta BLOCKED con lo que te falta.", a.Tool, n)
+	loc := envLoc(c.Env)
+	d := guard.Decision{Allow: false, Rule: "loop", Reason: loc.T("guard.loop_denied", a.Tool, n)}
 	logGuard(c, cfg.Root, "loop", *a, map[string]any{"tool": a.Tool, "repeats": n})
 	return d, true
 }
@@ -463,7 +465,8 @@ func runGuardPost(c *Ctx, cfg *config.Config, acts []guard.Action) output.Envelo
 		return env
 	}
 	if !r.Empty() {
-		reason := engine.FrozenRestoreReason(r)
+		loc := envLoc(c.Env)
+		reason := engine.FrozenRestoreReason(r, loc)
 		if notice != "" {
 			reason = notice + " " + reason
 		}
@@ -477,7 +480,8 @@ func runGuardPost(c *Ctx, cfg *config.Config, acts []guard.Action) output.Envelo
 	if len(cfg.Check.Quick) == 0 {
 		return allowed
 	}
-	advice := guard.Advise(*bash)
+	loc := envLoc(c.Env)
+	advice := guard.Advise(*bash, loc)
 	if advice == "" || !markAdvice(cfg, bash.Session) {
 		return allowed
 	}
@@ -623,21 +627,24 @@ func runSessionStart(c *Ctx) output.Envelope {
 	var next *output.Next
 	if id, err := e.Active(ctx); err == nil {
 		if v, err := e.Status(ctx, id); err == nil {
-			brief := viewEnvelope(v, true)
+			brief := viewEnvelope(v, true, c.Env.Loc)
 			lines = append(lines, brief.Text)
 			data["task"] = v.ID
 			n := v.Next
 			next = &n
 		}
 	} else if views, err := e.Views(ctx); err == nil && len(views) > 1 {
-		lines = append(lines, fmt.Sprintf("bflow: %d tareas en curso: %s (bflow status <ID>)", len(views), strings.Join(engine.SortedIDs(views), ", ")))
+		loc := envLoc(c.Env)
+		lines = append(lines, loc.T("cli.tasks_in_progress_count", len(views), strings.Join(engine.SortedIDs(views), ", ")))
 	}
 	if len(lines) == 0 {
-		lines = append(lines, "bflow: sin tareas en curso")
+		loc := envLoc(c.Env)
+		lines = append(lines, loc.T("cli.no_tasks_in_progress"))
 	}
 	if next != nil {
-		if c := compactNext(*next); c != "" {
-			lines = append(lines, "next: "+c, "Sigue con /bflow.")
+		if cmp := compactNext(*next); cmp != "" {
+			loc := envLoc(c.Env)
+			lines = append(lines, "next: "+cmp, loc.T("cli.continue_with_bflow"))
 		}
 	}
 	env := output.OK("session", data, next)

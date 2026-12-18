@@ -34,9 +34,9 @@ func TestGettingStartedDocs(t *testing.T) {
 		first, joining, quick, uninstallSection                        string
 		ownLink                                                        string
 	}{
-		{"docs/es/inicio.md", "README.md", "docs/es/instalacion.md", "docs/es/comandos.md", "docs/es/configuracion.md", "docs/es/guia.md",
+		{"docs/es/inicio.md", "README.es.md", "docs/es/instalacion.md", "docs/es/comandos.md", "docs/es/configuracion.md", "docs/es/guia.md",
 			"Soy el primero en el repo", "Me sumo a un repo con bflow", "Inicio rápido", "Desinstalar", "inicio.md"},
-		{"docs/en/getting-started.md", "README.en.md", "docs/en/installation.md", "docs/en/commands.md", "docs/en/configuration.md", "docs/en/guide.md",
+		{"docs/en/getting-started.md", "README.md", "docs/en/installation.md", "docs/en/commands.md", "docs/en/configuration.md", "docs/en/guide.md",
 			"I'm the first in the repo", "I'm joining a repo that uses bflow", "Quick start", "Uninstalling", "getting-started.md"},
 	}
 	for _, l := range langs {

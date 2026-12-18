@@ -85,7 +85,7 @@ Los casos viven en `.bflow/evals/reviewer/<caso>/case.yaml`: `base` y `head` (co
 | Comando | Qué hace |
 |---|---|
 | `setup [--yes] [--no-git] [--agent a]` | Deja el repo listo o lo pone al día en un paso: `init` si falta, `.bflow/` en `.gitignore`, credenciales, estados del tracker, cada herramienta, hooks de git y `doctor`. Ver [instalación](instalacion.md#dejar-listo-un-repo). |
-| `init [--yes] [--profile p] [--tracker local\|plane\|github] [--project P]` | Crea `bflow.yaml` detectando stack, remoto, rama base y pasos de check (con github, `--project owner/N`). |
+| `init [--yes] [--profile p] [--tracker local\|plane\|github] [--project P] [--lang en\|es]` | Crea `bflow.yaml` detectando stack, remoto, rama base y pasos de check (con github, `--project owner/N`). |
 | `doctor` | Valida config, herramientas, conexiones, entorno y hooks. |
 | `connect plane\|github [--token t] [--url u] [--workspace w] [--from-gh]` | Guarda una credencial en el llavero tras validarla. |
 | `profile add <nombre> [--tracker --url --workspace --host --base --agent]` | Crea o completa un perfil global. |

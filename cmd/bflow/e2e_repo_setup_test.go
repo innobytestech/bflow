@@ -114,7 +114,7 @@ func TestSetupFromScratchAndIdempotent(t *testing.T) {
 func TestSetupInteractiveWithoutAdapter(t *testing.T) {
 	r := setupRepo(t)
 	// 4 = otra herramienta (sin adaptador); el resto, lo que init proponga.
-	env := r.runStdin("4\n\nmain\n\n\n", "setup", "--no-git") // init: tracker por defecto, base main (no la propuesta)
+	env := r.runStdin("4\n\n\nmain\n\n\n", "setup", "--no-git") // init: idioma por defecto, tracker por defecto, base main (no la propuesta)
 	steps := setupSteps(t, env)
 	if status(steps["bflow.yaml"]) != "changed" || status(steps["git hooks"]) != "skip" {
 		t.Errorf("pasos: %v", steps)

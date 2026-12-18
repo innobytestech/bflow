@@ -63,7 +63,7 @@ func TestGuardHook(t *testing.T) {
 	r.ok("approve", id)
 	edit := preToolUse(r.dir, "Edit", map[string]any{"file_path": filepath.Join(r.dir, "internal", "cas_test.go"), "old_string": "a", "new_string": "b"})
 	_, errOut, code = r.hook(edit, "guard")
-	if code != 2 || !strings.Contains(errOut, "congelada") {
+	if code != 2 || (!strings.Contains(errOut, "congelada") && !strings.Contains(errOut, "frozen")) {
 		t.Fatalf("prueba congelada: %d %q", code, errOut)
 	}
 	_, _, code = r.hook(preToolUse(r.dir, "Edit", map[string]any{"file_path": filepath.Join(r.dir, "internal", "cas.go")}), "guard")
@@ -71,7 +71,7 @@ func TestGuardHook(t *testing.T) {
 		t.Errorf("el código sí se edita: %d", code)
 	}
 	_, errOut, code = r.hook(preToolUse(r.dir, "Bash", map[string]any{"command": "git checkout -b mi-rama"}), "guard")
-	if code != 2 || !strings.Contains(errOut, "la rama de la tarea la crea bflow") {
+	if code != 2 || (!strings.Contains(errOut, "la rama de la tarea la crea bflow") && !strings.Contains(errOut, "task branch is created by bflow")) {
 		t.Errorf("con tarea en curso la rama la crea bflow: %d %q", code, errOut)
 	}
 
@@ -212,5 +212,28 @@ func TestSessionStartTraeNext(t *testing.T) {
 	}
 	if lines[len(lines)-1] != "Sigue con /bflow." {
 		t.Errorf("última línea: %q", lines[len(lines)-1])
+	}
+}
+
+func TestLegacyRepoStaysSpanishWithEmptyLangEnv(t *testing.T) {
+	for _, k := range []string{"BFLOW_LANG", "LC_ALL", "LC_MESSAGES", "LANG"} {
+		t.Setenv(k, "")
+	}
+	r, _ := gitRepo(t, "vcs: { base_branch: dev }\n")
+	cmd := exec.Command(binary, "help")
+	cmd.Dir = r.dir
+	out, err := cmd.CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "uso: bflow <comando>") {
+		t.Errorf("help en repo legacy debe ir en español (%v): %q", err, out)
+	}
+	stCmd := exec.Command(binary, "status")
+	stCmd.Dir = r.dir
+	stOut, err := stCmd.CombinedOutput()
+	if err != nil || !strings.Contains(string(stOut), "¿Creamos una tarea nueva") {
+		t.Errorf("status intake en repo legacy debe ir en español (%v): %q", err, stOut)
+	}
+	_, errOut, code := r.hook(preToolUse(r.dir, "Bash", map[string]any{"command": "git reset --hard"}), "guard")
+	if code != 2 || !strings.Contains(errOut, "descarta trabajo sin forma de recuperarlo") {
+		t.Errorf("guard en repo legacy debe ir en español: code=%d %q", code, errOut)
 	}
 }

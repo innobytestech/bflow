@@ -19,10 +19,13 @@ func TestPromptWithoutAdapter(t *testing.T) {
 
 	p := r.ok("prompt", "spec-author", id)
 	text := p.Data["prompt"].(string)
-	for _, want := range []string{"# Tu encargo", "- `id`: " + id, "bflow report " + id + " --agent spec-author", "## Contrato con bflow"} {
+	for _, want := range []string{"# Tu encargo", "- `id`: " + id, "bflow report " + id + " --agent spec-author"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("prompt de spec-author sin %q:\n%s", want, text)
 		}
+	}
+	if !strings.Contains(text, "## Contract with bflow") && !strings.Contains(text, "## Contrato con bflow") {
+		t.Errorf("prompt de spec-author sin contrato:\n%s", text)
 	}
 
 	// Un agente que no tiene encargo ahora no recibe instrucciones para reportar.

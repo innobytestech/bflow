@@ -13,6 +13,7 @@ import (
 
 	"innobytes.tech/bflow/internal/engine"
 	"innobytes.tech/bflow/internal/flow"
+	"innobytes.tech/bflow/internal/i18n"
 	"innobytes.tech/bflow/internal/output"
 	"innobytes.tech/bflow/internal/tracker/trackertest"
 )
@@ -147,10 +148,11 @@ func TestBrowserCmd(t *testing.T) {
 }
 
 func TestRenderPanelClosedOutside(t *testing.T) {
+	loc := i18n.DefaultBundle().New("es")
 	got := renderPanel(engine.PanelReport{ClosedOutside: []engine.ClosedOutside{
 		{ID: "GH-13", From: flow.Implementing, Reason: "tracker"},
 		{ID: "GH-14", From: flow.Implementing, Reason: "pr", PR: 30},
-	}}, bannerOff)
+	}}, bannerOff, loc)
 	for _, want := range []string{"GH-13 cerrada: terminada fuera de esta copia (tracker)", "GH-14 cerrada: terminada fuera de esta copia (PR #30 mergeado)"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("falta %q en:\n%s", want, got)
@@ -198,8 +200,14 @@ func TestPanelStaleInState(t *testing.T) {
 
 func TestRenderWatchStale(t *testing.T) {
 	out := renderWatch(bannerOff, "dev", watchData{Repo: "api", Stale: true}, time.Now(), 0)
-	if !strings.Contains(out, "reinicia el panel") {
+	if !strings.Contains(out, "restart the panel") {
 		t.Errorf("watch no avisa: %s", out)
+	}
+
+	b, _ := i18n.Load()
+	outEs := renderWatch(bannerOff, "dev", watchData{Repo: "api", Stale: true}, time.Now(), 0, b.New("es"))
+	if !strings.Contains(outEs, "reinicia el panel") {
+		t.Errorf("watch es no avisa: %s", outEs)
 	}
 }
 
@@ -336,7 +344,8 @@ func TestRenderPanelNoEmojis(t *testing.T) {
 		Reminded: []string{"GH-4"},
 		Warnings: []string{"algo pasó"},
 	}
-	plain := renderPanel(rep, bannerOff)
+	loc := i18n.DefaultBundle().New("es")
+	plain := renderPanel(rep, bannerOff, loc)
 	for _, r := range plain {
 		if r >= 0x2600 {
 			t.Errorf("emoji o símbolo %q en:\n%s", r, plain)
@@ -348,7 +357,7 @@ func TestRenderPanelNoEmojis(t *testing.T) {
 			t.Errorf("falta %q en:\n%s", want, plain)
 		}
 	}
-	color := renderPanel(rep, bannerColor)
+	color := renderPanel(rep, bannerColor, loc)
 	for _, want := range []string{"\x1b[" + cDone + "mcerrada", "\x1b[" + cHuman + "mESPERA", "\x1b[1;31mSLA", "\x1b[1;31mVENCIDA", "\x1b[" + taskColor("GH-3") + "mGH-3"} {
 		if !strings.Contains(color, want) {
 			t.Errorf("falta %q en el panel con color:\n%q", want, color)

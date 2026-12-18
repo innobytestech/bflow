@@ -84,11 +84,12 @@ func TestScoreMissesOutsideTolerance(t *testing.T) {
 func TestFindingsSkipsExcluded(t *testing.T) {
 	doc := "# Review-map\n" +
 		"- internal/a.go:10 falta validar\n" +
+		"- internal/a.go:11 accepts unsafe paths: traversal is not rejected\n" +
 		"- `internal/b.go:20-25` rango en backticks\n" +
 		"- (internal/c.go:30) entre paréntesis\n" +
 		"- caminos: internal/skip1.go:1 cubre\n" +
 		"- cubre: internal/skip2.go:2\n" +
-		"- el código responde internal/skip3.go:3\n" +
+		"- el código responde: internal/skip3.go:3\n" +
 		"\n## Docs\n" +
 		"- internal/skip4.go:4\n" +
 		"### Detalle\n" +
@@ -103,7 +104,7 @@ func TestFindingsSkipsExcluded(t *testing.T) {
 		"internal/skip1.go", "internal/skip2.go", "internal/skip3.go", "internal/skip4.go", "internal/skip5.go", "internal/skip6.go", "a.go", "b.go")
 	got := keys(Findings("internal/n.go:5-9 en la nota", map[string]string{"review-map.md": doc}, wt))
 	want := []string{
-		"internal/a.go:10-10", "internal/b.go:20-25", "internal/c.go:30-30",
+		"internal/a.go:10-10", "internal/a.go:11-11", "internal/b.go:20-25", "internal/c.go:30-30",
 		"internal/d.go:40-40", "internal/e.go:50-50", "internal/n.go:5-9",
 	}
 	if !slices.Equal(got, want) {

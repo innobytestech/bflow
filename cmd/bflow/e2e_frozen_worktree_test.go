@@ -106,7 +106,7 @@ func TestGuardBlocksFrozenEditInWorktree(t *testing.T) {
 	r, _, wt, test := frozenWorktree(t)
 	for name, dir := range map[string]string{"main": r.dir, "worktree": wt} {
 		_, errOut, code := (&repo{t: t, dir: dir}).hook(preToolUse(dir, "Edit", map[string]any{"file_path": test}), "guard")
-		if code != 2 || !strings.Contains(errOut, "congelad") {
+		if code != 2 || (!strings.Contains(errOut, "congelad") && !strings.Contains(errOut, "frozen")) {
 			t.Errorf("%s: la edición debe rechazarse: %d %q", name, code, errOut)
 		}
 	}
